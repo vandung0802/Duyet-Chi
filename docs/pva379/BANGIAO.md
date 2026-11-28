@@ -55,6 +55,14 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v66 (D 28/11/2026) — Loại bảo lãnh "TT tín chấp"
+- D: "thêm 1 loại bảo lãnh TT tín chấp (bản chất là công nợ nhà cung cấp) đến hạn phải trả và quá sẽ phát sinh phí, cho vào mục này để theo dõi và trả phí theo bảo lãnh"; "khi tất toán cũng có thể giảm trừ từng phần"; "tín chấp không tự động đóng"; "vẫn như các bảo lãnh khác, chỉ là ban đầu nhập ký quỹ và phí 0 (không nhập gì coi là 0), sau đó quá hạn thì thêm phí".
+- `BL_KIND.tinchap = 'TT tín chấp'` (nhóm "BL TT tín chấp", đứng sau BL TT), `_blIsTC(b)`. Luật không đổi (`kind` đã cho mọi chữ thường ≤ 12 ký tự).
+- Form giống các BL khác; chọn loại này thì nhãn ngày đổi "Hạn phải trả *" + ghi chú cách dùng (`_blKindUi`). Ký quỹ / phí để trống = 0.
+- **Quá hạn KHÔNG tự đóng** (`_blAutoExpire` bỏ qua `tinchap`); thẻ + khung đỏ ghi "quá n ngày — đang phát sinh phí". Phí quá hạn thêm bằng ➕ Phí (vào Phí + lãi NH như BL khác).
+- ➖ Giảm trừ từng phần (như BL tạm ứng): không có ký quỹ thì ẩn ô "ký quỹ bung", ghi "trả NCC"; chỉ để theo dõi giá trị còn phải trả — KHÔNG trừ tài khoản (tiền trả NCC vẫn đi theo phiếu chi, tránh trừ 2 lần). Nút ⛔ Chấm dứt BL đổi thành **✅ Tất toán**.
+- Thử: `smoke40.js` (tín chấp quá hạn không tự đóng / thanh toán thường tự đóng, khung đỏ, form, giảm trừ không đổi số dư, tất toán); hồi quy smoke35–38.
+
 ## v65 (D 28/11/2026 "tất cả bảng này phải hiện kiểu như Excel cho dễ nhìn")
 - Bảng Cân đối theo công ty + bảng "Theo công trình" dùng lớp CSS `.xl-wrap` / `.xl-tbl`: kẻ ô đủ 4 cạnh, hàng tiêu đề nền xám ("Khoản mục" ở ô đầu), số không xuống dòng, cột đầu (tên khoản mục / công trình) đứng yên khi vuốt ngang (`position:sticky`), chữ tiêu đề nhóm (Tiền vào / Tiền ra / Đang treo, `tr.xl-sec`) cũng đứng yên.
 - Dòng "Ngân hàng thật" chỉ hiện khi có TK đã nhập số dư ngân hàng (v54 đã bỏ ô nhập → trước đây toàn "chưa nhập").
