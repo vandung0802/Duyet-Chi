@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v68 (D 29/11/2026) — Đơn vị nhận bảo lãnh
+- D: "trên bảo lãnh còn thiếu 1 mục là đơn vị nhận bảo lãnh. Những bảo lãnh thép mà KA đã nhận thì thêm đơn vị nhận là: CT CP thép và TM HN".
+- Trường `benef` (≤ 200 ký tự, luật mới). Form: ô "Đơn vị nhận bảo lãnh" (có gợi ý các tên đã dùng, `datalist`), để trống thì bỏ trường. Thẻ: "🤝 Đơn vị nhận: …".
+- Điền 1 lần `_blFillBenefThep()` (gọi trong `renderBlAlert`, mỗi phiên 1 lần, chỉ máy thủ quỹ / Hiền / Dũng): BL do Kim Anh nhập trước 29/11/2026, tên có "thép" (không dấu), chưa có đơn vị nhận, không bị từ chối → ghi `benef = 'CT CP thép và TM HN'` (chỉ trường này). BL nhập sau mốc / người khác / không phải thép / đã có tên → không đụng.
+- Thử: `smoke42.js`; luật 219/219; hồi quy smoke35, 37, 40, 41.
+
 ## v67 (D 29/11/2026 "sao trong phần ký quỹ vẫn ghi TK TM Trang, trong bảo lãnh thấy sửa rồi")
 - v63 mới sửa thẻ Bảo lãnh; tab Cân đối → Ký quỹ vẫn hiện nút TK của khoản `dep` (BL cũ nhập lúc chưa sửa = TM Trang) và "💰 Ghi tiền đã lấy về" ở tab này trả về `r.acct` → sai.
 - `_depBl(r)` tìm bảo lãnh có `depId` = khoản ký quỹ. Thẻ ký quỹ của bảo lãnh ghi "↩ Giải toả về <TK ngân hàng phát hành>" (`_blBankAcct`); BL cũ (`old:true`) bỏ nút đổi TK (không trừ TK nào, TK chỉ là nơi tiền về). `returnDeposit` không truyền TK mà khoản thuộc bảo lãnh → tự về `_blBankAcct`; hộp hỏi số tiền ghi "Tiền về: …".

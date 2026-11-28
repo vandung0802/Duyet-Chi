@@ -2041,7 +2041,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261129-v67';
+const APP_VERSION = '20261129-v68';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -8686,6 +8686,7 @@ function _blDepLeft(b){ const r=b.depId && (cashflow||[]).find(x=>x.id===b.depId
 function _blCanEdit(b){ return _cashWriter() || (b && b.status==='pending' && currentUser && b.by===currentUser.uid); }
 function renderBlAlert(){
   try{ _blAutoExpire(); }catch(e){}   // v62
+  try{ _blFillBenefThep(); }catch(e){}   // v68
   const el=document.getElementById('bl-alert'); if(!el) return;
   const due=_blList().filter(b=>b.status==='active' && !b.noExp && _blDays(b.expDate)!==null && _blDays(b.expDate)<=5).sort((a,b)=>String(a.expDate).localeCompare(String(b.expDate)));
   const pend=(_isApprover()) ? _blList().filter(b=>b.status==='pending') : [];
@@ -8736,6 +8737,7 @@ function renderBaoLanh(){
     return `<div class="card" style="border-left:4px solid ${b.status==='pending'?'#f59e0b':late?'#dc2626':b.status==='active'?'#047857':'#9ca3af'}"><div class="card-body" style="padding:10px 12px">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><div style="font-size:14px;font-weight:800;word-break:break-word">${b.old?'<span style="font-size:10.5px;font-weight:800;color:#6b7280;background:#f1f5f9;border-radius:6px;padding:1px 6px;margin-right:4px">📜 cũ</span>':''}${esc(b.name||'')}</div><div style="font-size:11px;font-weight:700;white-space:nowrap">${BL_ST[b.status]||esc(b.status||'')}</div></div>
       <div style="font-size:12px;color:var(--text-sub);margin-top:2px">${esc(BL_KIND[b.kind]||'')}${b.site?' · '+esc(b.site):''} · 🏦 <b>${esc(b.bank||'')}</b></div>
+      ${b.benef?`<div style="font-size:12px;margin-top:2px">🤝 Đơn vị nhận: <b>${esc(b.benef)}</b></div>`:''}
       <div style="font-size:12.5px;margin-top:5px;line-height:1.55">
         ${b.amount?`Số tiền bảo lãnh: <b>${fmtVND(b.amount)}</b>${_blReds(b).length?` · <span style="color:#7c3aed">đã giảm trừ ${_blReds(b).length} lần (${fmtVND(b.amount-_blValLeft(b))}) → còn <b>${fmtVND(_blValLeft(b))}</b></span>`:''}<br>`:''}
         ${_blReds(b).length?`<details style="margin:2px 0"><summary style="cursor:pointer;font-size:11.5px;color:var(--text-sub)">Xem các lần giảm trừ</summary>${_blReds(b).map(x=>`<div style="font-size:11.5px;color:var(--text-sub)">• ${_blDate(x.date)} · giảm ${fmtVND(x.amount)}${x.rel>0?' · ký quỹ bung '+fmtVND(x.rel):''}${x.byName?' · '+esc(x.byName):''}</div>`).join('')}</details>`:''}Phát hành ${_blDate(b.issueDate)||'—'} · ${b.noExp?'<b>♾ Vô thời hạn</b> <span style="color:var(--text-sub)">(đóng khi đạt yêu cầu kỹ thuật)</span>':`${_blIsTC(b)?'Hạn phải trả':'Hết hạn'} <b style="color:${late?'#b91c1c':'inherit'}">${_blDate(b.expDate)}</b>`}${b.status==='active'&&d!==null?` <span style="color:${late?'#b91c1c':'var(--text-sub)'}">(${d<0?'quá '+(-d)+' ngày'+(_blIsTC(b)?' — <b>đang phát sinh phí</b>':''):d===0?'hôm nay':'còn '+d+' ngày'})</span>`:''}<br>
@@ -8776,6 +8778,7 @@ function openBlModal(id, approve, isOld){
     <div class="form-group" style="margin-top:8px"><label class="form-label">Tên bảo lãnh *</label><input id="bl-name" class="form-input" value="${esc(v('name'))}" placeholder="VD: BL thực hiện HĐ cầu xã ĐA"></div>
     <div style="display:flex;gap:6px"><div class="form-group" style="flex:1"><label class="form-label">Loại</label><select id="bl-kind" class="form-input form-select" onchange="_blKindUi()">${Object.keys(BL_KIND).map(k=>`<option value="${k}"${k===v('kind','thuchien')?' selected':''}>${BL_KIND[k]}</option>`).join('')}</select></div>
       <div class="form-group" style="flex:1"><label class="form-label">Công trình</label><select id="bl-site" class="form-input form-select">${sitesOpt}</select></div></div>
+    <div class="form-group"><label class="form-label">Đơn vị nhận bảo lãnh</label><input id="bl-benef" class="form-input" list="bl-benef-list" autocomplete="off" value="${esc(v('benef'))}" placeholder="VD: CT CP thép và TM HN"><datalist id="bl-benef-list">${[...new Set(_blList().map(x=>String(x.benef||'').trim()).filter(Boolean))].sort().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
     <div class="form-group"><label class="form-label">Ngân hàng phát hành *</label>
       <select id="bl-bank-sel" class="form-input form-select" onchange="_blBankUi()" style="margin:0"><option value="">— Chọn ngân hàng của công ty —</option>${_loanBankOpts()}</select>
       <input id="bl-bank" class="form-input" autocomplete="off" placeholder="Gõ tên ngân hàng khác" style="display:none;margin-top:6px"></div>
@@ -8846,7 +8849,7 @@ async function saveBl(id, approve, oldMode){
   const rec = Object.assign({}, old||{});
   if(!old && oldMode) rec.old = true;   // v61: bảo lãnh cũ
   const isOld = !!rec.old;
-  rec.name=(g('bl-name').value||'').trim().slice(0,200); rec.kind=g('bl-kind').value||'khac'; rec.site=(g('bl-site').value||'').slice(0,200);
+  rec.name=(g('bl-name').value||'').trim().slice(0,200); rec.kind=g('bl-kind').value||'khac'; rec.site=(g('bl-site').value||'').slice(0,200); rec.benef=((g('bl-benef')||{}).value||'').trim().slice(0,200);   // v68
   rec.bank=_blBankVal(); rec.amount=amtVal(g('bl-amount').value); rec.issueDate=g('bl-issue').value||ymdLocal(); rec.expDate=g('bl-exp').value||''; rec.note=(g('bl-note').value||'').trim().slice(0,1000);
   if(!rec.name){ showToast('⚠️ Nhập tên bảo lãnh'); return; }
   if(!rec.bank){ showToast('⚠️ Chọn ngân hàng phát hành (hoặc chọn "Ngân hàng khác" rồi gõ tên)'); return; }
@@ -9090,6 +9093,19 @@ async function closeBl(id){
   if(!confirm((_blIsTC(b)?'Tất toán bảo lãnh TT tín chấp "':'Chấm dứt bảo lãnh "')+(b.name||'')+'"?'+(_blIsTC(b)&&_blValLeft(b)>0?'\n\nCòn '+fmtVND(_blValLeft(b))+' chưa giảm trừ.':'')+(left>0?'\n\nKý quỹ còn treo '+fmtVND(left)+' sẽ TỰ VỀ tài khoản '+acctLabel(_blBankAcct(b))+'.':''))) return;
   try{ const r=await _blRelease(id,'manual'); showToast('⛔ Đã chấm dứt bảo lãnh'+(r.back>0?' · ký quỹ '+fmtVND(r.back)+' đã về tài khoản':'')); }
   catch(e){ showToast('❌ '+(e.code||e.message||'')); }
+}
+// v68 (D 29/11 "những bảo lãnh thép mà KA đã nhận thì thêm đơn vị nhận là: CT CP thép và TM HN"): điền 1 lần cho các BL
+// Kim Anh nhập TRƯỚC 29/11/2026, tên có chữ "thép", đang để trống ô đơn vị nhận. Chạy trên máy thủ quỹ / Hiền / Dũng; chỉ ghi trường benef.
+let _blBenefDone = false;
+function _blFillBenefThep(){
+  if(_blBenefDone || !_cashWriter() || !baoLanh || !Object.keys(baoLanh).length) return;
+  _blBenefDone = true;
+  const cut = new Date('2026-11-29T00:00:00+07:00').getTime(), up = {};
+  Object.keys(baoLanh).forEach(k=>{ const b=baoLanh[k]; if(!b || b.benef || (b.ts||0)>=cut) return;
+    if(!/kim\s*anh/i.test(_tagFold(b.byName||'')) || !/thep/i.test(_tagFold(b.name||''))) return;
+    if(b.status==='rejected') return;
+    up['pva379/baoLanh/'+k+'/benef'] = 'CT CP thép và TM HN'; });
+  if(Object.keys(up).length) db.ref().update(up).then(()=>showToast('🤝 Đã điền đơn vị nhận cho '+Object.keys(up).length+' bảo lãnh thép')).catch(()=>{ _blBenefDone=false; });
 }
 // Bảo lãnh có hạn đã QUA ngày hết hạn → người ghi sổ (thủ quỹ / Hiền / Dũng) mở app là app tự đóng + trả ký quỹ về tài khoản.
 const _blAutoTried = new Set();
