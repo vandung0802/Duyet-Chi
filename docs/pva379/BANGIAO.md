@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v67 (D 29/11/2026 "sao trong phần ký quỹ vẫn ghi TK TM Trang, trong bảo lãnh thấy sửa rồi")
+- v63 mới sửa thẻ Bảo lãnh; tab Cân đối → Ký quỹ vẫn hiện nút TK của khoản `dep` (BL cũ nhập lúc chưa sửa = TM Trang) và "💰 Ghi tiền đã lấy về" ở tab này trả về `r.acct` → sai.
+- `_depBl(r)` tìm bảo lãnh có `depId` = khoản ký quỹ. Thẻ ký quỹ của bảo lãnh ghi "↩ Giải toả về <TK ngân hàng phát hành>" (`_blBankAcct`); BL cũ (`old:true`) bỏ nút đổi TK (không trừ TK nào, TK chỉ là nơi tiền về). `returnDeposit` không truyền TK mà khoản thuộc bảo lãnh → tự về `_blBankAcct`; hộp hỏi số tiền ghi "Tiền về: …".
+- Dữ liệu cũ KHÔNG sửa: `dep.acct` vẫn là TM Trang nhưng không còn được dùng cho BL cũ (không trừ, giải toả tra theo ngân hàng).
+- Thử: `smoke41.js`; hồi quy smoke37, 40.
+
 ## v66 (D 28/11/2026) — Loại bảo lãnh "TT tín chấp"
 - D: "thêm 1 loại bảo lãnh TT tín chấp (bản chất là công nợ nhà cung cấp) đến hạn phải trả và quá sẽ phát sinh phí, cho vào mục này để theo dõi và trả phí theo bảo lãnh"; "khi tất toán cũng có thể giảm trừ từng phần"; "tín chấp không tự động đóng"; "vẫn như các bảo lãnh khác, chỉ là ban đầu nhập ký quỹ và phí 0 (không nhập gì coi là 0), sau đó quá hạn thì thêm phí".
 - `BL_KIND.tinchap = 'TT tín chấp'` (nhóm "BL TT tín chấp", đứng sau BL TT), `_blIsTC(b)`. Luật không đổi (`kind` đã cho mọi chữ thường ≤ 12 ký tự).

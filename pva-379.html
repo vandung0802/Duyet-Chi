@@ -2041,7 +2041,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261128-v66';
+const APP_VERSION = '20261129-v67';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -14303,13 +14303,14 @@ function cashCardDep(r){
   const dTs = r.date ? new Date(r.date).getTime() : (r.ts||0);
   const oldDays = dTs ? Math.floor((Date.now()-dTs)/86400000) : 0;
   const stale = !done && oldDays > 180;
+  const bl = _depBl(r), relAcct = bl ? _blBankAcct(bl) : '';   // v67: ký quỹ của bảo lãnh → giải toả về TK tại ngân hàng phát hành
   return `<div class="card" style="${stale?'border-left:4px solid #f59e0b':''}"><div class="card-body" style="padding:11px 13px">
     <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
       <div style="min-width:0;flex:1">
         <div style="font-size:14px;font-weight:700;color:var(--text);word-break:break-word">${esc(r.desc||'Ký quỹ')}${r.site?` <span style="font-size:10.5px;font-weight:700;background:#eef2ff;color:#3730a3;padding:1px 7px;border-radius:8px;white-space:nowrap">🏗 ${esc(r.site)}</span>`:''}</div>
         <div style="font-size:11px;color:var(--text-sub);margin-top:3px">
           ${r.holder?`🏦 ${esc(r.holder)} · `:''}${esc(r.date||'')}${oldDays?` · ${oldDays} ngày`:''}
-        </div>
+        </div>${relAcct && CASH_ACCT[relAcct] ? `<div style="font-size:11px;color:#047857;margin-top:2px">↩ Giải toả về <b>${esc(acctLabel(relAcct))}</b> (TK tại ngân hàng phát hành)</div>` : ''}
       </div>
       <div style="text-align:right">
         <div style="font-size:16px;font-weight:900;color:${done?'var(--text-sub)':'#b45309'};white-space:nowrap;word-break:normal">${fmtVND(left)}</div>
@@ -14320,7 +14321,7 @@ function cashCardDep(r){
     ${stale ? '<div style="margin-top:6px;padding:6px 9px;background:#fffbeb;border-radius:6px;font-size:11px;font-weight:700;color:#92400e">⏰ Treo quá 6 tháng — nhớ đi đòi về</div>' : ''}
     <div style="display:flex;gap:6px;margin-top:8px;justify-content:flex-end;flex-wrap:wrap">
       ${done ? '' : `<button onclick="returnDeposit('${sid(r.id)}')" style="padding:4px 12px;font-size:12px;font-weight:700;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:8px;cursor:pointer">💰 Ghi tiền đã lấy về</button>`}
-      ${cashAcctBtn(r)}${cashEditBtn(r)}${cashDelBtn(r)}
+      ${(bl && r.old) ? '' : cashAcctBtn(r)}${cashEditBtn(r)}${cashDelBtn(r)}
     </div>
     ${cashEditReqBox(r)}${cashDelReqBox(r)}
   </div></div>`;
@@ -14979,11 +14980,13 @@ async function submitCash(){
 }
 
 // ── Lấy cọc về (ghi từng lần, cho phép lấy về từng phần) ──
+function _depBl(r){ if(!r || typeof baoLanh==='undefined' || !baoLanh) return null; const k=Object.keys(baoLanh).find(k=>baoLanh[k] && baoLanh[k].depId===r.id); return k ? Object.assign({id:k}, baoLanh[k]) : null; }   // v67
 async function returnDeposit(id, toAcct){   // v63: toAcct = TK nhận (bảo lãnh → TK tại ngân hàng phát hành); bỏ trống = TK của khoản ký quỹ
   const r = cashflow.find(x=>x.id===id); if(!r) return;
+  if(!toAcct){ const bl=_depBl(r); if(bl) toAcct=_blBankAcct(bl); }   // v67: bấm từ tab Ký quỹ cũng về TK ngân hàng phát hành
   if(!_cashWriter()){ showToast('🔒 Chỉ thủ quỹ / Hiền mới ghi được lấy ký quỹ về'); return; }   // v41: D chốt 26/09
   const left = cashDepOutstanding(r);
-  const raw = prompt('Lấy về bao nhiêu? (đang treo '+fmtVND(left)+')', String(Math.round(left)));
+  const raw = prompt('Lấy về bao nhiêu? (đang treo '+fmtVND(left)+')\nTiền về: '+acctLabel((toAcct && CASH_ACCT[toAcct]) ? toAcct : r.acct), String(Math.round(left)));
   if(raw===null) return;
   const amount = amtVal(raw);
   if(amount<=0){ showToast('⚠️ Số tiền không hợp lệ'); return; }
