@@ -2041,7 +2041,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261128-v65';
+const APP_VERSION = '20261128-v66';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -8676,7 +8676,8 @@ function delPerson(i){ if(currentRole!=='dung'){ showToast('🔒 Chỉ Dũng s�
 //    Dữ liệu pva379/baoLanh/<id>; tiền KHÔNG ghi riêng: lúc có hiệu lực app tạo 1 khoản 'dep' (ký quỹ, holder = ngân hàng) + 1 khoản
 //    'bankpay' kind 'laiphi' (phí) trong sổ quỹ, lưu mã ở depId / feeId. Gia hạn: thêm khoản phí mới, ghi vào ext[]. Giải toả = "lấy ký quỹ về".
 let baoLanh = {};
-const BL_KIND = { duthau:'Dự thầu', thuchien:'Thực hiện HĐ', tamung:'Tạm ứng', thanhtoan:'Thanh toán', baohanh:'Bảo hành', khac:'Khác' };   // v60: + Thanh toán
+const BL_KIND = { duthau:'Dự thầu', thuchien:'Thực hiện HĐ', tamung:'Tạm ứng', thanhtoan:'Thanh toán', tinchap:'TT tín chấp', baohanh:'Bảo hành', khac:'Khác' };   // v60: + Thanh toán; v66: + TT tín chấp (công nợ NCC đến hạn, quá hạn phát sinh phí)
+function _blIsTC(b){ return !!(b && b.kind==='tinchap'); }   // v66
 const BL_ST = { pending:'⏳ Chờ Hiền duyệt', active:'✅ Đang hiệu lực', rejected:'❌ Bị từ chối', closed:'⚫ Đã đóng' };
 function _blList(){ return Object.keys(baoLanh||{}).map(k=>Object.assign({id:k}, baoLanh[k])); }
 function _blDays(exp){ if(!exp) return null; const t=new Date(ymdLocal()+'T00:00:00'), e=new Date(String(exp)+'T00:00:00'); if(isNaN(e)) return null; return Math.round((e-t)/86400000); }
@@ -8691,7 +8692,7 @@ function renderBlAlert(){
   { const t=document.getElementById('more-badge-bl'); const n=due.length+pend.length; if(t){ t.textContent=n; t.style.display=n>0?'block':'none'; } }
   if(!due.length && !pend.length){ el.innerHTML=''; return; }
   el.innerHTML=`<div class="card" onclick="showPage('baolanh', null)" style="cursor:pointer;border-left:4px solid #dc2626;margin-bottom:10px"><div class="card-body" style="padding:10px 12px">
-    ${due.length?`<div style="font-size:13px;font-weight:800;color:#b91c1c">🛡 ${due.length} bảo lãnh sắp hết hạn / đã quá hạn</div>`+due.slice(0,6).map(b=>{ const d=_blDays(b.expDate); return `<div style="font-size:12.5px;margin-top:4px">• <b>${esc(b.name||'')}</b> — ${esc(b.bank||'')} · hết hạn ${_blDate(b.expDate)} <b style="color:${d<0?'#991b1b':'#b45309'}">(${d<0?'quá '+(-d)+' ngày':d===0?'hôm nay':'còn '+d+' ngày'})</b></div>`; }).join(''):''}
+    ${due.length?`<div style="font-size:13px;font-weight:800;color:#b91c1c">🛡 ${due.length} bảo lãnh sắp hết hạn / đã quá hạn</div>`+due.slice(0,6).map(b=>{ const d=_blDays(b.expDate); return `<div style="font-size:12.5px;margin-top:4px">• <b>${esc(b.name||'')}</b> — ${esc(b.bank||'')} · ${_blIsTC(b)?'hạn trả':'hết hạn'} ${_blDate(b.expDate)} <b style="color:${d<0?'#991b1b':'#b45309'}">(${d<0?'quá '+(-d)+' ngày'+(_blIsTC(b)?' — đang phát sinh phí':''):d===0?'hôm nay':'còn '+d+' ngày'})</b></div>`; }).join(''):''}
     ${pend.length?`<div style="font-size:12.5px;font-weight:800;color:#b45309;margin-top:${due.length?6:0}px">⏳ ${pend.length} bảo lãnh chờ Hiền duyệt</div>`:''}
     <div style="font-size:11px;color:var(--text-sub);margin-top:4px">Bấm để mở mục Bảo lãnh</div></div></div>`;
 }
@@ -8699,8 +8700,8 @@ function renderBlAlert(){
 //   giải toả thì tiền về tài khoản chọn sẵn); phí cũ không nhập, phí mới thêm ở "Phí theo kỳ".
 let _blTab = 'new';
 function setBlTab(t, btn){ _blTab = t==='old' ? 'old' : 'new'; renderBaoLanh(); }   // v64 (D 28/11): bỏ tab cũ / mới — danh sách để lẫn; giữ hàm cho tương thích
-const BL_KIND_ORDER = ['thuchien','tamung','thanhtoan','duthau','baohanh','khac'];
-const BL_KIND_SHORT = { thuchien:'BL THHĐ', tamung:'BL TƯ', thanhtoan:'BL TT', duthau:'BL DT', baohanh:'BL BH', khac:'BL khác' };
+const BL_KIND_ORDER = ['thuchien','tamung','thanhtoan','tinchap','duthau','baohanh','khac'];
+const BL_KIND_SHORT = { thuchien:'BL THHĐ', tamung:'BL TƯ', thanhtoan:'BL TT', tinchap:'BL TT tín chấp', duthau:'BL DT', baohanh:'BL BH', khac:'BL khác' };
 const _blOpenKinds = new Set();
 function toggleBlKind(k){ if(_blOpenKinds.has(k)) _blOpenKinds.delete(k); else _blOpenKinds.add(k); renderBaoLanh(); }
 function _blFees(b){ return Array.isArray(b && b.fees) ? b.fees : []; }
@@ -8727,9 +8728,9 @@ function renderBaoLanh(){
     if(b.status==='active' && _cashWriter() && pendFees.length) btns.push(`<button onclick="confirmBlFees('${sid(b.id)}')" style="${B};background:#047857;color:#fff;border:none">✅ Ghi sổ ${pendFees.length} phí</button>`);
     if(b.status==='active' && _cashWriter()){
       if(!b.noExp) btns.push(`<button onclick="extendBl('${sid(b.id)}')" style="${B};color:#1d4ed8">📅 Gia hạn</button>`);
-      if(b.kind==='tamung' && _blValLeft(b)>0) btns.push(`<button onclick="reduceBl('${sid(b.id)}')" style="${B};color:#7c3aed">➖ Giảm trừ</button>`);   // v63
+      if((b.kind==='tamung' || _blIsTC(b)) && _blValLeft(b)>0) btns.push(`<button onclick="reduceBl('${sid(b.id)}')" style="${B};color:#7c3aed">➖ Giảm trừ</button>`);   // v63
       if(left>0) btns.push(`<button onclick="returnDeposit('${sid(b.depId)}','${ejs(_blBankAcct(b))}')" style="${B};color:#047857">↩ Giải toả ký quỹ</button>`);
-      btns.push(`<button onclick="closeBl('${sid(b.id)}')" style="${B};color:#b91c1c">⛔ Chấm dứt BL</button>`);   // v62: ký quỹ tự về tài khoản
+      btns.push(_blIsTC(b) ? `<button onclick="closeBl('${sid(b.id)}')" style="${B};color:#047857">✅ Tất toán</button>` : `<button onclick="closeBl('${sid(b.id)}')" style="${B};color:#b91c1c">⛔ Chấm dứt BL</button>`);   // v66   // v62: ký quỹ tự về tài khoản
     }
     if(_isApprover() || (b.status!=='active' && b.status!=='closed' && currentUser && b.by===currentUser.uid)) btns.push(`<button onclick="deleteBl('${sid(b.id)}')" style="${B};color:#b91c1c">🗑</button>`);
     return `<div class="card" style="border-left:4px solid ${b.status==='pending'?'#f59e0b':late?'#dc2626':b.status==='active'?'#047857':'#9ca3af'}"><div class="card-body" style="padding:10px 12px">
@@ -8737,7 +8738,7 @@ function renderBaoLanh(){
       <div style="font-size:12px;color:var(--text-sub);margin-top:2px">${esc(BL_KIND[b.kind]||'')}${b.site?' · '+esc(b.site):''} · 🏦 <b>${esc(b.bank||'')}</b></div>
       <div style="font-size:12.5px;margin-top:5px;line-height:1.55">
         ${b.amount?`Số tiền bảo lãnh: <b>${fmtVND(b.amount)}</b>${_blReds(b).length?` · <span style="color:#7c3aed">đã giảm trừ ${_blReds(b).length} lần (${fmtVND(b.amount-_blValLeft(b))}) → còn <b>${fmtVND(_blValLeft(b))}</b></span>`:''}<br>`:''}
-        ${_blReds(b).length?`<details style="margin:2px 0"><summary style="cursor:pointer;font-size:11.5px;color:var(--text-sub)">Xem các lần giảm trừ</summary>${_blReds(b).map(x=>`<div style="font-size:11.5px;color:var(--text-sub)">• ${_blDate(x.date)} · giảm ${fmtVND(x.amount)} · ký quỹ bung ${fmtVND(x.rel||0)}${x.byName?' · '+esc(x.byName):''}</div>`).join('')}</details>`:''}Phát hành ${_blDate(b.issueDate)||'—'} · ${b.noExp?'<b>♾ Vô thời hạn</b> <span style="color:var(--text-sub)">(đóng khi đạt yêu cầu kỹ thuật)</span>':`Hết hạn <b style="color:${late?'#b91c1c':'inherit'}">${_blDate(b.expDate)}</b>`}${b.status==='active'&&d!==null?` <span style="color:${late?'#b91c1c':'var(--text-sub)'}">(${d<0?'quá '+(-d)+' ngày':d===0?'hôm nay':'còn '+d+' ngày'})</span>`:''}<br>
+        ${_blReds(b).length?`<details style="margin:2px 0"><summary style="cursor:pointer;font-size:11.5px;color:var(--text-sub)">Xem các lần giảm trừ</summary>${_blReds(b).map(x=>`<div style="font-size:11.5px;color:var(--text-sub)">• ${_blDate(x.date)} · giảm ${fmtVND(x.amount)}${x.rel>0?' · ký quỹ bung '+fmtVND(x.rel):''}${x.byName?' · '+esc(x.byName):''}</div>`).join('')}</details>`:''}Phát hành ${_blDate(b.issueDate)||'—'} · ${b.noExp?'<b>♾ Vô thời hạn</b> <span style="color:var(--text-sub)">(đóng khi đạt yêu cầu kỹ thuật)</span>':`${_blIsTC(b)?'Hạn phải trả':'Hết hạn'} <b style="color:${late?'#b91c1c':'inherit'}">${_blDate(b.expDate)}</b>`}${b.status==='active'&&d!==null?` <span style="color:${late?'#b91c1c':'var(--text-sub)'}">(${d<0?'quá '+(-d)+' ngày'+(_blIsTC(b)?' — <b>đang phát sinh phí</b>':''):d===0?'hôm nay':'còn '+d+' ngày'})</span>`:''}<br>
         Ký quỹ: <b>${b.depAmount?fmtVND(b.depAmount):'0 (tín chấp)'}</b>${b.depPct?' ('+b.depPct+'%)':''}${b.old&&b.depAmount?' <span style="color:#6b7280">(cũ — không trừ TK)</span>':(b.depAmount&&!one&&b.depAcct&&CASH_ACCT[b.depAcct]?' từ '+esc(acctLabel(b.depAcct)):'')}${b.depAmount&&!one?' <span style="color:#047857">· giải toả về '+esc(acctLabel(_blBankAcct(b)))+'</span>':''}${b.status==='active'&&b.depAmount?' · còn treo '+fmtVND(left):''}<br>
         Phí: <b>${fmtVND(_blFeeTotal(b))}</b>${b.fee?' (ban đầu '+fmtVND(b.fee)+')':''}${_blFees(b).length?' · '+_blFees(b).length+' kỳ phí':''}${ext.length?' · gia hạn '+ext.length+' lần (phí '+fmtVND(ext.reduce((a,x)=>a+(+x.fee||0),0))+')':''}${pendFees.length?' <b style="color:#b45309">· ⏳ '+pendFees.length+' phí chờ ghi sổ</b>':''}
         ${_blFees(b).length?`<details style="margin-top:2px"><summary style="cursor:pointer;font-size:11.5px;color:var(--text-sub)">Xem các kỳ phí</summary>${_blFees(b).map(x=>`<div style="font-size:11.5px;color:var(--text-sub)">• ${_blDate(x.date)} · ${fmtVND(x.amount)}${!one&&x.acct&&CASH_ACCT[x.acct]?' · '+esc(acctLabel(x.acct)):''}${x.feeId?'':' · ⏳ chờ ghi sổ'}${x.byName?' · '+esc(x.byName):''}</div>`).join('')}</details>`:''}
@@ -8773,16 +8774,17 @@ function openBlModal(id, approve, isOld){
   ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:14px;width:100%;max-width:440px;margin-top:3vh">
     <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:15px;font-weight:800">${approve?'✅ Duyệt bảo lãnh':b?'✏️ Sửa bảo lãnh':oldMode?'📜 Thêm bảo lãnh cũ':'🛡 Thêm bảo lãnh'}${b&&oldMode?' (cũ)':''}</div><button type="button" onclick="document.getElementById('bl-ov').remove()" style="border:none;background:#f1f5f9;border-radius:8px;padding:4px 10px;font-size:15px;cursor:pointer">✕</button></div>
     <div class="form-group" style="margin-top:8px"><label class="form-label">Tên bảo lãnh *</label><input id="bl-name" class="form-input" value="${esc(v('name'))}" placeholder="VD: BL thực hiện HĐ cầu xã ĐA"></div>
-    <div style="display:flex;gap:6px"><div class="form-group" style="flex:1"><label class="form-label">Loại</label><select id="bl-kind" class="form-input form-select">${Object.keys(BL_KIND).map(k=>`<option value="${k}"${k===v('kind','thuchien')?' selected':''}>${BL_KIND[k]}</option>`).join('')}</select></div>
+    <div style="display:flex;gap:6px"><div class="form-group" style="flex:1"><label class="form-label">Loại</label><select id="bl-kind" class="form-input form-select" onchange="_blKindUi()">${Object.keys(BL_KIND).map(k=>`<option value="${k}"${k===v('kind','thuchien')?' selected':''}>${BL_KIND[k]}</option>`).join('')}</select></div>
       <div class="form-group" style="flex:1"><label class="form-label">Công trình</label><select id="bl-site" class="form-input form-select">${sitesOpt}</select></div></div>
     <div class="form-group"><label class="form-label">Ngân hàng phát hành *</label>
       <select id="bl-bank-sel" class="form-input form-select" onchange="_blBankUi()" style="margin:0"><option value="">— Chọn ngân hàng của công ty —</option>${_loanBankOpts()}</select>
       <input id="bl-bank" class="form-input" autocomplete="off" placeholder="Gõ tên ngân hàng khác" style="display:none;margin-top:6px"></div>
     <div class="form-group"><label class="form-label">Số tiền bảo lãnh</label><input id="bl-amount" class="form-input" type="text" inputmode="numeric" placeholder="VD: 2.500.000.000" value="${fmt(v('amount'))}" oninput="fmtAmountInput(this)"></div>
     <div style="display:flex;gap:6px"><div class="form-group" style="flex:1"><label class="form-label">Ngày phát hành</label><input id="bl-issue" type="date" class="form-input" value="${esc(v('issueDate', ymdLocal()))}"></div>
-      <div class="form-group" style="flex:1"><label class="form-label">Ngày hết hạn *</label><input id="bl-exp" type="date" class="form-input" value="${esc(v('expDate'))}" ${v('noExp')?'style="display:none"':''}><div id="bl-noexp-lbl" style="font-size:12px;color:#6b7280;padding:9px 0;${v('noExp')?'':'display:none'}">♾ Vô thời hạn</div></div></div>
+      <div class="form-group" style="flex:1"><label class="form-label" id="bl-exp-lbl">Ngày hết hạn *</label><input id="bl-exp" type="date" class="form-input" value="${esc(v('expDate'))}" ${v('noExp')?'style="display:none"':''}><div id="bl-noexp-lbl" style="font-size:12px;color:#6b7280;padding:9px 0;${v('noExp')?'':'display:none'}">♾ Vô thời hạn</div></div></div>
     <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:-4px 0 10px;cursor:pointer"><input type="checkbox" id="bl-noexp" ${v('noExp')?'checked':''} onchange="_blNoExpUi()" style="width:18px;height:18px"> Vô thời hạn <span style="color:var(--text-sub);font-size:11.5px">(đóng khi đạt yêu cầu kỹ thuật)</span></label>
-    <div class="form-group"><label class="form-label">Ký quỹ <span style="font-weight:400;color:var(--text-sub)">(để trống = tín chấp)</span></label>
+    <div id="bl-tc-note" style="display:none;font-size:11.5px;color:#9a3412;background:#fff7ed;border-radius:8px;padding:7px 9px;margin:-2px 0 10px">Bảo lãnh TT tín chấp = công nợ nhà cung cấp: thường ký quỹ và phí ban đầu để trống (= 0). Quá hạn không tự đóng; ngân hàng thu phí thì bấm <b>➕ Phí</b> trên thẻ. Trả dần bấm <b>➖ Giảm trừ</b>, trả xong bấm <b>✅ Tất toán</b>.</div>
+    <div class="form-group" id="bl-dep-grp"><label class="form-label">Ký quỹ <span style="font-weight:400;color:var(--text-sub)">(để trống = tín chấp)</span></label>
       <div style="display:flex;gap:6px"><select id="bl-dep-mode" class="form-input form-select" onchange="_blDepModeUi()" style="margin:0;flex:0 0 96px" ${lock?'disabled':''}><option value="amt">Số tiền</option><option value="pct"${v('depPct')?' selected':''}>Phần trăm</option></select>
         <input id="bl-dep" class="form-input" type="text" inputmode="numeric" placeholder="0" value="${fmt(v('depAmount'))}" oninput="fmtAmountInput(this)" ${lock?'disabled':''} style="margin:0;flex:1;${v('depPct')?'display:none':''}">
         <input id="bl-dep-pct" class="form-input" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="% giá trị BL" value="${v('depPct')||''}" ${lock?'disabled':''} style="margin:0;flex:1;${v('depPct')?'':'display:none'}"></div>
@@ -8806,9 +8808,12 @@ function openBlModal(id, approve, isOld){
     <button type="button" id="bl-save" onclick="saveBl(${b?`'${sid(id)}'`:'null'}, ${approve?'true':'false'}, ${oldMode?'true':'false'})" style="width:100%;padding:11px;border:none;border-radius:10px;background:${approve?'#047857':'var(--blue)'};color:#fff;font-weight:800;font-size:14px;cursor:pointer">${approve?'✅ Duyệt & ghi sổ':_cashWriter()?'Lưu (ghi sổ ngay)':'Gửi — chờ Hiền duyệt'}</button>
   </div>`;
   document.body.appendChild(ov);
-  { const sel=document.getElementById('bl-bank-sel'), inp=document.getElementById('bl-bank'), bv=v('bank'); if(bv){ if([...sel.options].some(o=>o.value===bv)) sel.value=bv; else { sel.value='__khac'; inp.value=bv; } } _blBankUi(); }
+  { const sel=document.getElementById('bl-bank-sel'), inp=document.getElementById('bl-bank'), bv=v('bank'); if(bv){ if([...sel.options].some(o=>o.value===bv)) sel.value=bv; else { sel.value='__khac'; inp.value=bv; } } _blBankUi(); _blKindUi(); }
   if(showAcct){ const d=document.getElementById('bl-depacct'), f=document.getElementById('bl-feeacct'); const dv=v('depAcct'), fv=v('feeAcct'); if(d) d.value = CASH_ACCT[dv] ? dv : _acctDefault(); if(f) f.value = CASH_ACCT[fv] ? fv : (d?d.value:_acctDefault()); if(lock){ if(d) d.disabled=true; if(f) f.disabled=true; } }
 }
+function _blKindUi(){ const tc=(document.getElementById('bl-kind')||{}).value==='tinchap';   // v66
+  const n=document.getElementById('bl-tc-note'); if(n) n.style.display = tc ? '' : 'none';
+  const l=document.getElementById('bl-exp-lbl'); if(l) l.textContent = tc ? 'Hạn phải trả *' : 'Ngày hết hạn *'; }
 function _blDepModeUi(){ const m=(document.getElementById('bl-dep-mode')||{}).value; const a=document.getElementById('bl-dep'), p=document.getElementById('bl-dep-pct'); if(a) a.style.display = m==='pct'?'none':''; if(p) p.style.display = m==='pct'?'':'none'; }
 function _blNoExpUi(){ const c=document.getElementById('bl-noexp'), on=!!(c&&c.checked); const e=document.getElementById('bl-exp'), l=document.getElementById('bl-noexp-lbl'), w=document.getElementById('bl-ext-wrap'); if(e) e.style.display=on?'none':''; if(l) l.style.display=on?'':'none'; if(w) w.style.display=on?'none':''; }
 function _blBankUi(){ const s=document.getElementById('bl-bank-sel'), i=document.getElementById('bl-bank'); if(!s||!i) return; const k=s.value==='__khac'; i.style.display=k?'':'none';
@@ -9034,16 +9039,16 @@ function _blReds(b){ return Array.isArray(b && b.reds) ? b.reds : []; }
 function _blValLeft(b){ return Math.max(0, (+b.amount||0) - _blReds(b).reduce((a,x)=>a+(+x.amount||0),0)); }
 function reduceBl(id){
   const b=(baoLanh||{})[id]; if(!b || !_cashWriter()) return;
-  const valLeft=_blValLeft(b), depLeft=_blDepLeft(b), pct = (+b.depPct>0) ? +b.depPct : 0;   // v63: ký quỹ nhập % → bung theo %; nhập số → giảm bao nhiêu bung bấy nhiêu
+  const valLeft=_blValLeft(b), depLeft=_blDepLeft(b), pct = (+b.depPct>0) ? +b.depPct : 0, tc=_blIsTC(b) && !(depLeft>0);   // v66: TT tín chấp — không ký quỹ, chỉ giảm giá trị   // v63: ký quỹ nhập % → bung theo %; nhập số → giảm bao nhiêu bung bấy nhiêu
   const old=document.getElementById('bl-ov'); if(old) old.remove();
   const ov=document.createElement('div'); ov.id='bl-ov';
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:12px';
   ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:14px;width:100%;max-width:420px;margin-top:6vh">
-    <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:15px;font-weight:800">➖ Giảm trừ: ${esc(b.name||'')}</div><button type="button" onclick="document.getElementById('bl-ov').remove()" style="border:none;background:#f1f5f9;border-radius:8px;padding:4px 10px;font-size:15px;cursor:pointer">✕</button></div>
-    <div style="font-size:12px;color:var(--text-sub);margin:4px 0 8px;line-height:1.5">Giá trị bảo lãnh còn <b>${fmtVND(valLeft)}</b> · ký quỹ còn treo <b>${fmtVND(depLeft)}</b> · ${pct?`ký quỹ nhập <b>${pct}%</b> → bung ${pct}% phần giảm`:'ký quỹ nhập số tiền → giảm bao nhiêu bung bấy nhiêu'}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:15px;font-weight:800">➖ Giảm trừ${tc?' (trả NCC)':''}: ${esc(b.name||'')}</div><button type="button" onclick="document.getElementById('bl-ov').remove()" style="border:none;background:#f1f5f9;border-radius:8px;padding:4px 10px;font-size:15px;cursor:pointer">✕</button></div>
+    <div style="font-size:12px;color:var(--text-sub);margin:4px 0 8px;line-height:1.5">${tc?`Giá trị còn phải trả <b>${fmtVND(valLeft)}</b> · bảo lãnh tín chấp, không có ký quỹ. Giảm trừ ở đây chỉ để theo dõi — tiền trả NCC vẫn đi theo phiếu chi.`:`Giá trị bảo lãnh còn <b>${fmtVND(valLeft)}</b> · ký quỹ còn treo <b>${fmtVND(depLeft)}</b> · ${pct?`ký quỹ nhập <b>${pct}%</b> → bung ${pct}% phần giảm`:'ký quỹ nhập số tiền → giảm bao nhiêu bung bấy nhiêu'}`}</div>
     <div class="form-group"><label class="form-label">Ngày giảm trừ</label><input id="blr-date" type="date" class="form-input" value="${ymdLocal()}"></div>
     <div class="form-group"><label class="form-label">Giá trị giảm trừ *</label><div style="display:flex;gap:6px"><input id="blr-amt" class="form-input" type="text" inputmode="numeric" placeholder="0" oninput="fmtAmountInput(this);_blRedCalc()" style="margin:0;flex:1"><button type="button" onclick="const a=document.getElementById('blr-amt'); a.value='${Number(valLeft).toLocaleString('vi-VN')}'; _blRedCalc();" style="border:1.5px solid #7c3aed;background:#f5f3ff;color:#7c3aed;border-radius:9px;font-weight:800;font-size:12.5px;padding:0 10px;cursor:pointer;white-space:nowrap">Giảm toàn bộ</button></div></div>
-    <div class="form-group"><label class="form-label">Ký quỹ bung về tài khoản</label><input id="blr-rel" class="form-input" type="text" inputmode="numeric" placeholder="0" oninput="fmtAmountInput(this);this.dataset.touched='1'">
+    <div class="form-group" style="${tc?'display:none':''}"><label class="form-label">Ký quỹ bung về tài khoản</label><input id="blr-rel" class="form-input" type="text" inputmode="numeric" placeholder="0" oninput="fmtAmountInput(this);this.dataset.touched='1'">
       <div style="font-size:11px;color:var(--text-sub);margin-top:3px">Tự tính — sửa tay được. Tiền về <b>${esc(acctLabel(_blBankAcct(b)))}</b> (tài khoản tại ngân hàng phát hành).</div></div>
     <button type="button" onclick="saveReduceBl('${sid(id)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:800;cursor:pointer">Lưu giảm trừ</button></div>`;
   document.body.appendChild(ov);
@@ -9082,7 +9087,7 @@ async function saveReduceBl(id){
 async function closeBl(id){
   const b=(baoLanh||{})[id]; if(!b || !_cashWriter()) return;
   const left=_blDepLeft(b);
-  if(!confirm('Chấm dứt bảo lãnh "'+(b.name||'')+'"?'+(left>0?'\n\nKý quỹ còn treo '+fmtVND(left)+' sẽ TỰ VỀ tài khoản '+acctLabel(_blBankAcct(b))+'.':''))) return;
+  if(!confirm((_blIsTC(b)?'Tất toán bảo lãnh TT tín chấp "':'Chấm dứt bảo lãnh "')+(b.name||'')+'"?'+(_blIsTC(b)&&_blValLeft(b)>0?'\n\nCòn '+fmtVND(_blValLeft(b))+' chưa giảm trừ.':'')+(left>0?'\n\nKý quỹ còn treo '+fmtVND(left)+' sẽ TỰ VỀ tài khoản '+acctLabel(_blBankAcct(b))+'.':''))) return;
   try{ const r=await _blRelease(id,'manual'); showToast('⛔ Đã chấm dứt bảo lãnh'+(r.back>0?' · ký quỹ '+fmtVND(r.back)+' đã về tài khoản':'')); }
   catch(e){ showToast('❌ '+(e.code||e.message||'')); }
 }
@@ -9091,7 +9096,7 @@ const _blAutoTried = new Set();
 function _blAutoExpire(){
   if(!_cashWriter() || typeof cashflow==='undefined') return;
   _blList().forEach(b=>{
-    if(b.status!=='active' || b.noExp || !b.expDate || _blAutoTried.has(b.id)) return;
+    if(b.status!=='active' || b.noExp || !b.expDate || _blIsTC(b) || _blAutoTried.has(b.id)) return;   // v66: TT tín chấp quá hạn = nợ quá hạn, KHÔNG tự đóng
     const d=_blDays(b.expDate); if(d===null || d>=0) return;
     if(b.depId && !(cashflow||[]).some(x=>x.id===b.depId)) return;   // sổ quỹ chưa tải xong → lần sau
     _blAutoTried.add(b.id);
