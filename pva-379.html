@@ -966,7 +966,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
       <button class="report-subtab" data-tab="thue" onclick="setTbTab('thue',this)">📥 Máy, TB đi thuê</button>
     </div>
     <div class="card-body" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-      <input id="tb-q" class="form-input" placeholder="🔍 Tìm tên / mã / người…" oninput="renderTb()" style="flex:1 1 160px;margin:0;font-size:13px">
+      <input id="tb-q" class="form-input" placeholder="🔍 Gõ công trình (vd 14e), kho, tên máy, mã, người…" oninput="renderTb()" style="flex:1 1 160px;margin:0;font-size:13px">
       <select id="tb-person" class="form-input form-select" onchange="renderTb()" style="flex:1 1 160px;width:auto;margin:0;font-size:13px"><option value="">👤 Mọi người phụ trách / chịu trách nhiệm</option></select>
       <select id="tb-filter" class="form-input form-select" onchange="renderTb()" style="flex:1 1 120px;width:auto;margin:0;font-size:13px"><option value="active">Đang dùng</option><option value="closed">Đã kết thúc</option><option value="all">Tất cả</option></select>
       <button class="btn-sm btn-primary-full" id="tb-add-btn" onclick="openTbModal(null,'cty')" style="flex:1 1 150px;margin:0;display:none">➕ Thêm máy, thiết bị</button>
@@ -2070,7 +2070,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261129-v77';
+const APP_VERSION = '20261129-v78';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -9259,7 +9259,7 @@ function renderTb(){
   renderTbPending();
   const q=_tagFold((document.getElementById('tb-q')||{}).value||''), who=(document.getElementById('tb-person')||{}).value||'', f=(document.getElementById('tb-filter')||{}).value||'active';
   let L=_tbList().filter(x=> f==='all' ? true : f==='closed' ? x.status==='closed' : x.status!=='closed');
-  if(q) L=L.filter(x=>_tagFold([x.name,x.code,x.keeper,x.from,x.rentTo,x.note,x.unit].join(' ')).indexOf(q)>=0);
+  if(q) L=L.filter(x=>_tagFold([x.name,x.code,x.keeper,x.from,x.rentTo,x.note,x.unit, tbLocLabel(x.loc, x), x.grp==='vp'?'van phong vp':'', x.vpCat==='xe'?'xe':''].join(' ')).indexOf(q)>=0);   // v78 (D 29/11): gõ được tên công trình, "kho", "14e", văn phòng…
   if(who) L=L.filter(x=>String(x.keeper||'').trim()===who || String((x.end&&x.end.resp)||'').trim()===who);
   L = _tbTab==='chothue' ? L.filter(x=>x.loc==='__chothue') : _tbTab==='thue' ? L.filter(x=>x.kind==='thue') : L.filter(x=>(x.loc!=='__chothue' || x.status==='closed'));   // v74; v76: máy, TB văn phòng là 1 nhóm trong tab Máy, TB Công Ty
   if(_tbTab==='thue'){ el.innerHTML = (_tbWriter()?`<button onclick="openTbModal(null,'thue')" class="btn-sm btn-primary-full" style="width:100%;margin:0 0 10px">➕ Thêm máy, TB đi thuê</button>`:'') + (L.length ? `<div style="font-size:12px;color:var(--text-sub);margin:0 4px 6px">${L.length} dòng · còn nợ tiền thuê ${fmtVND(L.reduce((a,x)=>a+_tbRentDebt(x),0))}</div>`+L.map(_tbCard).join('') : '<div class="card"><div class="card-body" style="text-align:center;color:var(--text-sub);font-size:13px;padding:20px">Chưa có máy, thiết bị đi thuê</div></div>'); return; }
