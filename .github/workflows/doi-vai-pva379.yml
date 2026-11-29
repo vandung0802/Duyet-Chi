@@ -1,0 +1,42 @@
+# ĐỔI VAI một lần (D 29/11/2026): 5 người phòng Kế toán → vai Kế toán, Trang thêm vai Kế toán. Chỉ ghi role / dept / role2 của đúng các tài khoản này.
+# Tên không nằm trong repo (so mã băm). Gõ DOI ở ô xác nhận. Nhật ký chỉ in số lượng.
+name: Doi vai ke toan PVA-379 (1 lan)
+
+on:
+  workflow_dispatch:
+    inputs:
+      xacnhan:
+        description: 'Gõ DOI để đổi vai'
+        required: true
+
+concurrency:
+  group: doi-vai-pva379
+  cancel-in-progress: false
+
+jobs:
+  xem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cai firebase-tools
+        run: npm install -g firebase-tools@13
+      - name: Doc va ma hoa
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          XACNHAN: ${{ github.event.inputs.xacnhan }}
+        run: |
+          if [ -z "$FIREBASE_TOKEN" ] && [ "$HAS_SA" != "true" ]; then echo "::error::Chua co chia khoa FIREBASE_TOKEN"; exit 1; fi
+          if [ "$HAS_SA" = "true" ]; then
+            printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+            unset FIREBASE_TOKEN
+          fi
+          node scripts/doi-vai-pva379.js
+          rm -f "$RUNNER_TEMP/sa.json"
