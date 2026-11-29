@@ -964,6 +964,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
       <button class="report-subtab active" data-tab="loc" onclick="setTbTab('loc',this)">🏗 Máy, TB công trình</button>
       <button class="report-subtab" data-tab="chothue" onclick="setTbTab('chothue',this)">📤 Máy, TB đang cho thuê</button>
       <button class="report-subtab" data-tab="thue" onclick="setTbTab('thue',this)">📥 Máy, TB đi thuê</button>
+      <button class="report-subtab" data-tab="vp" onclick="setTbTab('vp',this)">🏢 Máy, TB văn phòng</button>
     </div>
     <div class="card-body" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
       <input id="tb-q" class="form-input" placeholder="🔍 Tìm tên / mã / người…" oninput="renderTb()" style="flex:1 1 160px;margin:0;font-size:13px">
@@ -2070,7 +2071,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261129-v74';
+const APP_VERSION = '20261129-v75';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -9209,7 +9210,7 @@ function _blAutoExpire(){
 //   Kết thúc (end): thanhly (có tiền → khoản thu cho CT đang giữ; kế toán ghi thì thủ quỹ / GĐ / CT xác nhận tiền về) | hong (0 đ) | mat (người chịu trách nhiệm) | tra (máy luân chuyển trả về).
 //   Xoá: GĐ / CT thẳng (vào thùng rác); người khác gửi đề nghị (delReqs 't'). Chép 1 lần danh sách máy từ app Thiết bị cũ (thietbi/items).
 let tbItems = {}; let _tbLoaded = false, _tbListening = false, _tbTab = 'loc'; const _tbOpen = new Set();   // v72: tab loc = Máy, TB công trình | chothue | thue
-const TB_SPECIAL = { '__kho':'🏬 Kho', '__vphn':'🏢 VP Hà Nội', '__chuaro':'❓ Chưa rõ vị trí', '__chothue':'📤 Đang cho thuê' };
+const TB_SPECIAL = { '__kho':'🏬 Kho', '__vpct':'🏢 Văn phòng công ty', '__vphn':'🏢 VP Hà Nội', '__chuaro':'❓ Chưa rõ vị trí', '__chothue':'📤 Đang cho thuê' };
 const TB_COND = { run:'🟢 Đang chạy', idle:'🟡 Chờ việc', broken:'🔴 Hỏng', repair:'🔧 Đang sửa' };
 const TB_END = { thanhly:'💰 Thanh lý', hong:'🛠 Hỏng — thanh lý 0 đ', mat:'❓ Mất', tra:'↩️ Trả về đơn vị' };
 function _tbWriter(){ return currentRole==='ketoan' || currentRole==='hien' || currentRole==='dung'; }
@@ -9218,7 +9219,7 @@ function _tbIsSite(loc){ return !!loc && !TB_SPECIAL[loc]; }
 function tbLocLabel(loc, it){ if(loc==='__chothue' && it && it.rentTo) return '📤 Cho thuê: '+it.rentTo; return TB_SPECIAL[loc] || ('🏗 '+(loc||'?')); }
 function _tbLocOpts(cur, opts){ const o=opts||{}; const L=(Array.isArray(sites)?sites:[]).map(x=>typeof x==='string'?x:(x&&x.name)||'').filter(Boolean);
   if(cur && _tbIsSite(cur) && L.indexOf(cur)<0) L.unshift(cur);
-  return L.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>🏗 ${esc(n)}</option>`).join('') + ['__kho','__vphn','__chuaro'].concat(o.rent?['__chothue']:[]).map(k=>`<option value="${k}"${k===cur?' selected':''}>${TB_SPECIAL[k]}</option>`).join(''); }
+  return L.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>🏗 ${esc(n)}</option>`).join('') + ['__kho','__vpct','__vphn','__chuaro'].concat(o.rent?['__chothue']:[]).map(k=>`<option value="${k}"${k===cur?' selected':''}>${TB_SPECIAL[k]}</option>`).join(''); }
 function _tbListen(){
   if(_tbListening || typeof db==='undefined' || !db || !currentUser || !currentRole) return; _tbListening = true;   // v74: chỉ nghe sau khi đăng nhập (trước đó máy chủ từ chối → lượt nghe bị huỷ hẳn)
   db.ref('pva379/tb/skip').on('value', snap=>{ tbSkip = snap.val() || {}; }, ()=>{});   // v73
@@ -9242,14 +9243,17 @@ function renderTb(){
   let L=_tbList().filter(x=> f==='all' ? true : f==='closed' ? x.status==='closed' : x.status!=='closed');
   if(q) L=L.filter(x=>_tagFold([x.name,x.code,x.keeper,x.from,x.rentTo,x.note,x.unit].join(' ')).indexOf(q)>=0);
   if(who) L=L.filter(x=>String(x.keeper||'').trim()===who || String((x.end&&x.end.resp)||'').trim()===who);
-  L = _tbTab==='chothue' ? L.filter(x=>x.loc==='__chothue') : _tbTab==='thue' ? L.filter(x=>x.kind==='thue') : L.filter(x=>x.loc!=='__chothue' || x.status==='closed');   // v74
+  L = _tbTab==='chothue' ? L.filter(x=>x.loc==='__chothue') : _tbTab==='thue' ? L.filter(x=>x.kind==='thue') : _tbTab==='vp' ? L.filter(x=>x.grp==='vp' && x.kind!=='thue' && x.loc!=='__chothue') : L.filter(x=>(x.loc!=='__chothue' || x.status==='closed') && x.grp!=='vp');   // v74; v75: khối văn phòng tách tab riêng
+  if(_tbTab==='vp'){ const sub=(t,a)=> a.length ? `<div style="font-size:12.5px;font-weight:800;color:var(--text-sub);margin:10px 4px 5px">${t} (${a.length} · ${fmtVND(a.reduce((s,x)=>s+(+x.value||0)+_tbRepairSum(x),0))})</div>`+a.map(_tbCard).join('') : '';   // v75 (D 29/11): máy, TB + xe của khối văn phòng công ty
+    el.innerHTML = (_tbWriter()?`<button onclick="openTbModal(null,'vp')" class="btn-sm btn-primary-full" style="width:100%;margin:0 0 6px">➕ Thêm máy, thiết bị / xe văn phòng</button>`:'')
+      + (L.length ? sub('🚗 Xe', L.filter(x=>x.vpCat==='xe')) + sub('💻 Máy, thiết bị văn phòng', L.filter(x=>x.vpCat!=='xe')) : '<div class="card"><div class="card-body" style="text-align:center;color:var(--text-sub);font-size:13px;padding:20px">Chưa có máy, thiết bị / xe văn phòng</div></div>'); return; }
   if(_tbTab==='thue'){ el.innerHTML = (_tbWriter()?`<button onclick="openTbModal(null,'thue')" class="btn-sm btn-primary-full" style="width:100%;margin:0 0 10px">➕ Thêm máy, TB đi thuê</button>`:'') + (L.length ? `<div style="font-size:12px;color:var(--text-sub);margin:0 4px 6px">${L.length} dòng · còn nợ tiền thuê ${fmtVND(L.reduce((a,x)=>a+_tbRentDebt(x),0))}</div>`+L.map(_tbCard).join('') : '<div class="card"><div class="card-body" style="text-align:center;color:var(--text-sub);font-size:13px;padding:20px">Chưa có máy, thiết bị đi thuê</div></div>'); return; }
   L.sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),'vi',{numeric:true}) || String(a.name||'').localeCompare(String(b.name||''),'vi'));
   if(_tbTab==='chothue' || q || who){ el.innerHTML = (L.length ? `<div style="font-size:12px;color:var(--text-sub);margin:0 4px 6px">${L.length} dòng</div>` + L.map(_tbCard).join('') : '<div class="card"><div class="card-body" style="text-align:center;color:var(--text-sub);font-size:13px;padding:20px">'+(_tbTab==='chothue'?'Chưa có máy, thiết bị nào đang cho thuê':'Không có dòng nào khớp bộ lọc')+'</div></div>'); return; }
   // Máy, TB công trình: KHO luôn hiện đầu tiên (kể cả trống) → công trình (theo danh sách) → VP Hà Nội → Chưa rõ vị trí → Đã kết thúc
   const order=(Array.isArray(sites)?sites:[]).map(x=>typeof x==='string'?x:(x&&x.name)||'');
   const G={}; if(f!=='closed') G.__kho=[]; L.forEach(x=>{ const k=x.status==='closed' ? '__closed' : (x.loc||'__chuaro'); (G[k]=G[k]||[]).push(x); });
-  const rank=k=> k==='__kho'?-1 : k==='__closed'?9e6 : k==='__vphn'?8e6 : k==='__chuaro'?8e6+1 : (order.indexOf(k)>=0?order.indexOf(k):5e6);
+  const rank=k=> k==='__kho'?-1 : k==='__closed'?9e6 : k==='__vpct'?8e6-1 : k==='__vphn'?8e6 : k==='__chuaro'?8e6+1 : (order.indexOf(k)>=0?order.indexOf(k):5e6);
   const keys=Object.keys(G).sort((a,b)=>rank(a)-rank(b) || a.localeCompare(b,'vi'));
   el.innerHTML = renderTbBuyBox() + `<div style="text-align:right;margin:-2px 2px 8px"><button onclick="openTbRepairReport()" style="padding:5px 10px;font-size:12px;font-weight:700;border-radius:8px;cursor:pointer;border:1px solid #fecdd3;background:#fff1f2;color:#be123c">📊 Chi phí sửa chữa theo máy</button></div>` + keys.map(k=>{ const arr=G[k], open=_tbOpen.has(k), val=arr.filter(x=>x.kind!=='thue').reduce((s,x)=>s+(+x.value||0)+_tbRepairSum(x),0);
     const sub=(t,a)=> a.length ? `<div style="font-size:11.5px;font-weight:800;color:var(--text-sub);margin:8px 4px 4px">${t} (${a.length})</div>`+a.map(_tbCard).join('') : '';
@@ -9288,13 +9292,15 @@ const _tbX = t => `<div style="display:flex;justify-content:space-between;align-
 const TB_UNITS = ['cái','chiếc','bộ','m²','m','md','cây','tấm','tấn','kg','m³','cuộn','tháng'];
 function openTbModal(id, kind){
   if(!_tbWriter()){ showToast('🔒 Kế toán / GĐ / CT mới nhập máy, thiết bị'); return; }
-  const x = id ? (tbItems||{})[id] : null; if(id && !x) return; const k = x ? x.kind : (kind||'cty'); const v=(f,d)=> x && x[f]!=null ? x[f] : (d||'');
-  _tbOverlay(_tbX(x?'✏️ Sửa máy, thiết bị':k==='thue'?'📥 Thêm máy, TB đi thuê':'➕ Thêm máy, thiết bị') + `
+  const x = id ? (tbItems||{})[id] : null; if(id && !x) return; const vpNew = !x && kind==='vp'; const k = x ? x.kind : (vpNew?'cty':(kind||'cty')); const v=(f,d)=> x && x[f]!=null ? x[f] : (d||'');
+  const grpV = x ? (x.grp==='vp' ? (x.vpCat==='xe'?'vp_xe':'vp_tb') : '') : (vpNew?'vp_tb':'');   // v75
+  _tbOverlay(_tbX(x?'✏️ Sửa máy, thiết bị':k==='thue'?'📥 Thêm máy, TB đi thuê':vpNew?'🏢 Thêm máy, TB / xe văn phòng':'➕ Thêm máy, thiết bị') + `
+    ${k==='cty'?`<div class="form-group"><label class="form-label">Thuộc</label><select id="tb-grp" class="form-input form-select"><option value=""${grpV===''?' selected':''}>🏗 Máy, TB công trình</option><option value="vp_tb"${grpV==='vp_tb'?' selected':''}>💻 Văn phòng — máy, thiết bị</option><option value="vp_xe"${grpV==='vp_xe'?' selected':''}>🚗 Văn phòng — xe</option></select></div>`:''}
     <div class="form-group"><label class="form-label">Tên máy / thiết bị *</label><input id="tb-name" class="form-input" value="${esc(v('name'))}" placeholder="VD: Máy xúc PC200, Ván khuôn thép, Thép hình I200, Ống đổ bê tông…"></div>
     <div style="display:flex;gap:6px"><div class="form-group" style="flex:1"><label class="form-label">Số lượng</label><input id="tb-qty" class="form-input" type="number" inputmode="decimal" min="0" step="any" value="${x?(x.qty!=null?esc(x.qty):''):'1'}"></div>
       <div class="form-group" style="flex:1"><label class="form-label">Đơn vị</label><input id="tb-unit" class="form-input" list="tb-units" value="${esc(v('unit', x?'':'cái'))}"><datalist id="tb-units">${TB_UNITS.map(u=>`<option value="${u}">`).join('')}</datalist></div></div>
     <div class="form-group"><label class="form-label">Mã / biển số / số máy</label><input id="tb-code" class="form-input" value="${esc(v('code'))}"></div>
-    ${x?`<div style="font-size:12px;color:var(--text-sub);margin:-4px 0 10px">Đang ở: <b>${esc(tbLocLabel(x.loc, x))}</b> — đổi chỗ bằng nút 🚚 Điều chuyển</div>`:`<div class="form-group"><label class="form-label">Đang ở *</label><select id="tb-loc" class="form-input form-select">${_tbLocOpts('__kho')}</select></div>`}
+    ${x?`<div style="font-size:12px;color:var(--text-sub);margin:-4px 0 10px">Đang ở: <b>${esc(tbLocLabel(x.loc, x))}</b> — đổi chỗ bằng nút 🚚 Điều chuyển</div>`:`<div class="form-group"><label class="form-label">Đang ở *</label><select id="tb-loc" class="form-input form-select">${_tbLocOpts(vpNew?'__vpct':'__kho')}</select></div>`}
     ${k==='lc'?`<div class="form-group"><label class="form-label">Đơn vị chuyển đến</label><input id="tb-from" class="form-input" value="${esc(v('from'))}"></div>`:''}
     ${k==='thue'?_tbThueFormHtml(x):''}
     <div class="form-group"><label class="form-label">Người phụ trách</label><input id="tb-keeper" class="form-input" value="${esc(v('keeper'))}" list="tb-people"><datalist id="tb-people">${_tbPeople().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
@@ -9308,6 +9314,7 @@ async function saveTb(id, kind){
   const g=x=>document.getElementById(x), old = id ? (tbItems||{})[id] : null;
   const rec = Object.assign({}, old||{});
   rec.kind = old ? old.kind : (kind==='lc'?'lc':kind==='thue'?'thue':'cty');
+  if(rec.kind==='cty' && g('tb-grp')){ const gv=g('tb-grp').value; if(gv){ rec.grp='vp'; rec.vpCat = gv==='vp_xe'?'xe':'tb'; } else { delete rec.grp; delete rec.vpCat; } }   // v75: khối văn phòng
   rec.name=(g('tb-name').value||'').trim().slice(0,200); rec.code=(g('tb-code').value||'').trim().slice(0,100);
   rec.keeper=(g('tb-keeper').value||'').trim().slice(0,200); rec.note=(g('tb-note').value||'').trim().slice(0,2000); rec.cond=g('tb-cond').value||'run';
   const qv=String(g('tb-qty').value||'').trim(); if(qv===''){ delete rec.qty; } else { const q=parseFloat(qv.replace(',','.')); if(!(q>0)){ showToast('⚠️ Số lượng phải lớn hơn 0'); return; } rec.qty=Math.round(q*1000)/1000; }
