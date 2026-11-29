@@ -961,10 +961,9 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
   <div class="card"><div class="card-header">🚜 Thiết bị</div>
     <div class="tab-desc" style="padding:8px 12px 0">Máy, thiết bị (cả ván khuôn, thép hình, dây điện, ống đổ, vách…) theo Kho / từng công trình / VP Hà Nội. Máy, TB mua mới theo phiếu đề xuất sẽ tự vào đây; kế toán bấm 🚚 Điều chuyển để đưa vào công trình. Ai cũng xem; kế toán / GĐ / CT nhập, điều chuyển (chuyển cả hoặc một phần số lượng), kết thúc (thanh lý — hỏng — mất). Xoá phải có GĐ duyệt.</div>
     <div class="report-subtabs" style="padding:8px 12px 0">
-      <button class="report-subtab active" data-tab="loc" onclick="setTbTab('loc',this)">🏗 Máy, TB công trình</button>
+      <button class="report-subtab active" data-tab="loc" onclick="setTbTab('loc',this)">🏗 Máy, TB Công Ty</button>
       <button class="report-subtab" data-tab="chothue" onclick="setTbTab('chothue',this)">📤 Máy, TB đang cho thuê</button>
       <button class="report-subtab" data-tab="thue" onclick="setTbTab('thue',this)">📥 Máy, TB đi thuê</button>
-      <button class="report-subtab" data-tab="vp" onclick="setTbTab('vp',this)">🏢 Máy, TB văn phòng</button>
     </div>
     <div class="card-body" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
       <input id="tb-q" class="form-input" placeholder="🔍 Tìm tên / mã / người…" oninput="renderTb()" style="flex:1 1 160px;margin:0;font-size:13px">
@@ -2071,7 +2070,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261129-v75';
+const APP_VERSION = '20261129-v76';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -9243,24 +9242,21 @@ function renderTb(){
   let L=_tbList().filter(x=> f==='all' ? true : f==='closed' ? x.status==='closed' : x.status!=='closed');
   if(q) L=L.filter(x=>_tagFold([x.name,x.code,x.keeper,x.from,x.rentTo,x.note,x.unit].join(' ')).indexOf(q)>=0);
   if(who) L=L.filter(x=>String(x.keeper||'').trim()===who || String((x.end&&x.end.resp)||'').trim()===who);
-  L = _tbTab==='chothue' ? L.filter(x=>x.loc==='__chothue') : _tbTab==='thue' ? L.filter(x=>x.kind==='thue') : _tbTab==='vp' ? L.filter(x=>x.grp==='vp' && x.kind!=='thue' && x.loc!=='__chothue') : L.filter(x=>(x.loc!=='__chothue' || x.status==='closed') && x.grp!=='vp');   // v74; v75: khối văn phòng tách tab riêng
-  if(_tbTab==='vp'){ const sub=(t,a)=> a.length ? `<div style="font-size:12.5px;font-weight:800;color:var(--text-sub);margin:10px 4px 5px">${t} (${a.length} · ${fmtVND(a.reduce((s,x)=>s+(+x.value||0)+_tbRepairSum(x),0))})</div>`+a.map(_tbCard).join('') : '';   // v75 (D 29/11): máy, TB + xe của khối văn phòng công ty
-    el.innerHTML = (_tbWriter()?`<button onclick="openTbModal(null,'vp')" class="btn-sm btn-primary-full" style="width:100%;margin:0 0 6px">➕ Thêm máy, thiết bị / xe văn phòng</button>`:'')
-      + (L.length ? sub('🚗 Xe', L.filter(x=>x.vpCat==='xe')) + sub('💻 Máy, thiết bị văn phòng', L.filter(x=>x.vpCat!=='xe')) : '<div class="card"><div class="card-body" style="text-align:center;color:var(--text-sub);font-size:13px;padding:20px">Chưa có máy, thiết bị / xe văn phòng</div></div>'); return; }
+  L = _tbTab==='chothue' ? L.filter(x=>x.loc==='__chothue') : _tbTab==='thue' ? L.filter(x=>x.kind==='thue') : L.filter(x=>(x.loc!=='__chothue' || x.status==='closed'));   // v74; v76: máy, TB văn phòng là 1 nhóm trong tab Máy, TB Công Ty
   if(_tbTab==='thue'){ el.innerHTML = (_tbWriter()?`<button onclick="openTbModal(null,'thue')" class="btn-sm btn-primary-full" style="width:100%;margin:0 0 10px">➕ Thêm máy, TB đi thuê</button>`:'') + (L.length ? `<div style="font-size:12px;color:var(--text-sub);margin:0 4px 6px">${L.length} dòng · còn nợ tiền thuê ${fmtVND(L.reduce((a,x)=>a+_tbRentDebt(x),0))}</div>`+L.map(_tbCard).join('') : '<div class="card"><div class="card-body" style="text-align:center;color:var(--text-sub);font-size:13px;padding:20px">Chưa có máy, thiết bị đi thuê</div></div>'); return; }
   L.sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),'vi',{numeric:true}) || String(a.name||'').localeCompare(String(b.name||''),'vi'));
   if(_tbTab==='chothue' || q || who){ el.innerHTML = (L.length ? `<div style="font-size:12px;color:var(--text-sub);margin:0 4px 6px">${L.length} dòng</div>` + L.map(_tbCard).join('') : '<div class="card"><div class="card-body" style="text-align:center;color:var(--text-sub);font-size:13px;padding:20px">'+(_tbTab==='chothue'?'Chưa có máy, thiết bị nào đang cho thuê':'Không có dòng nào khớp bộ lọc')+'</div></div>'); return; }
   // Máy, TB công trình: KHO luôn hiện đầu tiên (kể cả trống) → công trình (theo danh sách) → VP Hà Nội → Chưa rõ vị trí → Đã kết thúc
   const order=(Array.isArray(sites)?sites:[]).map(x=>typeof x==='string'?x:(x&&x.name)||'');
-  const G={}; if(f!=='closed') G.__kho=[]; L.forEach(x=>{ const k=x.status==='closed' ? '__closed' : (x.loc||'__chuaro'); (G[k]=G[k]||[]).push(x); });
-  const rank=k=> k==='__kho'?-1 : k==='__closed'?9e6 : k==='__vpct'?8e6-1 : k==='__vphn'?8e6 : k==='__chuaro'?8e6+1 : (order.indexOf(k)>=0?order.indexOf(k):5e6);
+  const G={}; if(f!=='closed'){ G.__kho=[]; if(_tbWriter()) G.__grpvp=[]; } L.forEach(x=>{ const k=x.status==='closed' ? '__closed' : (x.grp==='vp' && x.kind!=='thue') ? '__grpvp' : (x.loc||'__chuaro'); (G[k]=G[k]||[]).push(x); });   // v76: nhóm Máy, TB văn phòng
+  const rank=k=> k==='__kho'?-1 : k==='__closed'?9e6 : k==='__grpvp'?8e6+5 : k==='__vpct'?8e6-1 : k==='__vphn'?8e6 : k==='__chuaro'?8e6+1 : (order.indexOf(k)>=0?order.indexOf(k):5e6);
   const keys=Object.keys(G).sort((a,b)=>rank(a)-rank(b) || a.localeCompare(b,'vi'));
   el.innerHTML = renderTbBuyBox() + `<div style="text-align:right;margin:-2px 2px 8px"><button onclick="openTbRepairReport()" style="padding:5px 10px;font-size:12px;font-weight:700;border-radius:8px;cursor:pointer;border:1px solid #fecdd3;background:#fff1f2;color:#be123c">📊 Chi phí sửa chữa theo máy</button></div>` + keys.map(k=>{ const arr=G[k], open=_tbOpen.has(k), val=arr.filter(x=>x.kind!=='thue').reduce((s,x)=>s+(+x.value||0)+_tbRepairSum(x),0);
     const sub=(t,a)=> a.length ? `<div style="font-size:11.5px;font-weight:800;color:var(--text-sub);margin:8px 4px 4px">${t} (${a.length})</div>`+a.map(_tbCard).join('') : '';
     return `<div class="card" style="margin-bottom:8px;background:${k==='__kho'?'#fff7ed':'#f8fafc'}"><div class="card-body" style="padding:9px 12px;cursor:pointer" onclick="toggleTbLoc('${ejs(k)}')">
-      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="font-size:14px;font-weight:800;min-width:0;word-break:break-word">${open?'▾':'▸'} ${k==='__closed'?'⚫ Đã kết thúc':esc(tbLocLabel(k))}</div>
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="font-size:14px;font-weight:800;min-width:0;word-break:break-word">${open?'▾':'▸'} ${k==='__closed'?'⚫ Đã kết thúc':k==='__grpvp'?'🏢 Máy, TB văn phòng':esc(tbLocLabel(k))}</div>
       <div style="font-size:12px;color:var(--text-sub);white-space:nowrap">${arr.length} dòng${val?' · '+fmtVND(val):''}</div></div></div>
-      ${open?`<div style="padding:0 8px 8px">${arr.length?'':'<div style="font-size:12.5px;color:var(--text-sub);padding:6px 4px">Kho đang trống — điều chuyển máy, thiết bị về Kho hoặc bấm ➕ Thêm và chọn "Kho".</div>'}${sub('🏢 Máy, TB công ty', arr.filter(x=>x.kind!=='thue'))}${sub('📥 Máy, TB đi thuê', arr.filter(x=>x.kind==='thue'))}</div>`:''}</div>`; }).join('');
+      ${open?`<div style="padding:0 8px 8px">${arr.length?'':k==='__grpvp'?'<div style="font-size:12.5px;color:var(--text-sub);padding:6px 4px">Chưa có máy, thiết bị / xe văn phòng.</div>':'<div style="font-size:12.5px;color:var(--text-sub);padding:6px 4px">Kho đang trống — điều chuyển máy, thiết bị về Kho hoặc bấm ➕ Thêm và chọn "Kho".</div>'}${k==='__grpvp' ? (_tbWriter()?`<button onclick="openTbModal(null,'vp')" style="margin:6px 4px 0;padding:6px 10px;font-size:12px;font-weight:700;border-radius:8px;cursor:pointer;border:1.5px dashed var(--blue);background:#fff7ed;color:var(--blue)">➕ Thêm máy, thiết bị / xe văn phòng</button>`:'') + sub('🚗 Xe', arr.filter(x=>x.vpCat==='xe')) + sub('💻 Máy, thiết bị văn phòng', arr.filter(x=>x.vpCat!=='xe')) : sub('🏢 Máy, TB công ty', arr.filter(x=>x.kind!=='thue'))+sub('📥 Máy, TB đi thuê', arr.filter(x=>x.kind==='thue'))}</div>`:''}</div>`; }).join('');
 }
 function _tbCard(x){
   const B='padding:5px 10px;font-size:12px;font-weight:700;border-radius:8px;cursor:pointer;border:1px solid #d1d5db;background:#fff', W=_tbWriter(), e=x.end||{}, closed=x.status==='closed';
