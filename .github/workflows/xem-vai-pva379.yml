@@ -1,0 +1,42 @@
+# XEM vai các tài khoản PVA-379 (D 29/11/2026) — CHỈ ĐỌC, không ghi gì.
+# Danh sách tên được MÃ HOÁ bằng khoá công khai ở ô "khoa" (nhật ký repo công khai chỉ thấy con số tổng + chuỗi mã hoá).
+name: Xem vai tai khoan PVA-379 (chi doc)
+
+on:
+  workflow_dispatch:
+    inputs:
+      khoa:
+        description: 'Khoá công khai (Claude tạo) để mã hoá kết quả'
+        required: true
+
+concurrency:
+  group: xem-vai-pva379
+  cancel-in-progress: false
+
+jobs:
+  xem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cai firebase-tools
+        run: npm install -g firebase-tools@13
+      - name: Doc va ma hoa
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          KHOA: ${{ github.event.inputs.khoa }}
+        run: |
+          if [ -z "$FIREBASE_TOKEN" ] && [ "$HAS_SA" != "true" ]; then echo "::error::Chua co chia khoa FIREBASE_TOKEN"; exit 1; fi
+          if [ "$HAS_SA" = "true" ]; then
+            printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+            unset FIREBASE_TOKEN
+          fi
+          node scripts/xem-vai-pva379.js
+          rm -f "$RUNNER_TEMP/sa.json"
