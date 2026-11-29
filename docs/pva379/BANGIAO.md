@@ -55,6 +55,16 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v79 (D 29/11/2026 "làm cho mình app TC CT pva 379 nhé") — app TC CT PVA 379 đợt 1
+- App mới `tcct.html` (+ `manifest-tcct.json`, `sw-tcct.js`, `version-tcct.txt`, phiên bản `20261129-tc1`) cho cán bộ công trường (vai `cbct`). Cùng project 379, dữ liệu nhánh `pva379/kt/<uid>` + ảnh `pva379/ktImg/<uid>/<id>`. KHÔNG cộng trừ gì vào sổ quỹ, chỉ theo dõi.
+- CB CT: nhập số dư đầu kỳ (`kt/<uid>/dauKy`, tự nhập, không ai xác nhận, cho phép âm), ghi khoản chi (`kt/<uid>/chi/<id>`: ts tự ghi, site, desc, payee, amount có phép cộng, ảnh nén ≤~650KB, `nimg`); ảnh ẩn, bấm mới hiện; lọc Tất cả / Khoản thu / Khoản chi; không thông báo.
+- Thu của CB CT = đầu kỳ + các lần nhận ứng (`kt/<uid>/ung/<pid>_<n>`), do PVA-379 tự ghi khi thủ quỹ chuyển phiếu tạm ứng có `advUid`; hoàn tác chuyển gỡ dòng tương ứng.
+- PVA-379: vai "👷 CB CT" trong ô chọn vai (ghi `pva379/ktDir/<uid>` = tên; đổi vai khác thì gỡ). Phiếu tạm ứng gõ tên người ứng trùng tên trong `ktDir` → phiếu có `advUid`; tiền chuyển cho CB CT tính **ĐÃ CHI** ngay trong `cashTotals` (không vào sổ tạm ứng thường `advPersons`).
+- Menu Khác: "👷 Sổ CB CT" (`#page-ktso`, chỉ CT / GĐ / thủ quỹ / kế toán): danh sách CB CT + còn giữ, bấm xem chi tiết, 📎 xem ảnh, ⛔ Loại bỏ / ↩ Bỏ loại (`rej`) — khoản bị loại không tính vào đã chi của CB CT. Ô "📒 TC CT PVA 379" mở app mới.
+- CB CT vào PVA-379 bị chặn (`_cbctBlock`, chỉ có link sang `tcct.html`). Luật: mọi chỗ `approved === true` trong `pva379` (trừ `tb`, `meta`, `userRoles`) thêm `role !== 'cbct'` → CB CT chỉ đọc được thiết bị, danh sách công trình và sổ của chính mình. `ung` chỉ thủ quỹ / GĐ / CT ghi; `rej` chỉ kế toán / lãnh đạo; CB CT không sửa khoản đã bị loại.
+- Chưa làm: đợt 2 chốt sổ (thừa thu lại, thiếu chi bù, phân bổ công trình), đợt 3 thiết bị trong app TC CT (đề nghị điều chuyển), luật duyệt hai bên — chỉ khi D báo.
+- Thử: smoke49 (15 mục).
+
 ## v78 (D 29/11/2026 "ô tìm kiếm để gõ kho, hay 14e là hiện ra công trình cần, hoặc gõ tên máy")
 - Ô tìm Thiết bị (`#tb-q`) khớp thêm nhãn vị trí (`tbLocLabel`: tên công trình, Kho, Văn phòng công ty, VP Hà Nội, Chưa rõ, Cho thuê: …), "văn phòng / vp", "xe" — không dấu. Gợi ý trong ô đổi thành "Gõ công trình (vd 14e), kho, tên máy, mã, người…".
 - Thử: smoke44 thêm mục tìm "14e" / "kho".
