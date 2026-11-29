@@ -55,6 +55,13 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v77 (D 29/11/2026) — Một người hai vai; vai Kế hoạch trong ô chọn vai
+- Đọc danh sách tài khoản thật (tác vụ chỉ đọc `xem-vai-pva379.yml`, kết quả mã hoá): KHÔNG ai mang vai `ketoan` — 13 nhân viên đều `other` (5 phòng Kế toán không có dept, 8 phòng Kế hoạch dept kehoach) → kế toán không thấy nút Thiết bị. D: "phòng KT có 5 đúng rồi, thêm Trang nữa, Trang có 2 vai; để 1 người có thể có 2 vai; Kế hoạch giữ nguyên; sau thêm CB CT; sau này D duyệt thêm ai sẽ phân vai cho người ấy".
+- **Vai thêm** `userRoles/<uid>/role2` (hiện chỉ `'ketoan'`): vai chính `role` giữ nguyên mọi logic cũ; `_isKT()` = role ketoan HOẶC role2 ketoan (không tính khi đang "xem thử vai") — dùng ở rà soát kế toán, kê sổ tạm ứng thay người khác, chat, `_tbWriter`. Luật: mọi chỗ kiểm `role === 'ketoan'` trong nhánh pva379 (13 chỗ) thêm `|| role2 === 'ketoan'`; trường `role2` chỉ nhận 'ketoan'; tự ghi hồ sơ phải giữ nguyên role2 (chống tự cấp).
+- Cài đặt → Duyệt tài khoản: ô vai thêm lựa chọn **📐 Kế hoạch** (= vai Thành viên + phòng Kế hoạch, đúng cách P.KH đang chạy); chọn **Kế toán** thì đặt cả `dept:'ketoan'`; ô mới **➕ Vai thêm: Kế toán** (`setUserRole2`).
+- D tự đổi vai trong Cài đặt: 5 người phòng Kế toán → Kế toán; Trang: vai thêm Kế toán.
+- Thử: `smoke48.js` 7/7; hồi quy smoke23–47; luật 219/219.
+
 ## v76 (D 29/11/2026 "tab máy, TB văn phòng bỏ đi, nó là 1 mục trong cái tổng Máy TB thôi; sửa thành Máy, TB Công Ty")
 - Bỏ tab "Máy, TB văn phòng"; tab đầu đổi tên **🏗 Máy, TB Công Ty**. Trong tab này máy công ty `grp:'vp'` gom vào một nhóm **🏢 Máy, TB văn phòng** (khoá `__grpvp`, đứng sau VP Hà Nội / Chưa rõ, trước Đã kết thúc), bên trong chia 🚗 Xe / 💻 Máy, thiết bị văn phòng, có nút ➕ Thêm máy, thiết bị / xe văn phòng; không lặp lại ở nhóm vị trí. Nhóm luôn hiện với kế toán / GĐ / CT (kể cả trống) để thêm được.
 - Thử: `smoke47.js` (sửa theo bố cục mới), smoke44–46.
