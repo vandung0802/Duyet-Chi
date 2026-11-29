@@ -666,7 +666,7 @@
         "$kind": {
           "$id": {
             ".write": "auth != null && (root.child('pva379/userRoles').child(auth.uid).child('approved').val() === true || auth.token.email === 'vandung0802@gmail.com') && ((!data.exists() && newData.exists() && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien' || auth.token.email === 'vandung0802@gmail.com')) || (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' && !newData.exists()))",
-            ".validate": "($kind === 'proposals' || $kind === 'cashflow' || $kind === 'assets' || $kind === 'contracts') && newData.hasChildren(['rec', 'deletedBy', 'deletedAt']) && newData.child('deletedBy').val() === auth.uid && newData.child('deletedAt').isNumber()"
+            ".validate": "($kind === 'proposals' || $kind === 'cashflow' || $kind === 'assets' || $kind === 'contracts' || $kind === 'tb') && newData.hasChildren(['rec', 'deletedBy', 'deletedAt']) && newData.child('deletedBy').val() === auth.uid && newData.child('deletedAt').isNumber()"
           }
         }
       },
@@ -715,6 +715,49 @@
           "$other":    { ".validate": false }
         }
       },
+      "tb": {
+        // v71 (D 29/11/2026): THIẾT BỊ — mọi người đã duyệt XEM; kế toán / GĐ / CT thêm, sửa, điều chuyển, kết thúc; XOÁ chỉ GĐ / CT
+        // (người khác gửi delReqs kind 't'). Thanh lý có tiền do kế toán ghi → thủ quỹ / GĐ / CT xác nhận tiền về (ghi end/cashId).
+        ".read": "auth != null && (root.child('pva379/userRoles').child(auth.uid).child('approved').val() === true || auth.token.email === 'vandung0802@gmail.com')",
+        "items": {
+          "$id": {
+            ".write": "auth != null && ((root.child('pva379/userRoles').child(auth.uid).child('approved').val() === true && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'ketoan' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung')) || auth.token.email === 'vandung0802@gmail.com') && (newData.exists() || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || auth.token.email === 'vandung0802@gmail.com')",
+            ".validate": "newData.hasChildren(['kind', 'name', 'loc', 'status', 'by', 'ts'])",
+            "kind":    { ".validate": "newData.val() === 'cty' || newData.val() === 'lc' || newData.val() === 'thue'" },
+            "code":    { ".validate": "newData.isString() && newData.val().length <= 100" },
+            "name":    { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+            "loc":     { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+            "keeper":  { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "value":   { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000000" },
+            "from":    { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "rentTo":  { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "note":    { ".validate": "newData.isString() && newData.val().length <= 2000" },
+            "photo":   { ".validate": "newData.isString() && newData.val().length <= 2000" },
+            "cond":    { ".validate": "newData.isString() && newData.val().matches(/^[a-z]{1,12}$/)" },
+            "src":     { ".validate": "newData.isString() && newData.val().matches(/^[a-z]{1,12}$/)" },
+            "srcId":   { ".validate": "newData.isString() && newData.val().length <= 80" },
+            "status":  { ".validate": "newData.val() === 'active' || newData.val() === 'closed'" },
+            "moves":   { "$i": { ".validate": "$i.matches(/^[0-9]{1,4}$/) && newData.hasChildren(['to', 'ts'])",
+                                 "from": { ".validate": "newData.isString() && newData.val().length <= 200" }, "to": { ".validate": "newData.isString() && newData.val().length <= 200" }, "date": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)" }, "ts": { ".validate": "newData.isNumber()" },
+                                 "by": { ".validate": "newData.isString() && newData.val().length <= 200" }, "note": { ".validate": "newData.isString() && newData.val().length <= 500" }, "$other": { ".validate": false } } },
+            "end":     { ".validate": "newData.hasChildren(['type', 'ts'])",
+                         "type":   { ".validate": "newData.val() === 'thanhly' || newData.val() === 'hong' || newData.val() === 'mat' || newData.val() === 'tra'" },
+                         "date":   { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)" },
+                         "amount": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000000" },
+                         "acct":   { ".validate": "newData.isString() && newData.val().length <= 40" }, "resp": { ".validate": "newData.isString() && newData.val().length <= 200" }, "note": { ".validate": "newData.isString() && newData.val().length <= 1000" }, "byName": { ".validate": "newData.isString() && newData.val().length <= 200" }, "ts": { ".validate": "newData.isNumber()" },
+                         "cashId":   { ".write": "auth != null && root.child('pva379/userRoles').child(auth.uid).child('approved').val() === true && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'thuquy' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung')", ".validate": "newData.isString() && newData.val().length <= 60" },
+                         "okByName": { ".write": "auth != null && root.child('pva379/userRoles').child(auth.uid).child('approved').val() === true && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'thuquy' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung')", ".validate": "newData.isString() && newData.val().length <= 200" },
+                         "okTs":     { ".write": "auth != null && root.child('pva379/userRoles').child(auth.uid).child('approved').val() === true && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'thuquy' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung')", ".validate": "newData.isNumber()" },
+                         "$other": { ".validate": false } },
+            "by":      { ".validate": "newData.isString() && newData.val().length <= 128" },
+            "byName":  { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "ts":      { ".validate": "newData.isNumber()" },
+            "upd":     { ".validate": "newData.isNumber()" },
+            "updBy":   { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "$other":  { ".validate": false }
+          }
+        }
+      },
       "delReqs": {
         // v43 (D 27/11/2026 "tất cả nút xoá khi 1 ai đó xoá phải được sự đồng ý của tôi"): ĐỀ NGHỊ XOÁ phiếu / công trình / vật tư / nhân viên.
         // v51 (D 28/11/2026 "chỉ cần Hiền duyệt là được"): Hiền như Dũng — xoá thẳng phiếu / P.KH / sổ quỹ / vật tư / nhân viên, gỡ đề nghị xoá, bỏ vào thùng rác. Lấy ra khỏi thùng rác vẫn chỉ Dũng.
@@ -723,7 +766,7 @@
         "$k": {
           ".write": "auth != null && root.child('pva379/userRoles').child(auth.uid).child('approved').val() === true && ((!data.exists() && newData.exists() && newData.child('by').val() === auth.uid) || (!newData.exists() && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien' || data.child('by').val() === auth.uid)))",
           ".validate": "newData.hasChildren(['kind', 'id', 'by', 'ts'])",
-          "kind":   { ".validate": "newData.val() === 'p' || newData.val() === 's' || newData.val() === 'k' || newData.val() === 'n'" },
+          "kind":   { ".validate": "newData.val() === 'p' || newData.val() === 's' || newData.val() === 'k' || newData.val() === 'n' || newData.val() === 't'" },   // v71: + thiết bị
           "id":     { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
           "label":  { ".validate": "newData.isString() && newData.val().length <= 300" },
           "amount": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000000" },
