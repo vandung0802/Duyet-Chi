@@ -55,6 +55,10 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v78 (D 29/11/2026 "ô tìm kiếm để gõ kho, hay 14e là hiện ra công trình cần, hoặc gõ tên máy")
+- Ô tìm Thiết bị (`#tb-q`) khớp thêm nhãn vị trí (`tbLocLabel`: tên công trình, Kho, Văn phòng công ty, VP Hà Nội, Chưa rõ, Cho thuê: …), "văn phòng / vp", "xe" — không dấu. Gợi ý trong ô đổi thành "Gõ công trình (vd 14e), kho, tên máy, mã, người…".
+- Thử: smoke44 thêm mục tìm "14e" / "kho".
+
 ## v77 (D 29/11/2026) — Một người hai vai; vai Kế hoạch trong ô chọn vai
 - Đọc danh sách tài khoản thật (tác vụ chỉ đọc `xem-vai-pva379.yml`, kết quả mã hoá): KHÔNG ai mang vai `ketoan` — 13 nhân viên đều `other` (5 phòng Kế toán không có dept, 8 phòng Kế hoạch dept kehoach) → kế toán không thấy nút Thiết bị. D: "phòng KT có 5 đúng rồi, thêm Trang nữa, Trang có 2 vai; để 1 người có thể có 2 vai; Kế hoạch giữ nguyên; sau thêm CB CT; sau này D duyệt thêm ai sẽ phân vai cho người ấy".
 - **Vai thêm** `userRoles/<uid>/role2` (hiện chỉ `'ketoan'`): vai chính `role` giữ nguyên mọi logic cũ; `_isKT()` = role ketoan HOẶC role2 ketoan (không tính khi đang "xem thử vai") — dùng ở rà soát kế toán, kê sổ tạm ứng thay người khác, chat, `_tbWriter`. Luật: mọi chỗ kiểm `role === 'ketoan'` trong nhánh pva379 (13 chỗ) thêm `|| role2 === 'ketoan'`; trường `role2` chỉ nhận 'ketoan'; tự ghi hồ sơ phải giữ nguyên role2 (chống tự cấp).
