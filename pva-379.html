@@ -2070,7 +2070,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261129-v76';
+const APP_VERSION = '20261129-v77';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -2924,6 +2924,7 @@ async function verifyOtp(){
   let role = rv ? (typeof rv==='string'?rv:rv.role) : null;
   currentUserName = (rv && typeof rv==='object' && rv.name) ? rv.name : '';
   currentDept = (rv && typeof rv==='object' && (rv.dept==='kehoach'||rv.dept==='both')) ? rv.dept : 'ketoan'; // v124/v125: nhận cả both
+  currentRole2 = (rv && typeof rv==='object' && rv.role2==='ketoan') ? 'ketoan' : '';   // v77
   try{ _applyDeptView(); }catch(e){}
   if(!role){ const em=(user.email||'').toLowerCase(); if(em==='vandung0802@gmail.com') role='dung'; }
   if(role){ setRole(role); trackOnline(user.uid, currentUserName||user.email, role); }
@@ -2976,6 +2977,8 @@ let currentUserName = ''; // tên người dùng theo danh sách persons
 // v124 P.KH: phòng của người đăng nhập — 'ketoan' (mặc định, 8 người hiện tại) | 'kehoach'.
 // Bước 1 CHỈ đọc + hiển thị trong Cài đặt, CHƯA dùng để ẩn/hiện tính năng nào (giữ an toàn app đang chạy).
 let currentDept = 'ketoan';
+let currentRole2 = '';   // v77 (D 29/11 "để 1 người có thể có 2 vai"): VAI THÊM (hiện chỉ 'ketoan') — vai chính currentRole giữ nguyên
+function _isKT(){ return currentRole==='ketoan' || (currentRole2==='ketoan' && !(typeof _viewAs!=='undefined' && _viewAs)); }
 
 function initAuth(){
   firebase.auth().onAuthStateChanged(async user=>{
@@ -3023,6 +3026,7 @@ function initAuth(){
       let role = role_val ? (typeof role_val === 'string' ? role_val : role_val.role) : null;
       currentUserName = (role_val && typeof role_val === 'object' && role_val.name) ? role_val.name : '';
       currentDept = (role_val && typeof role_val === 'object' && (role_val.dept==='kehoach'||role_val.dept==='both')) ? role_val.dept : 'ketoan'; // v124/v125: nhận cả both
+      currentRole2 = (role_val && typeof role_val === 'object' && role_val.role2==='ketoan') ? 'ketoan' : '';   // v77
       try{ _applyDeptView(); }catch(e){}
       if(!role || role==='other'){
         // v79 BẢO MẬT: suy vai trò theo email CHÍNH XÁC (bỏ 'includes(trang)' cũ — email bất kỳ chứa
@@ -4859,7 +4863,7 @@ function _buildCard(p){
 
   // v106 HỎI–ĐÁP trên phiếu: lịch sử nhắn (bong bóng) + ô trả lời tại chỗ cho người liên quan
   const _chMe = getCurrentUserName();
-  const _chCan = (_chMe && _chatProposerOf(p)===_chMe) || currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy' || currentRole==='vattu' || currentRole==='ketoan' || _chArr.some(m=>_mentionsMe(m.text));   // v90: người bị nhắc tên cũng trả lời được
+  const _chCan = (_chMe && _chatProposerOf(p)===_chMe) || currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy' || currentRole==='vattu' || _isKT() || _chArr.some(m=>_mentionsMe(m.text));   // v90: người bị nhắc tên cũng trả lời được
   const _chClr = r => r==='dung' ? 'var(--blue-dark)' : r==='hien' ? '#7c3aed' : r==='thuquy' ? '#0e7490' : r==='vattu' ? '#b45309' : r==='ketoan' ? '#0e7490' : '#334155';
   const _chMsgs = _chArr.map(m=>{
     const mine = (m.by||'')===_chMe;
@@ -4934,7 +4938,7 @@ function renderApproveRow(p){
       parts.push(`<button class="approve-box ab-act-btn ab-act-edit" onclick="openEditProposal('${sid(p.id)}')" title="Sửa đề xuất / ghi ý kiến">✏️ Sửa</button>`);
       parts.push(`<button class="approve-box ab-act-btn ab-act-danger" onclick="del('${sid(p.id)}')" title="Xoá đề xuất">🗑 Xoá</button>`);
     }
-    if(currentRole==='ketoan' && p.kind!=='kh') parts.push(`<button class="approve-box ab-act-btn" style="${p.review?'color:#0e7490':'color:#c2410c;border-color:#fed7aa;background:#fff7ed'}" onclick="openReviewModal('${sid(p.id)}')" title="Rà soát thuế, hợp đồng, hóa đơn">${p.review?'✔ Đã rà soát':'🔍 Rà soát'}</button>`);   // v41
+    if(_isKT() && p.kind!=='kh') parts.push(`<button class="approve-box ab-act-btn" style="${p.review?'color:#0e7490':'color:#c2410c;border-color:#fed7aa;background:#fff7ed'}" onclick="openReviewModal('${sid(p.id)}')" title="Rà soát thuế, hợp đồng, hóa đơn">${p.review?'✔ Đã rà soát':'🔍 Rà soát'}</button>`);   // v41
     parts.push(`<button class="approve-box ab-act-btn" onclick="openChatWithRef('${sid(p.id)}')" title="Gửi phiếu vào Chat nhóm">💬 Chat</button>`);
     if(_payDueCan(p)) parts.push(`<button class="approve-box ab-act-btn" style="color:#c2410c;border-color:#fed7aa;background:#fff7ed" onclick="openPayDueModal('${sid(p.id)}')" title="Hẹn ngày chuyển nốt phần còn lại">⏰ Hẹn</button>`);   // v99
     const _rm2=renderBtnRemind(p); if(_rm2) parts.push(_rm2);
@@ -5949,7 +5953,7 @@ function del(id, opts){
 // người lập phiếu / Kế toán / Dũng). Số dư = Σ ứng − Σ đã chi − Σ nộp lại. Kết sổ: dương → nộp lại; âm → lập phiếu tạm ứng mới để chi bù.
 function settleSpent(p){ const st=p&&p.settlement; return st ? (st.items||[]).filter(x=>x.kind!=='ret' && x.ok).reduce((a,x)=>a+(parseFloat(x.amount)||0),0) : 0; }   // v47: chỉ khoản đã duyệt
 function settleRet(p){ const st=p&&p.settlement; return st ? (st.items||[]).filter(x=>x.kind==='ret' && x.ok).reduce((a,x)=>a+(parseFloat(x.amount)||0),0) + (parseFloat(st.returned)||0) : 0; }   // v47: chỉ khoản Thủ quỹ đã xác nhận
-function _settleCan(p){ return _isMyProposal(p) || currentRole==='ketoan' || currentRole==='dung'; }
+function _settleCan(p){ return _isMyProposal(p) || _isKT() || currentRole==='dung'; }
 function advWho(p){ return (p && (p.advPerson || p.person)) || '—'; }   // v51: người NHẬN tạm ứng (không có thì = người đề xuất)
 function advTargetOf(person){   // phiếu tạm ứng mới nhất ĐÃ chuyển tiền của người này (nơi ghi các khoản kê)
   return (proposals||[]).filter(p=>p.costType==='tamung' && p.kind!=='kh' && p.status!=='rejected' && advWho(p)===person && (getTotalTransferred(p)||0)>0).sort((a,b)=>(b.ts||0)-(a.ts||0))[0] || null;
@@ -6310,7 +6314,7 @@ function advDeleteItem(pid, idx){
 let _reviewId = null;
 function openReviewModal(id){
   const p = proposals.find(x=>x.id===id); if(!p) return;
-  if(currentRole!=='ketoan' && currentRole!=='dung'){ showToast('❌ Không thành công: chỉ Kế toán mới rà soát được'); return; }
+  if(!_isKT() && currentRole!=='dung'){ showToast('❌ Không thành công: chỉ Kế toán mới rà soát được'); return; }
   _reviewId = id;
   const inv = Array.isArray(p.invoiceImages) ? p.invoiceImages.length : 0, tr = getTotalTransferred(p)||0;
   document.getElementById('rv-sub').innerHTML = `<b>${esc(p.desc||'')}</b> · ${fmtVND(p.amount)} · ${esc(p.person||'')}<br>${(COST_TYPES[p.costType]||COST_TYPES.congtruong).icon} ${esc((COST_TYPES[p.costType]||COST_TYPES.congtruong).label)} · đã chuyển ${fmtVND(tr)} · hóa đơn: ${inv ? inv+' ảnh' : '<span style="color:#b45309">chưa có</span>'}${p.review ? '<br><span style="color:#0e7490">✔ '+esc(p.review.byName||'')+' đã rà soát '+fmtFull(p.review.ts)+'</span>' : ''}`;
@@ -6326,7 +6330,7 @@ function openReviewModal(id){
 function closeReviewModal(){ document.getElementById('review-modal-overlay').style.display='none'; _reviewId=null; }
 function saveReview(mark){
   const p = proposals.find(x=>x.id===_reviewId); if(!p) return;
-  if(currentRole!=='ketoan' && currentRole!=='dung'){ showToast('❌ Không thành công: chỉ Kế toán mới rà soát được'); return; }
+  if(!_isKT() && currentRole!=='dung'){ showToast('❌ Không thành công: chỉ Kế toán mới rà soát được'); return; }
   const tax = document.getElementById('rv-tax').value || '', sel = document.getElementById('rv-contract').value || '', note = (document.getElementById('rv-note').value||'').trim();
   const hd = (sel==='khong'||sel==='thieu') ? sel : '', cid = hd ? '' : sel;   // v59: 'khong' = không có HĐ, 'thieu' = có nhưng chưa nhập sổ, còn lại = id hợp đồng trong sổ
   const chg = [];
@@ -8403,7 +8407,7 @@ async function renderApproveList(){
     const renameBtn = `<button onclick="editUserName('${sid(uid)}')" style="padding:2px 8px;font-size:10px;font-weight:700;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:8px;cursor:pointer">✏️ Sửa tên</button>`;
     // Ô CẤP VAI (Chỉ CT thấy trang này). Vai của chính Dũng thì khóa, tránh tự hạ quyền nhầm.
     const _isMe = currentUser && uid===currentUser.uid;
-    const _r = u.role || 'other';
+    const _r = (u.role==='other' || !u.role) && u.dept==='kehoach' ? 'kehoach' : (u.role || 'other');   // v77: "Kế hoạch" = Thành viên phòng Kế hoạch
     const roleSel = _isMe ? '<span style="font-size:11px;font-weight:700;color:var(--blue-dark)">⭐ Duyệt 1 (quản trị)</span>'
       : `<select onchange="setUserRole('${sid(uid)}', this.value)" style="padding:3px 6px;font-size:11px;font-weight:700;border:1.5px solid var(--gray-border);border-radius:8px;background:#fff;color:var(--text)">
           <option value="other" ${_r==='other'?'selected':''}>👤 Thành viên — chỉ đề xuất</option>
@@ -8411,7 +8415,12 @@ async function renderApproveList(){
           <option value="thuquy"  ${_r==='thuquy'?'selected':''}>💸 Thủ quỹ — chuyển tiền</option>
           <option value="vattu" ${_r==='vattu'?'selected':''}>📦 Phụ trách vật tư</option>
           <option value="ketoan" ${_r==='ketoan'?'selected':''}>📒 Kế toán</option>
+          <option value="kehoach" ${_r==='kehoach'?'selected':''}>📐 Kế hoạch</option>
         </select>`;
+    const role2Sel = _isMe ? '' : `<select onchange="setUserRole2('${sid(uid)}', this.value)" title="Vai thêm (1 người 2 vai)" style="padding:3px 6px;font-size:11px;font-weight:700;border:1.5px dashed var(--gray-border);border-radius:8px;background:#fff;color:var(--text)">
+          <option value="" ${u.role2?'':'selected'}>➕ Vai thêm: không</option>
+          <option value="ketoan" ${u.role2==='ketoan'?'selected':''}>➕ Vai thêm: 📒 Kế toán</option>
+        </select>`;   // v77
     const _otp = otps[uid] && otps[uid].otp ? `<div style="margin-top:3px;font-size:12px;font-weight:800;color:#b45309;background:#fffbeb;border:1px dashed #f59e0b;border-radius:6px;padding:3px 8px;display:inline-block">🔐 Mã xác nhận: <span style="letter-spacing:2px">${esc(String(otps[uid].otp))}</span> — đọc mã này cho họ</div>` : '';
     const btn = ok
       ? `<button onclick="revokeUser('${sid(uid)}')" style="padding:4px 10px;font-size:11px;font-weight:700;background:#fef2f2;color:var(--red);border:none;border-radius:20px;cursor:pointer;flex-shrink:0">Thu hồi</button>`
@@ -8426,7 +8435,7 @@ async function renderApproveList(){
         <div style="font-size:11px;color:var(--text-sub)">🕐 Đăng nhập gần nhất: ${lastLogin}</div>
         <div style="font-size:11px;color:${ok?'#16a34a':'#c2410c'}">${ok?'✅ đang được xem dữ liệu':'⛔ chưa được xem'}</div>
         ${_otp}
-        <div style="display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap">${roleSel}${deptBadge}${deptBtn}${renameBtn}</div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap">${roleSel}${role2Sel}${deptBadge}${deptBtn}${renameBtn}</div>
       </div>
       ${btn}${delBtn}
     </div>`;
@@ -8435,10 +8444,20 @@ async function renderApproveList(){
 // Cấp VAI cho tài khoản — Chỉ CT (luật máy chủ cũng chỉ cho Dũng ghi vai của người khác)
 async function setUserRole(uid, role){
   if(currentRole!=='dung') return;
-  const LBL = {other:'Thành viên (chỉ đề xuất)', hien:'Duyệt 2 (GĐ)', thuquy:'Thủ quỹ (chuyển tiền)', vattu:'Phụ trách vật tư', ketoan:'Kế toán (rà soát thuế, hóa đơn, chứng từ)'};
+  const LBL = {other:'Thành viên (chỉ đề xuất)', hien:'Duyệt 2 (GĐ)', thuquy:'Thủ quỹ (chuyển tiền)', vattu:'Phụ trách vật tư', ketoan:'Kế toán (rà soát thuế, hóa đơn, chứng từ)', kehoach:'Kế hoạch (phòng Kế hoạch)'};
   if(!LBL[role]) return;
   if(!confirm('Cấp vai "'+LBL[role]+'" cho tài khoản này?')){ renderApproveList(); return; }
-  try{ await db.ref('pva379/userRoles/'+uid+'/role').set(role); showToast('✅ Đã cấp vai: '+LBL[role]); }
+  // v77: "Kế hoạch" = vai Thành viên + phòng Kế hoạch (giữ nguyên cách P.KH đang chạy); vai Kế toán → phòng Kế toán
+  const up = role==='kehoach' ? {role:'other', dept:'kehoach'} : role==='ketoan' ? {role:'ketoan', dept:'ketoan'} : {role};
+  try{ await db.ref('pva379/userRoles/'+uid).update(up); showToast('✅ Đã cấp vai: '+LBL[role]); }
+  catch(e){ showToast('❌ Không lưu được: '+(e.message||e.code||'')); }
+  renderApproveList();
+}
+async function setUserRole2(uid, r2){   // v77: vai thêm — 1 người 2 vai (hiện chỉ Kế toán)
+  if(currentRole!=='dung') return;
+  if(r2 && r2!=='ketoan') return;
+  if(!confirm(r2 ? 'Cho tài khoản này thêm vai "Kế toán" (vẫn giữ vai chính)?' : 'Bỏ vai thêm của tài khoản này?')){ renderApproveList(); return; }
+  try{ await db.ref('pva379/userRoles/'+uid+'/role2').set(r2 || null); showToast(r2 ? '✅ Đã thêm vai Kế toán' : '✅ Đã bỏ vai thêm'); }
   catch(e){ showToast('❌ Không lưu được: '+(e.message||e.code||'')); }
   renderApproveList();
 }
@@ -9212,7 +9231,7 @@ let tbItems = {}; let _tbLoaded = false, _tbListening = false, _tbTab = 'loc'; c
 const TB_SPECIAL = { '__kho':'🏬 Kho', '__vpct':'🏢 Văn phòng công ty', '__vphn':'🏢 VP Hà Nội', '__chuaro':'❓ Chưa rõ vị trí', '__chothue':'📤 Đang cho thuê' };
 const TB_COND = { run:'🟢 Đang chạy', idle:'🟡 Chờ việc', broken:'🔴 Hỏng', repair:'🔧 Đang sửa' };
 const TB_END = { thanhly:'💰 Thanh lý', hong:'🛠 Hỏng — thanh lý 0 đ', mat:'❓ Mất', tra:'↩️ Trả về đơn vị' };
-function _tbWriter(){ return currentRole==='ketoan' || currentRole==='hien' || currentRole==='dung'; }
+function _tbWriter(){ return _isKT() || currentRole==='hien' || currentRole==='dung'; }   // v77: + vai thêm Kế toán
 function _tbList(){ return Object.keys(tbItems||{}).map(k=>Object.assign({id:k}, tbItems[k])); }
 function _tbIsSite(loc){ return !!loc && !TB_SPECIAL[loc]; }
 function tbLocLabel(loc, it){ if(loc==='__chothue' && it && it.rentTo) return '📤 Cho thuê: '+it.rentTo; return TB_SPECIAL[loc] || ('🏗 '+(loc||'?')); }
