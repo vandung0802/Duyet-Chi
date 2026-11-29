@@ -55,6 +55,20 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v80 (D 29/11/2026 "chọn danh sách CB KT có sổ sẵn… Phòng kế hoạch xem được phiếu đề xuất của kế toán, kế hoạch và thiết bị… làm tiếp các mục còn lại") — TC CT đợt 2 + 3
+- **Phiếu tạm ứng**: ô chọn riêng `#inp-adv-kt` = danh sách CB CT có sổ (`pva379/ktDir`). CHỈ chọn ở đây mới gắn `advUid`; gõ tay trùng tên vẫn là tạm ứng thường (bỏ dò theo tên của v79). Chọn xong tên điền sẵn + khoá ô gõ. Chưa có CB CT nào thì ô báo "CT cấp vai 👷 CB CT trong Cài đặt". Danh sách nạp ngay khi biết vai (`setRole`).
+- **P.KH thuần** (`_isKehoachOnly`): thấy lại nút Đề xuất (chỉ xem phiếu kế toán; nút "➕ Thêm phiếu chi mới" `#home-add-btn` ẩn), vẫn ẩn Lương và Báo cáo; Thiết bị xem như mọi người. Luật: `pva379/proposals` + `pva379/images` bỏ chặn `dept kehoach` khi đọc. **D chọn "a"**: phiếu lương nằm chung `proposals` nên chỉ ẩn trên giao diện — người rành kỹ thuật ở P.KH vẫn đọc được qua máy chủ.
+- **Chốt sổ CB CT** (đợt 2): `pva379/ktChot/<uid>/<id>` {ts, from, dk, ung, chi, du, n, nrej, alloc:[{site,amount}], keep, settle:{kind thu|chi, amount, done, doneBy, cid, pid}, by, byName} + `kt/<uid>/lockTs`. Kế toán / GĐ / CT bấm 🔒 Chốt sổ trong Sổ CB CT (`openKtChot/saveKtChot`). Khoản trước mốc khoá: luật chặn CB CT sửa / xoá / ghi lùi ngày / sửa đầu kỳ, chặn ung trước mốc; app chặn kế toán loại bỏ và thủ quỹ hoàn tác lần chuyển đã chốt. Kỳ sau mở bằng `du`.
+  - Thừa → thủ quỹ / GĐ / CT "💰 Đã nhận tiền" (`openKtThu/saveKtThu`): khoản sổ quỹ MỚI `ktthu` (ktUid, chot; vào TK, TRỪ ĐÃ CHI trong `cashTotals`, hàng 'tamUng') + dòng âm `kt/<uid>/ung/thu_<chotId>` + `settle/done`.
+  - Thiếu → kế toán "💸 Lập phiếu chi bù" (`ktMakeTopUp`): phiếu tạm ứng điền sẵn CB CT + số tiền; gửi xong ghi `settle/pid`.
+  - Giữ lại (`keep`) → không thu / chi, số dư chuyển kỳ sau. Huỷ chốt (`undoKtChot`): chỉ lần cuối, khi chưa thu / chưa lập phiếu.
+  - Bảng Theo công trình (`cashBySite` + `_ktSiteAdjust`): lần chuyển ứng CB CT đã qua mốc chốt KHÔNG tính theo công trình của phiếu nữa mà theo `alloc` (CB CT thực chi từng công trình); số dư chốt còn lại + nộp lại sau chốt ở dòng "👷 CB CT đang giữ" (khoá `KT_HOLD_KEY`). Lệch đúng bằng số dư đầu kỳ CB CT tự nhập ở kỳ đầu (tiền có trước sổ).
+  - Nhắc ở trang Đề xuất `#ktthu-alert` (`renderKtThuAlert`): thủ quỹ thu lại / kế toán lập phiếu chi bù.
+- **Thiết bị trong TC CT** (đợt 3): app có 2 tab dưới (📒 Sổ thu chi / 🚜 Thiết bị). CB CT xem máy, TB đang dùng (lọc vị trí, gõ tìm), bấm 🔁 Đề nghị điều chuyển → `pva379/tb/req/<id>` {tbId, name, from, to, qty, note, by, byName, ts}. PVA-379 trang Thiết bị: khung `#tbreq-box` — kế toán / GĐ / CT ✅ Thực hiện (mở hộp điều chuyển điền sẵn, lưu xong tự xoá đề nghị, `_pendingTbReq`) hoặc ✖ Từ chối (`rej`, CB CT thấy lý do, tự gỡ). Luật hai bên cùng bấm vẫn CHƯA áp (chờ D báo).
+- **Ảnh chứng từ TC CT** (D chọn "a"): nén 1100px, mục tiêu ≤ ~140 KB chuỗi (~100 KB ảnh), ảnh quá nhiễu thì thu nhỏ dần.
+- `tcct.html` bản `20261129-tc2`: giờ ghi theo giờ máy chủ (`.info/serverTimeOffset`), đọc `pva379/ktChot/<uid>` (chính CB CT đọc được), hiện kỳ hiện tại + các lần chốt, khoản kỳ cũ có 🔒.
+- Thử: smoke50 (34 mục), smoke49 sửa theo ô chọn mới.
+
 ## v79 (D 29/11/2026 "làm cho mình app TC CT pva 379 nhé") — app TC CT PVA 379 đợt 1
 - App mới `tcct.html` (+ `manifest-tcct.json`, `sw-tcct.js`, `version-tcct.txt`, phiên bản `20261129-tc1`) cho cán bộ công trường (vai `cbct`). Cùng project 379, dữ liệu nhánh `pva379/kt/<uid>` + ảnh `pva379/ktImg/<uid>/<id>`. KHÔNG cộng trừ gì vào sổ quỹ, chỉ theo dõi.
 - CB CT: nhập số dư đầu kỳ (`kt/<uid>/dauKy`, tự nhập, không ai xác nhận, cho phép âm), ghi khoản chi (`kt/<uid>/chi/<id>`: ts tự ghi, site, desc, payee, amount có phép cộng, ảnh nén ≤~650KB, `nimg`); ảnh ẩn, bấm mới hiện; lọc Tất cả / Khoản thu / Khoản chi; không thông báo.
