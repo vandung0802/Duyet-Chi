@@ -956,6 +956,13 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
   </div>
 </div>
 
+<!-- v79 (D 29/11/2026): SỔ CB CT — thu chi cán bộ công trường ghi trên app TC CT PVA 379 -->
+<div id="page-ktso" class="main" style="display:none">
+  <div class="card"><div class="card-header">👷 Sổ CB CT</div>
+    <div class="tab-desc" style="padding:8px 12px 10px">Thu chi của cán bộ công trường ghi trên app <b>TC CT PVA 379</b> (mỗi người một trang). Tiền ứng cho CB CT tính là đã chi lúc thủ quỹ chuyển; khoản CB CT ghi ở đây chỉ để theo dõi — kế toán đọc lại, khoản không hợp lý bấm ⛔ Loại bỏ.</div></div>
+  <div id="ktso-list"></div>
+</div>
+
 <!-- v71 (D 29/11/2026): THIẾT BỊ — trang riêng, mở từ menu Khác -->
 <div id="page-tb" class="main" style="display:none">
   <div class="card"><div class="card-header">🚜 Thiết bị</div>
@@ -2023,6 +2030,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
       <button class="more-tile" onclick="moreGo('plan')"><span class="more-badge" id="more-badge-plan"></span><span class="ico">📦</span>Vật tư</button>
       <button class="more-tile" onclick="moreGo('baolanh')"><span class="more-badge" id="more-badge-bl"></span><span class="ico">🛡</span>Bảo lãnh</button>
       <button class="more-tile" onclick="moreGo('tb')"><span class="more-badge" id="more-badge-tb"></span><span class="ico">🚜</span>Thiết bị</button>
+      <button class="more-tile" id="tile-ktso" onclick="moreGo('ktso')"><span class="ico">👷</span>Sổ CB CT</button>
       <button class="more-tile" onclick="moreGo('adv')"><span class="ico">👛</span>Tạm ứng chi phí</button>
       <button class="more-tile" onclick="moreGo('kt')"><span class="ico">📒</span>Kế toán rà soát</button>
     </div>
@@ -2030,6 +2038,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
     <div class="more-grid">
       <button class="more-tile" onclick="closeMoreSheet();window.open('hopdong.html','_blank')"><span class="ico">📑</span>Hợp đồng</button>
       <button class="more-tile" onclick="closeMoreSheet();window.open('congno.html','_blank')"><span class="ico">🏦</span>Công nợ NH</button>
+      <button class="more-tile" onclick="closeMoreSheet();window.open('tcct.html','_blank')"><span class="ico">📒</span>TC CT PVA 379</button>
     </div>
     <div class="more-group">GỬI RA NGOÀI</div>
     <div class="more-grid">
@@ -2070,7 +2079,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261129-v78';
+const APP_VERSION = '20261129-v79';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -3121,6 +3130,7 @@ function checkNotifBanner() {
 // Dải quy trình + "việc của bạn" theo vai. Thu gọn được (nhớ theo máy) để người quen rồi đỡ vướng mắt.
 function setRole(role, skipFcm){
   currentRole = role;
+  if(role==='cbct'){ try{ _cbctBlock(); }catch(e){} }   // v79: CB CT dùng app TC CT PVA 379
   _cardCache.clear();
   const r = ROLES[role]||ROLES.other;
   const badgeName = currentUserName || r.label; // hiện tên người (vd Ngọc) thay vì nhãn vai trò chung "Khác"
@@ -4336,6 +4346,7 @@ function moreGo(k){
   else if(k==='contracts') showPage('contracts', null);
   else if(k==='baolanh') showPage('baolanh', null);   // v58
   else if(k==='tb'){ showPage('tb', null); renderTb(); }   // v71
+  else if(k==='ktso'){ if(!_ktViewer()){ showToast('🔒 Chỉ kế toán / thủ quỹ / GĐ / CT'); return; } _ktOpenUid=''; showPage('ktso', null); renderKtSo(); }   // v79
   else if(k==='rotate'){ showPage('plan', g('nav-plan')); setPlanTab('rotate', q('#page-plan .report-subtab[data-tab="rotate"]')); }
   else if(k==='adv'){ showPage('cash', g('nav-cash')); setCashTab('adv', q('#page-cash .report-subtab[data-tab="adv"]')); }
   else if(k==='kt'){ showPage('report', g('nav-report')); setReportTab('kt', g('report-subtab-kt')); }
@@ -4355,11 +4366,11 @@ function showPage(pg, btn){
     if(pg==='home'||pg==='report'||pg==='luong'){ pg='kh'; btn=document.getElementById('nav-kh'); }
   }
   if(pg!=='add' && ((typeof _pendingBlLink!=='undefined' && _pendingBlLink) || (typeof _pendingTbLink!=='undefined' && _pendingTbLink))){ _pendingBlLink=null; _pendingTbLink=null; _pendingTbPay=''; try{ _blLinkBanner(); }catch(e){} }   // v69: rời trang lập phiếu → bỏ gắn bảo lãnh
-  ['home','add','report','settings','plan','luong','kh','cash','contracts','baolanh','tb'].forEach(p=>{ const el=document.getElementById('page-'+p); if(el) el.style.display='none'; });
+  ['home','add','report','settings','plan','luong','kh','cash','contracts','baolanh','tb','ktso'].forEach(p=>{ const el=document.getElementById('page-'+p); if(el) el.style.display='none'; });
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
   document.getElementById('page-'+pg).style.display='block';
   if(btn) btn.classList.add('active');
-  { const more=document.getElementById('nav-more'); if(more && ['plan','settings','baolanh','tb'].includes(pg)){ document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active')); more.classList.add('active'); } try{ closeMoreSheet(); }catch(e){} }   // v79: trang trong menu → sáng nút Khác
+  { const more=document.getElementById('nav-more'); if(more && ['plan','settings','baolanh','tb','ktso'].includes(pg)){ document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active')); more.classList.add('active'); } try{ closeMoreSheet(); }catch(e){} }   // v79: trang trong menu → sáng nút Khác
   if(pg==='contracts'){ try{ renderContracts(); }catch(e){} }   // v79
   if(pg==='baolanh'){ try{ renderBaoLanh(); }catch(e){} }   // v58
   if(pg==='add'){ populateSelects(); try{ _fillPayeeList(); }catch(e){} }
@@ -4409,6 +4420,7 @@ function renderAll(){
   clearTimeout(_renderAllTimer);
   _renderAllTimer = setTimeout(()=>{
     renderProposals(); renderStats(); updateNotifBadge(); try{ renderDelReqPanel(); }catch(e){}
+    try{ _ktDirListen(); const tk=document.getElementById('tile-ktso'); if(tk) tk.style.display=_ktViewer()?'':'none'; }catch(e){}   // v79
     try{ _tbListen(); renderTbThuAlert(); const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); else renderTbBuyBox(); }catch(e){}   // v73: máy, TB mua mới chờ xác nhận + chấm báo
     // Tab Lương đọc từ chính 'proposals' (phiếu kind='salary') → nếu đang mở thì vẽ lại cho đồng bộ
     const pgL = document.getElementById('page-luong');
@@ -5336,6 +5348,7 @@ Không hoàn tác được — hãy kiểm tra lại bên Cân đối → Ký qu
     }
   }
   if(!confirm('Hoàn tác lần chuyển gần nhất? (ảnh chứng từ vẫn được giữ nguyên)'+(_depId?' — Khoản ký quỹ tương ứng bên tab Cân đối cũng sẽ được gỡ.':''))) return;
+  if(p.costType==='tamung' && p.advUid){ try{ db.ref('pva379/kt/'+p.advUid+'/ung/'+p.id+'_'+p.transfers.length).remove(); }catch(e){} }   // v79: gỡ dòng nhận ứng ở sổ CB CT
   const removed = p.transfers.pop();
   const totalLeft = getTotalTransferred(p);
   const officialApproved = getOfficialApprovedAmount(p) || 0;
@@ -5751,6 +5764,7 @@ function confirmTransferAmount(){
   sendPushNotif('💸 Thủ quỹ đã chuyển tiền', `${p.desc}: ${fmtVND(val)}`, ['dung', 'hien'], _ownerNames(p)); // + người lập phiếu (v188)
   // Phiếu loại KÝ QUỸ: tiền chuyển đi là tiền GỬI NGOÀI chứ chưa tiêu → ghi sang tab Cân đối
   try{ autoAddDepositFromProposal(p, val); }catch(e){}
+  if(p.costType==='tamung' && p.advUid){ try{ db.ref('pva379/kt/'+p.advUid+'/ung/'+p.id+'_'+p.transfers.length).set({amount:val, ts:Date.now(), pid:String(p.id), site:p.site||'', desc:String(p.desc||'').slice(0,300), by:getCurrentUserName()||''}); }catch(e){} }   // v79: sổ CB CT
   if(isFullyDone) setTimeout(()=>uploadProof(id),500);
 }
 
@@ -5956,12 +5970,12 @@ function settleRet(p){ const st=p&&p.settlement; return st ? (st.items||[]).filt
 function _settleCan(p){ return _isMyProposal(p) || _isKT() || currentRole==='dung'; }
 function advWho(p){ return (p && (p.advPerson || p.person)) || '—'; }   // v51: người NHẬN tạm ứng (không có thì = người đề xuất)
 function advTargetOf(person){   // phiếu tạm ứng mới nhất ĐÃ chuyển tiền của người này (nơi ghi các khoản kê)
-  return (proposals||[]).filter(p=>p.costType==='tamung' && p.kind!=='kh' && p.status!=='rejected' && advWho(p)===person && (getTotalTransferred(p)||0)>0).sort((a,b)=>(b.ts||0)-(a.ts||0))[0] || null;
+  return (proposals||[]).filter(p=>p.costType==='tamung' && p.kind!=='kh' && p.status!=='rejected' && !p.advUid && advWho(p)===person && (getTotalTransferred(p)||0)>0).sort((a,b)=>(b.ts||0)-(a.ts||0))[0] || null;
 }
 function advPersons(){   // sổ từng người: {name, tr, chi, ret, bal, entries[]}
   const M = {};
   (proposals||[]).forEach(p=>{
-    if(p.costType!=='tamung' || p.kind==='kh' || p.status==='rejected') return;
+    if(p.costType!=='tamung' || p.kind==='kh' || p.status==='rejected' || p.advUid) return;   // v79: ứng cho CB CT theo dõi ở Sổ CB CT
     if(!_canSeeP(p) && _tagFold(advWho(p))!==_tagFold(getCurrentUserName())) return;   // PVA-379: chỉ sổ mình được thấy (người nhận ứng thấy sổ của mình)
     const name = advWho(p); const o = M[name] || (M[name] = {name, tr:0, chi:0, ret:0, bal:0, pendChi:0, pendRet:0, pend:0, rejN:0, entries:[], phieu:0, by:{}});
     if(p.person) o.by[p.person] = 1;   // ai đề xuất hộ
@@ -7347,6 +7361,7 @@ function submitProposal(){
       contractId: (document.getElementById('inp-contract')||{}).value || '',   // v41: thuộc hợp đồng (rỗng = không)
       ...((_ctStage && _ctStage.cid === ((document.getElementById('inp-contract')||{}).value||'')) ? {contractStage: _ctStage.sid} : {}),   // v75: đợt thanh toán của hợp đồng
       advPerson: _advName,   // v51: người nhận tạm ứng (khác người đề xuất hộ)
+      ...((_advName && _ktUidByName(_advName)) ? {advUid:_ktUidByName(_advName)} : {}),   // v79: CB CT (app TC CT) → ghi nhận ứng vào sổ của họ
       advPosition: _advName ? (((document.getElementById('inp-adv-position')||{}).value||'').trim()) : '',   // v53: chức vụ người nhận
       amount: amountRaw,
       amountUnit: 'dong',
@@ -8416,6 +8431,7 @@ async function renderApproveList(){
           <option value="vattu" ${_r==='vattu'?'selected':''}>📦 Phụ trách vật tư</option>
           <option value="ketoan" ${_r==='ketoan'?'selected':''}>📒 Kế toán</option>
           <option value="kehoach" ${_r==='kehoach'?'selected':''}>📐 Kế hoạch</option>
+          <option value="cbct" ${_r==='cbct'?'selected':''}>👷 CB CT (app TC CT)</option>
         </select>`;
     const role2Sel = _isMe ? '' : `<select onchange="setUserRole2('${sid(uid)}', this.value)" title="Vai thêm (1 người 2 vai)" style="padding:3px 6px;font-size:11px;font-weight:700;border:1.5px dashed var(--gray-border);border-radius:8px;background:#fff;color:var(--text)">
           <option value="" ${u.role2?'':'selected'}>➕ Vai thêm: không</option>
@@ -8444,12 +8460,15 @@ async function renderApproveList(){
 // Cấp VAI cho tài khoản — Chỉ CT (luật máy chủ cũng chỉ cho Dũng ghi vai của người khác)
 async function setUserRole(uid, role){
   if(currentRole!=='dung') return;
-  const LBL = {other:'Thành viên (chỉ đề xuất)', hien:'Duyệt 2 (GĐ)', thuquy:'Thủ quỹ (chuyển tiền)', vattu:'Phụ trách vật tư', ketoan:'Kế toán (rà soát thuế, hóa đơn, chứng từ)', kehoach:'Kế hoạch (phòng Kế hoạch)'};
+  const LBL = {other:'Thành viên (chỉ đề xuất)', hien:'Duyệt 2 (GĐ)', thuquy:'Thủ quỹ (chuyển tiền)', vattu:'Phụ trách vật tư', ketoan:'Kế toán (rà soát thuế, hóa đơn, chứng từ)', kehoach:'Kế hoạch (phòng Kế hoạch)', cbct:'CB CT — chỉ dùng app TC CT PVA 379 (không xem PVA-379)'};
   if(!LBL[role]) return;
   if(!confirm('Cấp vai "'+LBL[role]+'" cho tài khoản này?')){ renderApproveList(); return; }
   // v77: "Kế hoạch" = vai Thành viên + phòng Kế hoạch (giữ nguyên cách P.KH đang chạy); vai Kế toán → phòng Kế toán
   const up = role==='kehoach' ? {role:'other', dept:'kehoach'} : role==='ketoan' ? {role:'ketoan', dept:'ketoan'} : {role};
-  try{ await db.ref('pva379/userRoles/'+uid).update(up); showToast('✅ Đã cấp vai: '+LBL[role]); }
+  try{ await db.ref('pva379/userRoles/'+uid).update(up);
+    // v79: danh bạ CB CT (phiếu tạm ứng chọn người) — thêm khi cấp vai CB CT, gỡ khi đổi vai khác
+    try{ if(role==='cbct'){ const nm=((await db.ref('pva379/userRoles/'+uid+'/name').get()).val())||''; await db.ref('pva379/ktDir/'+uid).set(String(nm||'CB CT').slice(0,200)); } else await db.ref('pva379/ktDir/'+uid).remove(); }catch(e){}
+    showToast('✅ Đã cấp vai: '+LBL[role]); }
   catch(e){ showToast('❌ Không lưu được: '+(e.message||e.code||'')); }
   renderApproveList();
 }
@@ -9838,6 +9857,79 @@ async function runTbImport(){
   try{ await db.ref().update(up); const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); showToast('✅ Đã chép '+items.length+' máy từ app Thiết bị cũ'); _tbImp=null; }
   catch(e){ showToast('❌ Không chép được: '+(e.code||e.message||'')); }
   _cashBusySet(false);
+}
+// ══ v79 (D 29/11/2026): SỔ CB CT — app TC CT PVA 379 (tcct.html) ghi thu / chi của cán bộ công trường; PVA-379 xem + loại bỏ ══
+//  pva379/kt/<uid>: name, dauKy {amount,ts,note}, ung/<pid_n> (thủ quỹ chuyển phiếu tạm ứng có advUid), chi/<id> {ts,amount,site,desc,payee,nimg,rej}
+//  pva379/ktImg/<uid>/<chiId> = [ảnh nén]; pva379/ktDir/<uid> = tên (CT ghi khi cấp vai CB CT). Tiền ứng cho CB CT = ĐÃ CHI lúc thủ quỹ chuyển.
+let ktDir = {}, ktBooks = {}, _ktDirOn = false, _ktOpenUid = '', _ktFilter = 'all';
+const _ktBookOn = new Set();
+function _ktViewer(){ return currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy' || _isKT(); }
+function _ktDirListen(){ if(_ktDirOn || typeof db==='undefined' || !db || !currentUser || !currentRole || currentRole==='cbct') return; _ktDirOn = true;
+  db.ref('pva379/ktDir').on('value', s=>{ ktDir = s.val() || {}; try{ _ktFillAdvList(); }catch(e){} try{ const pg=document.getElementById('page-ktso'); if(pg && pg.style.display!=='none') renderKtSo(); }catch(e){} }, ()=>{ _ktDirOn=false; }); }
+function _ktUidByName(n){ n=_tagFold(n||''); if(!n) return ''; return Object.keys(ktDir||{}).find(u=>_tagFold(ktDir[u])===n) || ''; }
+function _ktFillAdvList(){ const dl=document.getElementById('adv-person-list'); if(!dl) return; [...dl.querySelectorAll('option[data-kt]')].forEach(o=>o.remove());
+  Object.keys(ktDir||{}).forEach(u=>{ const o=document.createElement('option'); o.value=ktDir[u]; o.dataset.kt='1'; o.label='👷 CB CT — app TC CT'; dl.appendChild(o); }); }
+function _ktBookListen(uid){ if(_ktBookOn.has(uid)) return; _ktBookOn.add(uid);
+  db.ref('pva379/kt/'+uid).on('value', s=>{ ktBooks[uid] = s.val() || {}; try{ const pg=document.getElementById('page-ktso'); if(pg && pg.style.display!=='none') renderKtSo(); }catch(e){} }, ()=>{ _ktBookOn.delete(uid); }); }
+function _ktArr(v){ return v ? Object.keys(v).map(k=>Object.assign({id:k}, v[k])) : []; }
+function _ktSum(b){ b=b||{}; const dk=(b.dauKy&&+b.dauKy.amount)||0, ung=_ktArr(b.ung).reduce((a,x)=>a+(+x.amount||0),0), chi=_ktArr(b.chi).filter(x=>!x.rej).reduce((a,x)=>a+(+x.amount||0),0), rej=_ktArr(b.chi).filter(x=>x.rej).length;
+  return {dk, ung, thu:dk+ung, chi, con:dk+ung-chi, rej}; }
+function renderKtSo(){
+  const el=document.getElementById('ktso-list'); if(!el) return;
+  if(!_ktViewer()){ el.innerHTML='<div class="card"><div class="card-body">🔒 Chỉ kế toán / thủ quỹ / GĐ / CT xem sổ CB CT</div></div>'; return; }
+  _ktDirListen(); Object.keys(ktDir||{}).forEach(_ktBookListen);
+  const B='padding:5px 10px;font-size:12px;font-weight:700;border-radius:8px;cursor:pointer;border:1px solid #d1d5db;background:#fff';
+  if(!_ktOpenUid){
+    const us=Object.keys(ktDir||{}).sort((a,b)=>String(ktDir[a]).localeCompare(String(ktDir[b]),'vi'));
+    el.innerHTML = us.length ? us.map(u=>{ const s=_ktSum(ktBooks[u]); return `<div class="card" onclick="_ktOpenUid='${sid(u)}';_ktFilter='all';renderKtSo()" style="cursor:pointer;margin-bottom:8px"><div class="card-body" style="padding:10px 12px">
+      <div style="display:flex;justify-content:space-between;gap:8px"><b>👷 ${esc(ktDir[u])}</b><span style="font-weight:800;color:${s.con<0?'#b91c1c':'#047857'}">${fmtVND(s.con)}</span></div>
+      <div style="font-size:12px;color:var(--text-sub);margin-top:2px">Thu ${fmtVND(s.thu)} (đầu kỳ ${fmtVND(s.dk)} + ứng ${fmtVND(s.ung)}) · Chi ${fmtVND(s.chi)}${s.rej?' · <b style="color:#b91c1c">'+s.rej+' khoản bị loại</b>':''}</div></div></div>`; }).join('')
+      : '<div class="card"><div class="card-body" style="text-align:center;color:var(--text-sub);font-size:13px;padding:20px">Chưa có CB CT nào. CT cấp vai "👷 CB CT" trong Cài đặt → Duyệt tài khoản.</div></div>';
+    return;
+  }
+  const u=_ktOpenUid, b=ktBooks[u]||{}, s=_ktSum(b);
+  const rows=[]; if(b.dauKy) rows.push({k:'thu', ts:b.dauKy.ts||0, t:'Số dư đầu kỳ'+(b.dauKy.note?' — '+b.dauKy.note:''), a:+b.dauKy.amount||0});
+  _ktArr(b.ung).forEach(x=>rows.push({k:'thu', ts:x.ts||0, t:'Nhận ứng: '+(x.desc||'')+(x.site?' · '+x.site:''), a:+x.amount||0}));
+  _ktArr(b.chi).forEach(x=>rows.push({k:'chi', ts:x.ts||0, t:x.desc||'', site:x.site||'', payee:x.payee||'', a:+x.amount||0, id:x.id, rej:x.rej, nimg:x.nimg||0}));
+  rows.sort((p,q)=>(q.ts||0)-(p.ts||0));
+  const L=rows.filter(r=>_ktFilter==='all' || r.k===_ktFilter);
+  const canRej = _isKT() || currentRole==='dung' || currentRole==='hien';
+  el.innerHTML = `<button onclick="_ktOpenUid='';renderKtSo()" style="${B};margin-bottom:8px">← Danh sách CB CT</button>
+    <div class="card" style="margin-bottom:8px"><div class="card-body" style="padding:10px 12px"><div style="font-size:15px;font-weight:800">👷 ${esc(ktDir[u]||'')}</div>
+      <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${[['Thu (đầu kỳ + ứng)',s.thu,'#047857'],['Đã chi',s.chi,'#b91c1c'],['Còn giữ',s.con,s.con<0?'#b91c1c':'#1d4ed8']].map(([k,v,c])=>`<div style="flex:1 1 90px;background:#f8fafc;border-radius:9px;padding:6px 8px"><div style="font-size:11px;color:var(--text-sub)">${k}</div><div style="font-weight:800;color:${c};white-space:nowrap">${fmtVND(v)}</div></div>`).join('')}</div>
+      <div style="display:flex;gap:6px;margin-top:8px">${[['all','Tất cả'],['thu','Khoản thu'],['chi','Khoản chi']].map(([k,t])=>`<button onclick="_ktFilter='${k}';renderKtSo()" style="${B};${_ktFilter===k?'background:var(--blue);color:#fff;border:none':''}">${t}</button>`).join('')}</div></div></div>
+    ${L.length ? L.map(r=>`<div class="card" style="margin-bottom:6px;${r.rej?'border-left:4px solid #dc2626;':''}"><div class="card-body" style="padding:8px 12px">
+      <div style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0;font-size:13px;font-weight:700;word-break:break-word">${r.k==='thu'?'⬇️ ':'⬆️ '}${esc(r.t)}</div><b style="white-space:nowrap;color:${r.k==='thu'?'#047857':r.rej?'#9ca3af':'#b91c1c'};${r.rej?'text-decoration:line-through':''}">${fmtVND(r.a)}</b></div>
+      <div style="font-size:11.5px;color:var(--text-sub)">${fmtFull(r.ts)}${r.site?' · 🏗 '+esc(r.site):''}${r.payee?' · 🏢 '+esc(r.payee):''}</div>
+      ${r.rej?`<div style="font-size:12px;color:#b91c1c;margin-top:2px">⛔ Đã loại bỏ${r.rej.reason?': '+esc(r.rej.reason):''} · ${esc(r.rej.by||'')}</div>`:''}
+      ${r.k==='chi'?`<div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap">${r.nimg?`<button onclick="ktShowImg('${sid(u)}','${sid(r.id)}')" style="${B}">📎 Xem ${r.nimg} ảnh</button>`:''}${canRej?(r.rej?`<button onclick="ktRej('${sid(u)}','${sid(r.id)}',false)" style="${B};color:#047857">↩ Bỏ loại</button>`:`<button onclick="ktRej('${sid(u)}','${sid(r.id)}',true)" style="${B};color:#b91c1c">⛔ Loại bỏ</button>`):''}</div><div id="ktimg-${sid(r.id)}"></div>`:''}</div></div>`).join('')
+      : '<div class="card"><div class="card-body" style="text-align:center;color:var(--text-sub);font-size:13px;padding:16px">Chưa có khoản nào</div></div>'}`;
+}
+async function ktRej(uid, id, on){
+  if(!(_isKT() || currentRole==='dung' || currentRole==='hien')) return;
+  let reason='';
+  if(on){ const r=prompt('Lý do loại bỏ khoản chi này:'); if(r===null) return; reason=String(r).trim().slice(0,300); }
+  try{ await db.ref('pva379/kt/'+uid+'/chi/'+id+'/rej').set(on ? {by:getCurrentUserName()||'', ts:Date.now(), ...(reason?{reason}:{})} : null); showToast(on?'⛔ Đã loại bỏ':'↩ Đã bỏ loại'); }
+  catch(e){ showToast('❌ '+(e.code||e.message||'')); }
+}
+async function ktShowImg(uid, id){
+  const box=document.getElementById('ktimg-'+id); if(!box) return;
+  if(box.innerHTML){ box.innerHTML=''; return; }
+  box.innerHTML='<div style="font-size:12px;color:var(--text-sub);margin-top:4px">⏳ Đang tải ảnh…</div>';
+  try{ const s=await db.ref('pva379/ktImg/'+uid+'/'+id).get(); const arr=_ktArr(s.val()).map(x=>typeof x==='string'?x:'');
+    const imgs=(Array.isArray(s.val())?s.val():Object.values(s.val()||{})).filter(x=>typeof x==='string' && /^data:image\//.test(x));
+    box.innerHTML = imgs.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${imgs.map(src=>`<img src="${esc(src)}" style="max-width:46%;border-radius:8px;border:1px solid #e5e7eb;cursor:zoom-in" onclick="window.open().document.write('<img src=&quot;'+this.src+'&quot; style=&quot;max-width:100%&quot;>')">`).join('')}</div>` : '<div style="font-size:12px;color:var(--text-sub);margin-top:4px">Không có ảnh</div>'; }
+  catch(e){ box.innerHTML='<div style="font-size:12px;color:#b91c1c;margin-top:4px">❌ Không tải được ảnh</div>'; }
+}
+function _cbctBlock(){
+  let ov=document.getElementById('cbct-block'); if(ov) return;
+  ov=document.createElement('div'); ov.id='cbct-block';
+  ov.style.cssText='position:fixed;inset:0;z-index:20000;background:#fff7ed;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.innerHTML=`<div style="max-width:380px;text-align:center"><div style="font-size:42px">👷</div><div style="font-size:18px;font-weight:800;margin:6px 0">Tài khoản CB CT</div>
+    <div style="font-size:14px;line-height:1.55;color:#444">Tài khoản của anh / chị dùng app <b>TC CT PVA 379</b> để ghi thu chi công trường.</div>
+    <a href="tcct.html" style="display:inline-block;margin-top:14px;padding:12px 18px;border-radius:12px;background:#c2410c;color:#fff;font-weight:800;text-decoration:none">Mở app TC CT PVA 379</a>
+    <div style="margin-top:12px"><button onclick="firebase.auth().signOut().then(()=>location.reload())" style="border:none;background:none;color:#666;text-decoration:underline;cursor:pointer">Đăng xuất</button></div></div>`;
+  document.body.appendChild(ov);
 }
 async function deleteBl(id){
   const b=(baoLanh||{})[id]; if(!b) return;
@@ -13893,6 +13985,7 @@ function cashTotals(){
     if(p.costType!=='kyquy') trs.forEach(t=>{ if(t.loanId) return; add(t.acct, -num(t.amount), p.costType==='tamung' ? 'tamUng' : p.costType==='tracoc' ? 'cocNhan' : 'chi'); });   // ký quỹ đã trừ qua khoản 'dep'
     if(p.costType==='kyquy'){ /* tiền đi đã ghi thành khoản dep */ }
     else if(p.costType==='tracoc'){ cocTra += tr - trLoan; }   // v74: trả lại cọc — không là chi phí
+    else if(p.costType==='tamung' && p.advUid){ daChi += tr - trLoan; }   // v79: ứng cho CB CT = ĐÃ CHI lúc chuyển (D 29/11)
     else if(p.costType==='tamung'){   // v43: sổ theo NGƯỜI — cộng dồn, chi vượt cho âm
       const chi = settleSpent(p), ret = settleRet(p), who = advWho(p);
       daChi += chi; hoanUngChi += chi;
