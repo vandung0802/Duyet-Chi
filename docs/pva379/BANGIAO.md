@@ -55,6 +55,11 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v70 (D 29/11/2026 "sửa chữ D trong app thành CT, chữ Hiền thành GĐ — theo chức danh cho đúng kiểu công ty")
+- Chỉ đổi CHỮ HIỆN RA: nút duyệt D → **CT**, H → **GĐ**; nhãn "CT đã duyệt / GĐ chờ duyệt", "Chỉ GĐ / CT …", "chờ GĐ duyệt", cột bảng CT / GĐ, chip vai đầu app (icon CT / GĐ), hộp ý kiến "Ý kiến CT / GĐ", danh sách vai (Chủ tịch (CT), Giám đốc (GĐ), Duyệt 2 (GĐ)). `hlNames` / `hlRejName` / `hlMe` trả "GĐ" (trước là tên người vai H).
+- GIỮ NGUYÊN (dữ liệu / đúng là tên người): mã vai `dung` / `hien`, `approvedD` / `approvedH`, 'D' / 'H' trong code; tên người đề xuất và khoá tên (`roleName`), `getCurrentUserName()`; chi riêng theo người (`RIENG_WHO` Dũng / Hiền / Trang); tên người duyệt trong lịch sử (vd "Võ Văn Dũng · Lần 1"); "liên hệ anh Dũng để lấy mã"; mã Apps Script trong `copyScript` (bảng tính Google đang dùng tiêu đề cột "D duyệt / H duyệt"); chú thích mã.
+- Thử: hồi quy smoke23–43 (đổi kỳ vọng chữ), ảnh thẻ phiếu khổ điện thoại.
+
 ## v69 (D 29/11/2026) — Nợ NCC treo theo bảo lãnh TT; lập phiếu trả NCC từ bảo lãnh
 - D: "các BL TT nhập tên công trình thì giá trị bảo lãnh được ghi nợ treo vào công trình (coi như chi phí, cả tín chấp và không). Khi BL TT hết hiệu lực thì khoản treo mất vì lúc đó có phiếu thanh toán cho NCC để đóng bảo lãnh, khoản TT này nhập vào CT". Chốt: (A) hết hạn mà còn giá trị thì KHÔNG xoá nợ treo, khung đỏ báo; (B) gắn phiếu — từ bảo lãnh bấm ra phiếu đề xuất, phiếu vào Đề xuất như phiếu vật tư, duyệt xong Trang chuyển từ TK nào như bình thường; (C) KHÔNG trừ vào Còn được tiêu; (D) BL cũ nhập số còn lại.
 - Nợ treo `_blDebt(b)` = giá trị còn lại `_blValLeft` (= amount − Σ giảm trừ tay − Σ đã chuyển của phiếu gắn `_blPaidLinked`) cho loại `thanhtoan` / `tinchap`, trạng thái đang hiệu lực hoặc đóng do HẾT HẠN; đóng tay (Tất toán / Chấm dứt) → 0 (hộp xác nhận cảnh báo còn bao nhiêu chưa trả). Chờ duyệt / từ chối → 0. Không có công trình → "Chung công ty".
