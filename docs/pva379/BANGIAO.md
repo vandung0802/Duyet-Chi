@@ -55,6 +55,13 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v98 (D 30/11/2026 "trong phiếu đề xuất của kế hoạch đang thiếu mục loại chi phí nên không nhập vào tạm ứng được")
+- Form phiếu P.KH: ô cũ ghi nhầm "Loại chi phí" thực ra là công trình → đổi nhãn "Công trình"; thêm ô **Loại chi phí** `#kh-inp-ctype`: 📐 Chi phí P.Kế hoạch (mặc định, không ghi `costType`) / 💼 Tạm ứng — tiền vào sổ thu chi.
+- Chọn Tạm ứng → ô người nhận `#kh-inp-adv` (danh bạ `ktDir`, mặc định chính mình nếu có sổ) — bắt buộc chọn. Lưu `costType:'tamung'`, `advUid`, `advPerson` trên phiếu `kh…`.
+- Đi đúng đường của phiếu tạm ứng có `advUid` (v79): thủ quỹ chuyển → `kt/<uid>/ung`, tính ĐÃ CHI một lần, chi phí công trình theo phiếu (kỳ đã chốt theo `alloc`), hiện trong khung "Ứng vào sổ thu chi" của Sổ tạm ứng (v97 bỏ loại trừ phiếu `kh`). Thẻ phiếu P.KH ghi "💼 Tạm ứng → sổ thu chi của …".
+- Luật `khProposals/$id`: `costType` chỉ 'tamung', `advUid` phải có trong `ktDir`, `advPerson` ≤ 200 ký tự — cả ba khoá sau khi có duyệt.
+- Thử: smoke64 (11 mục).
+
 ## TC CT tc10 (D 30/11/2026 "số dư đầu kỳ của sổ thu chi CB KT đang không nhập được số âm — chấp nhận số âm, do KT có thể đang tạm ứng tiền của họ cho trôi việc")
 - Nguyên nhân: ô số tiền `inputmode="numeric"` → bàn phím số điện thoại không có dấu "−" (mã + luật vốn nhận số âm).
 - Hộp Số dư đầu kỳ thêm ô chọn `#dk-sign`: 💰 Tôi đang GIỮ tiền của công ty (+) / 🧾 Tôi đã ỨNG tiền riêng — công ty đang NỢ tôi (−); ô số tiền luôn nhập số dương, lưu = dấu × số. Mở lại hộp: chọn đúng chiều, hiện số không dấu. Áp dụng cả sổ nhúng trong PVA-379 (P.KH).
