@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v93 (D 30/11/2026 "bảo lãnh bấm sửa chỉ sửa được số tiền bảo lãnh, phần ký quỹ không sửa được" + "bảo lãnh cũ cho sửa trên này và nhảy lại số trên Cân đối, nhưng bảo lãnh mới liên quan đến tiền giảm trừ thì không sửa được. KT sau khi tạo bảo lãnh, GĐ duyệt xong là không sửa được nữa")
+- **BL CŨ** (`old:true`) đang hiệu lực: ô ký quỹ (số tiền / %) MỞ trong hộp Sửa. GĐ / CT lưu → `_blDepApply`: sửa `amount` khoản ký quỹ `cashflow/<depId>` (Cân đối nhảy theo; BL cũ không trừ TK), chưa có khoản → tạo khoản `dep old:true` ở TK ngân hàng phát hành (`_blBankKey`) hoặc TK đã chọn, về 0 mà chưa lấy về đồng nào → xoá khoản. Không cho sửa nhỏ hơn số đã lấy về (`_blDepRet`).
+- Kế toán / thủ quỹ sửa ký quỹ BL cũ → `editReq` (thêm trường `depAmount`, `depPct` vào `BL_EDIT_FIELDS` + luật `changes/$f`), GĐ / CT ✅ Duyệt thì `approveBlEdit` áp ký quỹ qua `_blDepApply` (chỉ khi BL cũ).
+- **BL MỚI** đã duyệt: ô ký quỹ KHOÁ (tiền đã trừ TK) — ghi chú hướng dẫn dùng ➖ Giảm trừ / ↩ Giải toả trên thẻ; các thông tin khác vẫn sửa như v89.
+- Thử: smoke61 (15 mục); smoke33 / 35 / 37 / 59 vẫn đạt.
+
 ## v92 (D 30/11/2026 "vai trò kế hoạch đang xem được của phòng kế toán, chặn không cho kế hoạch xem được của kế toán" + "tức là kế hoạch ko xem được mục đề xuất") — THAY v80 (P.KH xem Đề xuất)
 - P.KH thuần (`_isKehoachOnly()`): ẩn nút Đề xuất (`nav-home`), `showPage('home')` chuyển về tab P.KH (như Lương, Báo cáo). Khi bị luật chặn đọc → xoá `pv_proposals` còn lưu trên máy từ lúc v80.
 - Luật: `pva379/proposals` + `pva379/images` `.read` thêm điều kiện KHÔNG phải P.KH thuần (dept kehoach và role khác dung / hien / thuquy / ketoan và role2 khác ketoan). P.KH kiêm vai Kế toán vẫn đọc. P.KH vẫn đọc `khProposals` / `khImages`, thiết bị, sổ thu chi của mình. (Sổ quỹ `cashflow` P.KH thuần đã bị chặn đọc từ trước.)
