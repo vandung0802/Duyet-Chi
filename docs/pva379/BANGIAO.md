@@ -62,7 +62,8 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - **Ký quỹ BL mới** trừ TK tại ngân hàng phát hành (`_blBankKey(bank)`), không theo ô chọn TK nguồn. BL cũ như cũ (không trừ TK).
 - **Bung ký quỹ / chấm dứt của kế toán** → `relReqs[]` {kind red|release|close, amount, redIdx, date, by, byName, ts} chờ thủ quỹ / GĐ / CT "✅ Đã nhận tiền" (`confirmBlRel`: transaction "lấy về" trên khoản ký quỹ về TK ngân hàng phát hành; close = `_blRelease` đóng BL + trả hết; ghi done / doneBy / back). Giảm trừ của kế toán ghi `reds[i]` ngay với `rel:0, relAsk` (giá trị BL giảm ngay — theo dõi), xác nhận xong mới thành `rel`. Thủ quỹ / GĐ / CT tự bấm thì về ngay như cũ; BL hết hạn tự đóng vẫn tự bung (chốt b). Khung nhắc Bảo lãnh đếm thêm đề nghị sửa (GĐ / CT) và việc chờ thủ quỹ.
 - Luật: proposals costType + `phibl`, trường `blFee`; baoLanh: `editReq`, `relReqs/$i` (kế toán tạo, không tự ghi done / back), `ext/$i` + `expDate` (kế toán chỉ gia hạn tới sau), `reds/$i` (kế toán thêm với rel 0), `fees/$i/pid`, `feePid`.
-- Thử: smoke59 (15 mục).
+- Phí kỳ nhập TRƯỚC v89 còn "chờ ghi sổ" (không `feeId`, không `pid`): thủ quỹ / GĐ / CT thấy nút "📨 Lập phiếu N phí" (`confirmBlFees`) → thành phiếu đề xuất, ghi `fees/<i>/pid`; bỏ `saveConfirmBlFees` (không ghi `bankpay` cho phí nữa). Phí đã ghi `bankpay` trước v89 giữ nguyên.
+- Thử: smoke59 (15 mục); smoke33 / 35 / 37 sửa theo cách ghi tiền mới (ký quỹ trừ TK NH phát hành, phí thành phiếu, thêm mục phí cũ → phiếu).
 
 ## v88 (D 30/11/2026 "phải thêm vai CB KT… như Htt"; "phần thiết bị tạm thời cho thêm nút xóa… kế toán và kỹ thuật đều xóa được, sau này ổn định bỏ")
 - Ô vai: "👷 CB KT (kỹ thuật — app TC CT)" (mã `cbct`); người vai CB KT hiện nhãn "👷 CB KT", ẩn ô phòng và ô vai thêm (trước hiện nhãn "Kế toán" mặc định gây nhầm — Htt thực ra đã ở vai Kỹ thuật).

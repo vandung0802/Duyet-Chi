@@ -8960,9 +8960,9 @@ function renderBaoLanh(){
     if(b.status==='pending' && _isApprover()){ btns.push(`<button onclick="openBlModal('${sid(b.id)}',true)" style="${B};background:#047857;color:#fff;border:none">✅ Duyệt & ghi sổ</button>`, `<button onclick="rejectBl('${sid(b.id)}')" style="${B};color:#b91c1c">✖ Từ chối</button>`); }
     const closing=_blRelPend(b).some(r=>r.kind==='close');   // v89
     if((_blCanEdit(b) || (_isKT() && b.status==='active' && !b.editReq)) && (b.status==='pending'||b.status==='active')) btns.push(`<button onclick="openBlModal('${sid(b.id)}')" style="${B}">✏️ Sửa${_isKT()&&!_cashWriter()&&b.status==='active'?' (GĐ duyệt)':''}</button>`);
-    const pendFees = _blFees(b).filter(x=>!x.feeId);
+    const pendFees = _blFees(b).filter(x=>!x.feeId && !x.pid);   // v89: phí cũ chưa ghi sổ, chưa thành phiếu
     if(_blStaff() && !closing && (b.status==='active' || (b.status==='pending' && _blCanEdit(b)))) btns.push(`<button onclick="addBlFee('${sid(b.id)}')" style="${B};color:#b45309">➕ Phí</button>`);   // v89: phí → phiếu đề xuất   // v61: phí theo kỳ
-    if(b.status==='active' && _cashWriter() && pendFees.length) btns.push(`<button onclick="confirmBlFees('${sid(b.id)}')" style="${B};background:#047857;color:#fff;border:none">✅ Ghi sổ ${pendFees.length} phí</button>`);
+    if(b.status==='active' && _cashWriter() && pendFees.length) btns.push(`<button onclick="confirmBlFees('${sid(b.id)}')" style="${B};background:#047857;color:#fff;border:none">📨 Lập phiếu ${pendFees.length} phí</button>`);
     if(b.status==='active' && _blStaff() && !closing){   // v89: kế toán thấy đủ nút — bung ký quỹ / chấm dứt chờ thủ quỹ xác nhận
       if(!b.noExp) btns.push(`<button onclick="extendBl('${sid(b.id)}')" style="${B};color:#1d4ed8">📅 Gia hạn</button>`);
       if((b.kind==='tamung' || BL_TT_KINDS.indexOf(b.kind)>=0) && _blValLeft(b)>0) btns.push(`<button onclick="reduceBl('${sid(b.id)}')" style="${B};color:#7c3aed">➖ Giảm trừ</button>`);   // v63
@@ -9191,32 +9191,17 @@ async function saveBlFee(id){
   finally{ _cashBusySet(false); }
 }
 // Người ghi sổ ghi các phí chờ (do người khác thêm) — chọn 1 tài khoản trích cho cả lượt
-function confirmBlFees(id){
-  const b=(baoLanh||{})[id]; if(!b || !_cashWriter()) return;
-  const P=_blFees(b).map((x,i)=>({x,i})).filter(o=>!o.x.feeId); if(!P.length) return;
-  try{ _fillAcctSelects(); }catch(e){}
-  const old=document.getElementById('bl-ov'); if(old) old.remove();
-  const ov=document.createElement('div'); ov.id='bl-ov';
-  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:12px';
-  ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:14px;width:100%;max-width:420px;margin-top:6vh">
-    <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:15px;font-weight:800">✅ Ghi sổ phí: ${esc(b.name||'')}</div><button type="button" onclick="document.getElementById('bl-ov').remove()" style="border:none;background:#f1f5f9;border-radius:8px;padding:4px 10px;font-size:15px;cursor:pointer">✕</button></div>
-    ${P.map(o=>`<div style="font-size:12.5px;padding:6px 0;border-bottom:1px solid #f1f5f9">${_blDate(o.x.date)} · <b>${fmtVND(o.x.amount)}</b> · ${esc(o.x.byName||'')}</div>`).join('')}
-    <div class="form-group" style="margin-top:8px"><label class="form-label">Trích từ tài khoản</label><select id="blc-acct" class="form-input form-select" style="margin:0">${_ACCT_OPTS}</select></div>
-    <button type="button" onclick="saveConfirmBlFees('${sid(id)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:#047857;color:#fff;font-weight:800;cursor:pointer">Ghi sổ ${P.length} phí (${fmtVND(P.reduce((a,o)=>a+(+o.x.amount||0),0))})</button></div>`;
-  document.body.appendChild(ov);
-  const a=document.getElementById('blc-acct'); if(a) a.value = CASH_ACCT[b.feeAcct] ? b.feeAcct : _acctDefault();
-}
-async function saveConfirmBlFees(id){
+// v89 (D 30/11): phí kỳ nhập trước v89 còn "chờ ghi sổ" → thủ quỹ / GĐ / CT bấm thành phiếu đề xuất Phí bảo lãnh (không ghi bankpay nữa)
+async function confirmBlFees(id){
   if(_cashBusy()) return;
-  const b=(baoLanh||{})[id]; if(!b || !_cashWriter()) return;
-  const acct=document.getElementById('blc-acct').value||''; if(!CASH_ACCT[acct]){ showToast('⚠️ Chọn tài khoản'); return; }
-  const uid=(currentUser&&currentUser.uid)||'', nm=getCurrentUserName()||'', up={}; let n=0;
-  _blFees(b).forEach((x,i)=>{ if(x.feeId || !(x.amount>0)) return; const k=db.ref('pva379/cashflow').push().key; n++;
-    up['pva379/cashflow/'+k]={type:'bankpay', kind:'laiphi', bank:b.bank||'', amount:x.amount, desc:('Phí BL (kỳ '+_blDate(x.date)+'): '+(b.name||'')).slice(0,300), acct, date:x.date||ymdLocal(), ts:Date.now(), by:uid, byName:nm};
-    up['pva379/baoLanh/'+id+'/fees/'+i+'/feeId']=k; up['pva379/baoLanh/'+id+'/fees/'+i+'/acct']=acct; });
+  const b=(baoLanh||{})[id]; if(!b || !_cashWriter() || b.status!=='active') return;
+  const P=_blFees(b).map((x,i)=>({x,i})).filter(o=>!o.x.feeId && !o.x.pid && o.x.amount>0); if(!P.length) return;
+  if(!confirm('Lập '+P.length+' phiếu đề xuất "Phí bảo lãnh" ('+fmtVND(P.reduce((a,o)=>a+(+o.x.amount||0),0))+') cho "'+(b.name||'')+'"? GĐ duyệt, thủ quỹ chuyển như phiếu thường.')) return;
+  const up={}, ps=[];
+  P.forEach(o=>{ const p=_blFeeProposal(b, id, o.x.amount, 'kỳ '+_blDate(o.x.date)); ps.push(p); up['pva379/baoLanh/'+id+'/fees/'+o.i+'/pid']=p.id; });
   _cashBusySet(true);
-  try{ await db.ref().update(up); const ov=document.getElementById('bl-ov'); if(ov) ov.remove(); showToast('✅ Đã ghi sổ '+n+' phí'); }
-  catch(e){ showToast('❌ Không ghi được: '+(e.code||e.message||'')); }
+  try{ await db.ref().update(up); _blFeeFlush(ps); showToast('📨 Đã lập '+ps.length+' phiếu phí — chờ GĐ duyệt'); }
+  catch(e){ ps.forEach(p=>{ const k=proposals.indexOf(p); if(k>=0) proposals.splice(k,1); }); showToast('❌ Không lưu được: '+(e.code||e.message||'')); }
   finally{ _cashBusySet(false); }
 }
 async function rejectBl(id){
