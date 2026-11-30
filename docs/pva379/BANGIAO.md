@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v91 (D 30/11/2026 "giao diện phần này chưa ổn. Bỏ đoạn giải thích chỗ trên đi. Mục tất cả, đang chạy… gom vào 1 nút, khi bấm vào sẽ xổ ra để chọn" — trang Thiết bị)
+- Bỏ đoạn giải thích đầu trang Thiết bị.
+- Dải nút tình trạng → MỘT ô chọn `#tb-condf` (trong hàng ô tìm / người phụ trách, cạnh nút ➕ Thêm): 📋 Mọi tình trạng (n) · 🟢 Đang chạy · 🟡 Đang chờ việc · 🔴 Đang hỏng · 🔧 Đang sửa · ⚫ Đã kết thúc · 📤 Đang cho thuê (n); đang lọc thì ô viền cam. Vẫn gọi `setTbCond`. Mã ô là `tb-condf` — KHÔNG dùng `tb-cond` (trùng ô Tình trạng trong hộp sửa máy → kế toán sửa máy bị ghi nhầm `cond:'all'`, bắt được nhờ smoke52).
+- App TC CT `tc8`: tab Thiết bị cũng gom tình trạng vào một ô chọn (`#tb-condf`).
+- Thử: smoke52 (thêm 3 mục), smoke54 sửa; smoke54 / 55 mở nhóm Cài đặt (v90) trước khi kiểm.
+
 ## v90 (D 30/11/2026 "gom lại cho tôi từng nhóm, không để rải rác thế này khó tìm" — danh sách tài khoản trong Cài đặt)
 - `renderApproveList` gom theo vai: ⛔ Chờ duyệt (luôn mở, lên đầu) · ⭐ Chủ tịch · Giám đốc · 💸 Thủ quỹ · 📒 Kế toán · 📐 Kế hoạch (other + dept kehoach) · 👷 CB KT · 👤 Thành viên khác; trong nhóm xếp theo tên. Bấm tên nhóm để xổ / thu (`_apvOpen`, `_apvToggle`), đếm số người.
 - Ô "🔍 Gõ tên hoặc email…" (`_apvSearch`, không dấu `_apvNorm`): có chữ thì mọi nhóm khớp tự mở, hiện "khớp N". Người có vai thêm Kế toán vẫn nằm ở nhóm vai chính.
