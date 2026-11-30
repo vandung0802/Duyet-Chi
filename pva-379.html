@@ -977,7 +977,6 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
 <!-- v71 (D 29/11/2026): THIẾT BỊ — trang riêng, mở từ menu Khác -->
 <div id="page-tb" class="main" style="display:none">
   <div class="card"><div class="card-header">🚜 Thiết bị</div>
-    <div class="tab-desc" style="padding:8px 12px 0">Máy, thiết bị (cả ván khuôn, thép hình, dây điện, ống đổ, vách…) theo Kho / từng công trình / VP Hà Nội. Máy, TB mua mới theo phiếu đề xuất sẽ tự vào đây; kế toán bấm 🚚 Điều chuyển để đưa vào công trình. Ai cũng xem; kế toán / GĐ / CT nhập, điều chuyển (chuyển cả hoặc một phần số lượng), kết thúc (thanh lý — hỏng — mất). Xoá phải có GĐ duyệt.</div>
     <div class="report-subtabs" style="padding:8px 12px 0">
       <button class="report-subtab active" data-tab="loc" onclick="setTbTab('loc',this)">🏗 Máy, TB Công Ty</button>
       <button class="report-subtab" data-tab="chothue" onclick="setTbTab('chothue',this)">📤 Máy, TB đang cho thuê</button>
@@ -986,12 +985,12 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
     <div class="card-body" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
       <input id="tb-q" class="form-input" placeholder="🔍 Gõ công trình (vd 14e), kho, tên máy, mã, người…" oninput="renderTb()" style="flex:1 1 160px;margin:0;font-size:13px">
       <select id="tb-person" class="form-input form-select" onchange="renderTb()" style="flex:1 1 160px;width:auto;margin:0;font-size:13px"><option value="">👤 Mọi người phụ trách / chịu trách nhiệm</option></select>
+      <span id="tb-cond-chips" style="flex:1 1 160px;display:flex"></span>   <!-- v91: tình trạng gom vào 1 ô chọn -->
       <input type="hidden" id="tb-filter" value="all">
       <button class="btn-sm btn-primary-full" id="tb-add-btn" onclick="openTbModal(null,'cty')" style="flex:1 1 150px;margin:0;display:none">➕ Thêm máy, thiết bị</button>
       <button class="btn-sm" id="tb-import-btn" onclick="openTbImport()" style="flex:1 1 150px;margin:0;display:none;border:1.5px solid #94a3b8;background:#f8fafc;color:#475569;font-weight:800;border-radius:10px">📥 Chép máy từ app Thiết bị cũ</button>
     </div>
   </div>
-  <div id="tb-cond-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 2px 8px"></div>   <!-- v82: tình trạng -->
   <div id="tb-pending"></div>
   <div id="tbact-box"></div>   <!-- v83: thiết bị chờ bạn xử lý (bấm hai bên) -->
   <div id="tbedit-box"></div>   <!-- v82: đề nghị sửa chờ GĐ / CT duyệt -->
@@ -2094,7 +2093,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261130-v90';
+const APP_VERSION = '20261130-v91';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -10065,8 +10064,9 @@ function renderTbCondChips(base){
   const el=document.getElementById('tb-cond-chips'); if(!el) return; const all=_tbList();
   const n={ all: base.length, closed: base.filter(x=>x.status==='closed').length, chothue: all.filter(x=>x.loc==='__chothue' && x.status!=='closed').length };
   ['run','idle','broken','repair'].forEach(c=>{ n[c]=base.filter(x=>x.status!=='closed' && _tbCondOf(x)===c).length; });
-  el.innerHTML=TB_COND_CHIPS.map(([k,t])=>{ const on = k==='chothue' ? _tbTab==='chothue' : (_tbTab!=='chothue' && _tbCond===k);
-    return `<button onclick="setTbCond('${k}')" style="padding:5px 10px;font-size:12px;font-weight:700;border-radius:16px;cursor:pointer;border:1px solid ${on?'var(--blue)':'#d1d5db'};background:${on?'var(--blue)':'#fff'};color:${on?'#fff':'var(--text)'};white-space:nowrap">${t} <span style="opacity:.75">${n[k]}</span></button>`; }).join('');
+  // v91 (D 30/11 "mục tất cả, đang chạy… gom vào 1 nút, khi bấm vào sẽ xổ ra để chọn"): một ô chọn thay dải nút
+  const cur = _tbTab==='chothue' ? 'chothue' : _tbCond;
+  el.innerHTML=`<select id="tb-condf" onchange="setTbCond(this.value)" class="form-input form-select" style="flex:1;width:auto;margin:0;font-size:13px;font-weight:700;${cur!=='all'?'border:1.5px solid var(--blue);color:var(--blue-dark);background-color:#fff7ed':''}">${TB_COND_CHIPS.map(([k,t])=>`<option value="${k}" ${k===cur?'selected':''}>${k==='all'?'📋 Mọi tình trạng':t} (${n[k]})</option>`).join('')}</select>`;
 }
 // ══ v83 (D 30/11/2026): THIẾT BỊ — BẤM HAI BÊN (kỹ thuật app TC CT ↔ kế toán PVA-379); CT / GĐ bấm là thực hiện luôn ══
 //  pva379/tb/act/<id> = {tbId, name, kind 'move'|'end'|'cond'|'repair', side 'kt' (kế toán bấm trước) | 'cb' (kỹ thuật bấm trước),
