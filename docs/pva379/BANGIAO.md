@@ -55,6 +55,17 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v88 (D 30/11/2026 "phải thêm vai CB KT… như Htt"; "phần thiết bị tạm thời cho thêm nút xóa… kế toán và kỹ thuật đều xóa được, sau này ổn định bỏ")
+- Ô vai: "👷 CB KT (kỹ thuật — app TC CT)" (mã `cbct`); người vai CB KT hiện nhãn "👷 CB KT", ẩn ô phòng và ô vai thêm (trước hiện nhãn "Kế toán" mặc định gây nhầm — Htt thực ra đã ở vai Kỹ thuật).
+- **TẠM** `TB_DEL_OPEN = true` (PVA-379 + TC CT `tc7`): kế toán, P.KH (bên kỹ thuật) trong PVA-379 và CB KT trong app TC CT (nút "🗑 Xoá (nhập sai)" trong hộp máy) xoá thẳng máy → vào Thùng rác (`trash/tb`, CT khôi phục). Luật: `tb/items` cho kế toán / bên kỹ thuật XOÁ (bên kỹ thuật chỉ xoá, không sửa); `trash/tb` cho họ bỏ vào (không đọc / không xoá hẳn). **Bỏ sau này**: đặt `TB_DEL_OPEN=false` ở 2 file + gỡ phần `KT` / bên kỹ thuật trong luật `tb/items` (.write) và `trash` ($kind tb).
+- Thử: smoke58 (7 mục), smoke52 / 53 sửa theo.
+
+## v87 (D 30/11/2026 "vai kế hoạch đăng nhập hiện đề xuất phòng KH ở màn chính… 1 nút mũi tên back lại cái đang xem trước đó" → chốt 1–4 "ok")
+- P.KH thuần đăng nhập → vào thẳng tab 📐 P.KH (`_applyDeptView`, `window._khLanded`, một lần); nút "Đề xuất" (phiếu kế toán) vẫn ở thanh dưới.
+- **Nút quay lại ←** (`_navInit`, gọi trong `setRole`): nút tròn góc trên trái `#nav-back` (hiện khi có bước; `.app-header` lùi 54px), back / vuốt của điện thoại dùng chung (`history.pushState` + `popstate`). Bước: đổi trang (`showPage` bọc — rời trang Thêm mới không ghi), đổi tab con (`setReportTab / setCashTab / setKhTab / setLuongTab / setPlanTab / setTbTab`), xổ nhóm (`toggleTbLoc`, `toggleBlKind`, `toggleBookAcct`), mở sổ một người (`renderKtSo`), mở hộp (MutationObserver: `#tb-ov`, `#more-sheet.open`, `#imgModal.open`, `[id$="-modal"]`, `[id$="-modal-overlay"]`; đóng bằng nút ✕ / close… của chính hộp, không bấm nút Huỷ / Lưu). Hộp tự đóng bằng nút của nó → bước "chết", tự gỡ khỏi lịch sử. Đang nhập dở (hộp hoặc trang Thêm mới, so ảnh chụp giá trị ô lúc mở) → hỏi "Bỏ phần đang nhập?". Màn chính back → đứng yên (cắm lại mốc `root`). Chỉ ghi bước từ lần bấm đầu tiên của người dùng.
+- TC CT `tc6`: cùng cách (`navInit`): tab Sổ / Thiết bị, tab thiết bị, xổ nhóm, hộp (`openModal` / `closeModal` bọc; hộp đổi nội dung trong hộp tính một bước). Nhúng trong PVA-379 (`embed=1`) thì không bật.
+- Thử: smoke57 (19 mục). Chưa thử trên điện thoại thật (vuốt back iPhone ở chế độ app cài màn hình có thể không có — dùng nút ←).
+
 ## v86 (D 30/11/2026 "trên app của CBKT cũng cho quyền thêm thiết bị")
 - TC CT `tc5`: nút "➕ Thêm máy, thiết bị" (chỉ bên kỹ thuật `isField`): loại Máy, TB công ty / Máy đi thuê, tên, số lượng, đơn vị, mã, đang ở (Kho / công trình), bên cho thuê + ngày bắt đầu (đi thuê), người phụ trách, tình trạng, ghi chú. Ghi đề nghị `tb/act` kind **add**, side cb, `item{...}` (không có tiền).
 - PVA-379: khung "chờ bạn xử lý" → hộp đồng ý hiện chi tiết + ô **Giá trị máy** (máy công ty) hoặc **Đơn giá thuê / đơn vị** (đi thuê) cho kế toán ghi (bỏ trống được) → `_tbActApply` tạo máy (`src:'cbct'`, `byName` = kỹ thuật + người đồng ý). Từ chối / huỷ như các việc khác. Theo quy tắc bấm hai bên D chốt 30/11 (không tạo thẳng).

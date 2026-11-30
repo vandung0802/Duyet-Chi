@@ -17,7 +17,7 @@
 :root{--blue:#0e7490;--blue-dark:#155e75;--red:#b91c1c;--green:#047857;--text:#1f2937;--text-sub:#6b7280;--border:#e5e7eb;--bg:#f1f5f9}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);-webkit-tap-highlight-color:transparent}
-.hdr{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,#155e75,#0e7490);color:#fff;padding:12px 14px calc(12px) 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hdr{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,#155e75,#0e7490);color:#fff;padding:12px 14px calc(12px) 52px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .hdr .t{font-size:17px;font-weight:800}
 .hdr .s{font-size:11.5px;opacity:.9}
 .wrap{max-width:640px;margin:0 auto;padding:10px 12px 140px}
@@ -113,7 +113,7 @@ const firebaseConfig = {
   messagingSenderId: "366275914302",
   appId: "1:366275914302:web:c9d7aefd880fa0985c7f6f"
 };
-const APP_VERSION = '20261130-tc5';
+const APP_VERSION = '20261130-tc7';
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const $ = id => document.getElementById(id);
@@ -154,7 +154,7 @@ firebase.auth().onAuthStateChanged(async user=>{
   let hasBook=false; try{ hasBook=!!(await db.ref('pva379/ktDir/'+user.uid).get()).val(); }catch(e){}
   isField = prof.role==='cbct' || (prof.dept==='kehoach' && ['dung','hien','thuquy','ketoan'].indexOf(prof.role)<0 && prof.role2!=='ketoan');   // bên kỹ thuật (bấm hai bên thiết bị)
   if(prof.role!=='cbct' && !hasBook){ $('wait-screen').hidden=false; $('wait-msg').innerHTML='Tài khoản này không phải vai <b>CB CT</b>.<br>Kế toán / thủ quỹ / GĐ / CT xem sổ của các CB CT trong app <b>PVA-379</b> → Khác → <b>👷 Sổ CB CT</b>.<br><br><a href="pva-379.html">Mở PVA-379</a>'; return; }
-  $('app').hidden=false; $('hdr-name').textContent=(prof.role==='cbct'?'👷 ':'📒 ')+myName;
+  $('app').hidden=false; $('hdr-name').textContent=(prof.role==='cbct'?'👷 ':'📒 ')+myName; try{ navInit(); }catch(e){}
   if(EMBED){ document.querySelectorAll('.hdr').forEach(h=>h.style.display='none'); const tb=document.querySelector('.tabs'); if(tb) tb.style.display='none'; const f=$('fab'); if(f) f.style.bottom='18px'; }
   try{ db.ref('pva379/kt/'+user.uid+'/name').set(String(myName).slice(0,200)); }catch(e){}
   db.ref('pva379/meta/sites').on('value', s=>{ const v=s.val(); sites=(Array.isArray(v)?v:Object.values(v||{})).map(x=>typeof x==='string'?x:(x&&x.name)||'').filter(Boolean); fillSites(); render();
@@ -337,7 +337,8 @@ function openTb(id){
       : `<div style="color:var(--red);margin-top:4px">⏳ Chờ kế toán bấm trong app PVA-379.</div>${mineA?`<button class="btn sm sec" style="margin-top:6px" onclick="actDel('${sid(a.id)}')">Huỷ</button>`:''}`}</div>`; }
   else if(!closed && !solo && isField) act=`<div class="row" style="margin-top:12px"><button class="btn sm" onclick="openMove('${sid(id)}')">🚚 Điều chuyển</button>${x.kind!=='thue'?`<button class="btn sm" style="background:#b91c1c" onclick="openEnd('${sid(id)}')">⛔ Thanh lý / hỏng / mất</button>`:''}<button class="btn sm sec" onclick="openCond('${sid(id)}')">🔄 Tình trạng</button><button class="btn sm sec" style="color:#be123c" onclick="openRepair('${sid(id)}')">🔧 Báo sửa chữa</button></div>
       <div style="font-size:11.5px;color:var(--text-sub);margin-top:6px">Anh / chị bấm thì nút chuyển đỏ, kế toán bấm đồng ý mới thực hiện.</div>`;
-  else if(solo && !closed) act='<div style="font-size:12px;color:var(--text-sub);margin-top:10px">'+(x.loc==='__chothue'?'Máy đang cho thuê — kế toán xử lý.':'Máy, TB khối văn phòng — kế toán xử lý.')+'</div>';
+  if(TB_DEL_OPEN && isField && !closed) act+=`<div style="margin-top:10px;text-align:right"><button class="btn sm red" onclick="delTb('${sid(id)}')">🗑 Xoá (nhập sai)</button></div>`;   // v7 TẠM
+  if(solo && !closed && !a) act+='<div style="font-size:12px;color:var(--text-sub);margin-top:10px">'+(x.loc==='__chothue'?'Máy đang cho thuê — kế toán xử lý.':'Máy, TB khối văn phòng — kế toán xử lý.')+'</div>';
   openModal(X(esc(x.name||'Máy, thiết bị'))+`<div style="margin-top:8px">
     ${row('Mã / biển số', esc(x.code||''))}${row('Số lượng', x.qty!=null&&x.qty!==''?esc(fq(x.qty))+' '+esc(x.unit||''):'')}${row('Đang ở', esc(tbLoc(x.loc,x)))}${row('Tình trạng', closed?'⚫ Đã kết thúc':(TB_COND[x.cond]||TB_COND.run))}
     ${row('Loại', x.kind==='thue'?'📥 Máy đi thuê':x.grp==='vp'?(x.vpCat==='xe'?'🚗 Xe văn phòng':'💻 Máy, TB văn phòng'):'🏗 Máy, TB công ty')}${x.kind==='thue'?row('Bên cho thuê', esc(x.from||''))+row('Bắt đầu thuê', esc(String(x.start||'').split('-').reverse().join('/'))):''}
@@ -402,6 +403,12 @@ async function saveAdd(){ if(_busy || !isField) return; const v=k=>($(k)?String(
   if(it.kind==='thue'){ if(!v('a-from')){ toast('⚠️ Nhập bên cho thuê'); return; } it.from=v('a-from').slice(0,200); if(/^\d{4}-\d{2}-\d{2}$/.test(v('a-start'))) it.start=v('a-start'); }
   const a={ tbId:'_new', name:it.name, kind:'add', side:'cb', by:me.uid, byName:String(myName).slice(0,200), ts:srvNow(), item:it };
   _busy=true; try{ await db.ref('pva379/tb/act').push(a); closeModal(); toast('📨 Đã gửi — chờ kế toán đồng ý'); }catch(e){ toast('❌ Không gửi được: '+(e.code||e.message||'')); } _busy=false; }
+// v7 (D 30/11 "phần thiết bị tạm thời cho thêm nút xóa… kế toán và kỹ thuật đều xóa được"): TẠM — xoá vào Thùng rác của PVA-379 (CT khôi phục được). Bỏ: TB_DEL_OPEN = false.
+const TB_DEL_OPEN = true;
+async function delTb(id){ const x=(tbItems||{})[id]; if(!x || !isField || _busy) return; if(!confirm('Xoá "'+(x.name||'')+'" (nhập sai)? Máy vào thùng rác, giám đốc khôi phục được.')) return;
+  const rec=Object.assign({}, x); delete rec.id; const up={}; up['pva379/trash/tb/'+id]={rec, deletedBy:me.uid, deletedByName:String(myName).slice(0,200), deletedAt:srvNow()}; up['pva379/tb/items/'+id]=null;
+  const a=actOf(id); if(a && a.by===me.uid) up['pva379/tb/act/'+a.id]=null;
+  _busy=true; try{ await db.ref().update(up); closeModal(); toast('🗑 Đã xoá'); }catch(e){ toast('❌ Không xoá được: '+(e.code||e.message||'')); } _busy=false; }
 async function actCreate(x, id, kind, body){ if(_busy) return; if(actOf(id)){ toast('⚠️ Máy đang có việc chờ xử lý'); return; }
   const a=Object.assign({tbId:id, name:String(x.name||'').slice(0,300), kind, side:'cb', by:me.uid, byName:String(myName).slice(0,200), ts:srvNow()}, body);
   _busy=true; try{ await db.ref('pva379/tb/act').push(a); closeModal(); toast('📨 Đã gửi — chờ kế toán bấm đồng ý'); }catch(e){ toast('❌ Không gửi được: '+(e.code||e.message||'')); } _busy=false; }
@@ -411,6 +418,35 @@ async function actRej(id){ const why=prompt('Lý do từ chối:'); if(why===nul
   try{ await db.ref('pva379/tb/act/'+id+'/rej').set({by:String(myName).slice(0,200), ts:srvNow(), ...(why.trim()?{reason:why.trim().slice(0,300)}:{})}); closeModal(); toast('✖ Đã từ chối'); }catch(e){ toast('❌ '+(e.code||e.message||'')); } }
 async function actDel(id){ try{ await db.ref('pva379/tb/act/'+id).remove(); closeModal(); toast('Đã gỡ'); }catch(e){ toast('❌ '+(e.code||e.message||'')); } }
 async function delReq(id){ try{ await db.ref('pva379/tb/req/'+id).remove(); toast('Đã gỡ'); }catch(e){ toast('❌ '+(e.code||e.message||'')); } }
+// v6 (D 30/11): NÚT QUAY LẠI ← (và nút / vuốt back điện thoại) — bước = đổi tab · đổi tab thiết bị · xổ nhóm · mở hộp. Đang nhập dở → hỏi. Màn chính → đứng yên. Nhúng trong PVA-379 thì không dùng (PVA-379 có nút riêng).
+let navSt=[], navReady=false, navRest=false, navIgn=0;
+function navSnap(r){ try{ return JSON.stringify([...r.querySelectorAll('input,select,textarea')].filter(i=>i.type!=='file').map(i=>i.type==='checkbox'?i.checked:i.value)); }catch(e){ return ''; } }
+function navShow(){ const b=$('nav-back'); if(b) b.style.display = navSt.some(e=>!e.dead) ? 'flex' : 'none'; }
+function navPush(e){ navSt.push(e); try{ history.pushState({tcNav:navSt.length},''); }catch(_){} navShow(); }
+function navFlush(){ while(navSt.length && navSt[navSt.length-1].dead){ navSt.pop(); navIgn++; try{ history.back(); }catch(_){} } navShow(); }
+function navPop(){
+  if(navIgn>0){ navIgn--; return; }
+  const t=navSt.pop(); if(!t){ try{ history.pushState({tcNav:'root'},''); }catch(_){} navShow(); return; }
+  if(t.dead){ navShow(); try{ history.back(); }catch(_){} return; }
+  if(t.kind==='modal' && t.snap!=null && navSnap($('modal'))!==t.snap && !confirm('Bỏ phần đang nhập?')){ navSt.push(t); try{ history.pushState({tcNav:navSt.length},''); }catch(_){} return; }
+  navRest=true; try{ t.undo(); }catch(_){} navRest=false; navShow();
+}
+function navInit(){
+  if(EMBED || window._navOn) return; window._navOn=true;
+  const b=document.createElement('button'); b.id='nav-back'; b.type='button'; b.textContent='←'; b.title='Quay lại'; b.onclick=()=>{ try{ history.back(); }catch(_){} };
+  b.style.cssText='position:fixed;top:calc(10px + env(safe-area-inset-top));left:8px;z-index:60;width:36px;height:36px;border-radius:50%;border:none;background:rgba(17,24,39,.8);color:#fff;font-size:19px;font-weight:900;display:none;align-items:center;justify-content:center;cursor:pointer';
+  document.body.appendChild(b);
+  try{ history.replaceState({tcNav:0},''); history.pushState({tcNav:'root'},''); }catch(_){}
+  window.addEventListener('popstate', navPop);
+  document.addEventListener('pointerdown', ()=>{ navReady=true; }, {capture:true, once:true});
+  const wrap=(name, before)=>{ const f=window[name]; if(typeof f!=='function') return; window[name]=function(...a){ let e=null; if(navReady && !navRest){ try{ e=before.apply(this,a); }catch(_){} } const r=f.apply(this,a); if(e) navPush(e); return r; }; };
+  wrap('setTab', t=>{ const p=tab; return p===t ? null : {kind:'nav', undo:()=>setTab(p)}; });
+  wrap('setTbTab', t=>{ const p=tbTab; return p===t ? null : {kind:'nav', undo:()=>setTbTab(p)}; });
+  wrap('toggleGrp', k=>tbOpen.has(k) ? null : {kind:'nav', undo:()=>{ if(tbOpen.has(k)){ tbOpen.delete(k); renderTb(); } }});
+  const oOpen=window.openModal, oClose=window.closeModal;
+  window.openModal=function(html){ const was=!$('modal-bg').hidden; const r=oOpen(html); if(navReady && !navRest){ if(was){ const top=navSt[navSt.length-1]; if(top && top.kind==='modal' && !top.dead){ setTimeout(()=>{ top.snap=navSnap($('modal')); }, 300); return r; } } const e={kind:'modal', snap:null, undo:()=>oClose()}; navPush(e); setTimeout(()=>{ e.snap=navSnap($('modal')); }, 300); } return r; };
+  window.closeModal=function(){ const r=oClose(); if(!navRest){ const e=[...navSt].reverse().find(x=>x.kind==='modal' && !x.dead); if(e){ e.dead=true; navFlush(); } } return r; };
+}
 if('serviceWorker' in navigator && !EMBED){ navigator.serviceWorker.register('sw-tcct.js', {scope:'./tcct.html'}).catch(()=>{}); }
 </script>
 </body>
