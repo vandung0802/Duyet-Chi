@@ -987,6 +987,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
   </div>
   <div id="tb-cond-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 2px 8px"></div>   <!-- v82: tình trạng -->
   <div id="tb-pending"></div>
+  <div id="tbact-box"></div>   <!-- v83: thiết bị chờ bạn xử lý (bấm hai bên) -->
   <div id="tbedit-box"></div>   <!-- v82: đề nghị sửa chờ GĐ / CT duyệt -->
   <div id="tbreq-box"></div>   <!-- v80: đề nghị điều chuyển từ CB CT -->
   <div id="tb-list"></div>
@@ -2087,7 +2088,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261130-v82';
+const APP_VERSION = '20261130-v83';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -7398,6 +7399,7 @@ function submitProposal(){
     if(p.advPerson) saveAdvPerson(p.advPerson, p.advPosition);   // v53: nhớ tên + chức vụ cho lần sau
     save();
     if(_pendingKtTopUp){ try{ _ktTopUpDone(p.id, p.advUid||''); }catch(e){} }   // v80: phiếu chi bù chốt sổ CB CT
+    if(_pendingTbRepairAct){ if(p.tbId){ try{ db.ref('pva379/tb/act/'+_pendingTbRepairAct).remove(); }catch(e){} } _pendingTbRepairAct=''; }   // v83: kỹ thuật báo sửa → kế toán đã lập phiếu
     syncToSheet(p);
     // Nếu vừa bấm "Tạo đề xuất chi" từ 1 kế hoạch vật tư → nối kế hoạch đó với phiếu vừa tạo
     // (chỉ thêm, không đụng logic tạo phiếu bình thường ở trên khi không đến từ kế hoạch)
@@ -9273,6 +9275,7 @@ function _tbListen(){
   if(_tbListening || typeof db==='undefined' || !db || !currentUser || !currentRole) return; _tbListening = true;   // v74: chỉ nghe sau khi đăng nhập (trước đó máy chủ từ chối → lượt nghe bị huỷ hẳn)
   db.ref('pva379/tb/skip').on('value', snap=>{ tbSkip = snap.val() || {}; }, ()=>{});   // v73
   db.ref('pva379/tb/req').on('value', snap=>{ tbReq = snap.val() || {}; try{ renderTbReqBox(); }catch(e){} }, ()=>{});   // v80
+  db.ref('pva379/tb/act').on('value', snap=>{ tbAct = snap.val() || {}; try{ _tbActAuto(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v83
   db.ref('pva379/tb/editReq').on('value', snap=>{ tbEditReq = snap.val() || {}; try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v82
   db.ref('pva379/tb/thu').on('value', snap=>{ tbThu = snap.val() || {}; try{ renderTbThuAlert(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v74
   db.ref('pva379/tb/items').on('value', snap=>{ tbItems = snap.val() || {}; _tbLoaded = true; try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, e=>{ console.warn('tb', e && e.code); _tbListening = false; try{ db.ref('pva379/tb/skip').off(); db.ref('pva379/tb/thu').off(); }catch(x){} });   // bị từ chối → lần sau thử lại
@@ -9289,7 +9292,7 @@ function renderTb(){
     const im=document.getElementById('tb-import-btn'); if(im) im.style.display = (_isApprover() && _tbLoaded && !_tbList().some(x=>x.src==='appcu')) ? '' : 'none';
     const ps=document.getElementById('tb-person'); if(ps){ const cur=ps.value; ps.innerHTML='<option value="">👤 Mọi người phụ trách / chịu trách nhiệm</option>'+_tbPeople().map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>${esc(n)}</option>`).join(''); } }
   if(!_tbLoaded){ el.innerHTML='<div class="card"><div class="card-body" style="text-align:center;color:var(--text-sub)">⏳ Đang tải…</div></div>'; return; }
-  renderTbPending(); try{ renderTbReqBox(); }catch(e){} try{ renderTbEditBox(); }catch(e){}   // v80, v82
+  renderTbPending(); try{ renderTbReqBox(); }catch(e){} try{ renderTbEditBox(); }catch(e){} try{ renderTbActBox(); }catch(e){}   // v80, v82, v83
   const q=_tagFold((document.getElementById('tb-q')||{}).value||''), who=(document.getElementById('tb-person')||{}).value||'', f = _tbCond==='closed' ? 'closed' : _tbCond==='all' ? 'all' : 'active';   // v82: dải tình trạng
   { const base=_tbList().filter(x=> _tbTab==='chothue' ? x.loc==='__chothue' : _tbTab==='thue' ? x.kind==='thue' : (x.loc!=='__chothue' || x.status==='closed')); try{ renderTbCondChips(base); }catch(e){} }
   let L=_tbList().filter(x=> f==='all' ? true : f==='closed' ? x.status==='closed' : x.status!=='closed');
@@ -9318,8 +9321,12 @@ function _tbCard(x){
   const btns=[];
   if(!closed && !(typeof _isKehoachOnly==='function' && _isKehoachOnly())) btns.push(`<button onclick="createProposalFromTb('${sid(x.id)}')" style="${B};color:#be123c">🔧 Sửa chữa</button>`);   // v73
   if(!closed && !(typeof _isKehoachOnly==='function' && _isKehoachOnly()) && !_isApprover()){ btns.push(_tbEditPending(x.id) ? `<span style="font-size:11px;color:#b45309;font-weight:700">⏳ đề nghị sửa chờ GĐ / CT duyệt</span>` : `<button onclick="openTbModal('${sid(x.id)}')" style="${B}">✏️ Sửa</button>`); }   // v82: người khác sửa → chờ duyệt
-  if(!closed && W){ if(_isApprover()) btns.push(`<button onclick="openTbModal('${sid(x.id)}')" style="${B}">✏️ Sửa</button>`); btns.push(`<button onclick="openTbMove('${sid(x.id)}')" style="${B};color:#1d4ed8">${x.loc==='__chothue'?'🚚 Thu hồi':'🚚 Điều chuyển'}</button>`);
-    if(x.kind!=='thue') btns.push(`<button onclick="openTbEnd('${sid(x.id)}')" style="${B};color:#b91c1c">⛔ Kết thúc</button>`);
+  const act = !closed ? _tbActOf(x.id) : null;   // v83: đề nghị bấm hai bên đang chờ
+  if(act) btns.unshift(`<button onclick="openTbAct('${sid(act.id)}')" style="${B};background:${act.rej?'#64748b':act.ok2?'#047857':'#dc2626'};color:#fff;border:none">${esc(_tbActBtnLabel(act))}</button>`);
+  if(!closed && _isKhTb() && !act && !_tbSolo(x) && x.loc!=='__chothue'){ btns.push(`<button onclick="openTbMove('${sid(x.id)}')" style="${B};color:#1d4ed8">🚚 Điều chuyển</button>`, `<button onclick="openTbCond('${sid(x.id)}')" style="${B}">🔄 Tình trạng</button>`, `<button onclick="tbRepairReq('${sid(x.id)}')" style="${B};color:#be123c">🔧 Báo sửa chữa</button>`); if(x.kind!=='thue') btns.push(`<button onclick="openTbEnd('${sid(x.id)}')" style="${B};color:#b91c1c">⛔ Kết thúc</button>`); }   // v83: P.KH như kỹ thuật
+  if(!closed && W){ if(_isApprover()) btns.push(`<button onclick="openTbModal('${sid(x.id)}')" style="${B}">✏️ Sửa</button>`); if(!act || x.loc==='__chothue') btns.push(`<button onclick="openTbMove('${sid(x.id)}')" style="${B};color:#1d4ed8">${x.loc==='__chothue'?'🚚 Thu hồi':'🚚 Điều chuyển'}</button>`);
+    if(!act) btns.push(`<button onclick="openTbCond('${sid(x.id)}')" style="${B}">🔄 Tình trạng</button>`);   // v83
+    if(x.kind!=='thue' && !act) btns.push(`<button onclick="openTbEnd('${sid(x.id)}')" style="${B};color:#b91c1c">⛔ Kết thúc</button>`);
     if(x.kind==='cty' && x.loc!=='__chothue') btns.push(`<button onclick="openTbRentOut('${sid(x.id)}')" style="${B};color:#047857">📤 Cho thuê</button>`); }   // v74
   if(closed && e.type==='thanhly' && (+e.amount>0) && !e.cashId && _cashWriter()) btns.push(`<button onclick="confirmTbCash('${sid(x.id)}')" style="${B};background:#047857;color:#fff;border:none">✅ Xác nhận tiền thanh lý về TK</button>`);
   if(_isApprover()) btns.push(`<button onclick="deleteTb('${sid(x.id)}')" title="Xoá" style="${B};color:#b91c1c">🗑</button>`);   // v82 (D 30/11): thùng rác chỉ CT / GĐ
@@ -9358,7 +9365,7 @@ function openTbModal(id, kind){
     ${k==='thue'?_tbThueFormHtml(x):''}
     <div class="form-group"><label class="form-label">Người phụ trách</label><input id="tb-keeper" class="form-input" value="${esc(v('keeper'))}" list="tb-people"><datalist id="tb-people">${_tbPeople().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
     ${k!=='thue'?`<div class="form-group"><label class="form-label">Giá trị</label><input id="tb-value" class="form-input" type="text" inputmode="numeric" value="${x&&x.value?fmt(x.value):''}" oninput="fmtAmountInput(this)" placeholder="Máy, TB cũ: kế toán / GĐ / CT nhập"></div>`:''}
-    <div class="form-group"><label class="form-label">Tình trạng</label><select id="tb-cond" class="form-input form-select">${Object.keys(TB_COND).map(c=>`<option value="${c}"${c===v('cond','run')?' selected':''}>${TB_COND[c]}</option>`).join('')}</select></div>
+ ${x && !_isApprover() ? '' : `<div class="form-group"><label class="form-label">Tình trạng</label><select id="tb-cond" class="form-input form-select">${Object.keys(TB_COND).map(c=>`<option value="${c}"${c===v('cond','run')?' selected':''}>${TB_COND[c]}</option>`).join('')}</select></div>`}
     <div class="form-group"><label class="form-label">Ghi chú</label><textarea id="tb-note" class="form-input" rows="2">${esc(v('note'))}</textarea></div>
     <button type="button" id="tb-save" onclick="saveTb(${x?`'${sid(id)}'`:'null'}, '${ejs(k)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:var(--blue);color:#fff;font-weight:800;font-size:14px;cursor:pointer">${x && !_isApprover() ? '📨 Gửi đề nghị sửa (GĐ / CT duyệt)' : 'Lưu'}</button>`);
 }
@@ -9369,7 +9376,7 @@ async function saveTb(id, kind){
   rec.kind = old ? old.kind : (kind==='lc'?'lc':kind==='thue'?'thue':'cty');
   if(rec.kind==='cty' && g('tb-grp')){ const gv=g('tb-grp').value; if(gv){ rec.grp='vp'; rec.vpCat = gv==='vp_xe'?'xe':'tb'; } else { delete rec.grp; delete rec.vpCat; } }   // v75: khối văn phòng
   rec.name=(g('tb-name').value||'').trim().slice(0,200); rec.code=(g('tb-code').value||'').trim().slice(0,100);
-  rec.keeper=(g('tb-keeper').value||'').trim().slice(0,200); rec.note=(g('tb-note').value||'').trim().slice(0,2000); rec.cond=g('tb-cond').value||'run';
+  rec.keeper=(g('tb-keeper').value||'').trim().slice(0,200); rec.note=(g('tb-note').value||'').trim().slice(0,2000); if(g('tb-cond')) rec.cond=g('tb-cond').value||'run';   // v83: người không phải CT / GĐ đổi tình trạng bằng nút 🔄 (hai bên)
   const qv=String(g('tb-qty').value||'').trim(); if(qv===''){ delete rec.qty; } else { const q=parseFloat(qv.replace(',','.')); if(!(q>0)){ showToast('⚠️ Số lượng phải lớn hơn 0'); return; } rec.qty=Math.round(q*1000)/1000; }
   rec.unit=(g('tb-unit').value||'').trim().slice(0,20);
   if(!rec.name){ showToast('⚠️ Nhập tên máy / thiết bị'); return; }
@@ -9398,74 +9405,55 @@ async function saveTb(id, kind){
 }
 function openTbMove(id){
   _pendingTbReq='';   // v80
-  const x=(tbItems||{})[id]; if(!x || !_tbWriter()) return; const hasQ = x.qty!=null && x.qty!=='';
-  _tbOverlay(_tbX('🚚 Điều chuyển: '+esc(x.name||'')) + `<div style="font-size:12.5px;margin-bottom:8px">Đang ở: <b>${esc(tbLocLabel(x.loc, x))}</b>${hasQ?' · có <b>'+esc(_tbQtyTxt(x))+'</b>':''}</div>
-    <div class="form-group"><label class="form-label">Chuyển đến *</label><select id="tbm-to" class="form-input form-select">${_tbLocOpts('')}</select></div>
-    ${hasQ?`<div class="form-group"><label class="form-label">Số lượng chuyển (${esc(x.unit||'')})</label><input id="tbm-qty" class="form-input" type="number" inputmode="decimal" min="0" step="any" value="${esc(x.qty)}">
-      <div style="font-size:11px;color:var(--text-sub);margin-top:3px">Chuyển một phần thì chỗ cũ giữ phần còn lại, chỗ mới thành dòng riêng; giá trị chia theo tỷ lệ số lượng.</div></div>`:''}
+  const x=(tbItems||{})[id]; if(!x || !_tbCan()) return; if(_isKhTb() && (_tbSolo(x)||x.loc==='__chothue')) return; const hasQ = x.qty!=null && x.qty!=='', two=_tbNeedTwo(x) && x.loc!=='__chothue';
+  _tbOverlay(_tbX((x.loc==='__chothue'?'🚚 Thu hồi: ':'🚚 Điều chuyển: ')+esc(x.name||'')) + `<div style="font-size:12.5px;margin-bottom:8px">Đang ở: <b>${esc(tbLocLabel(x.loc, x))}</b>${hasQ?' · có <b>'+esc(_tbQtyTxt(x))+'</b>':''}</div>
+    <label class="form-label">Chuyển đến *${hasQ?' — số lượng từng nơi ('+esc(x.unit||'')+')':''}</label><div id="tbm-lines">${_tbLineRow(x,'',hasQ?x.qty:'')}</div>
+    ${hasQ?`<button type="button" onclick="_tbAddLine('${sid(id)}')" style="padding:6px 10px;font-size:12px;font-weight:700;border-radius:8px;border:1px dashed #94a3b8;background:#f8fafc;cursor:pointer;margin-bottom:8px">➕ Thêm nơi đến</button>
+      <div style="font-size:11px;color:var(--text-sub);margin-bottom:8px">VD có 5 cây: 3 cây sang công trình B + 2 cây về Kho. Chuyển một phần thì chỗ cũ giữ phần còn lại; giá trị chia theo tỷ lệ.</div>`:''}
     <div class="form-group"><label class="form-label">Ngày</label><input id="tbm-date" type="date" class="form-input" value="${ymdLocal()}"></div>
     <div class="form-group"><label class="form-label">Người phụ trách ở nơi mới</label><input id="tbm-keeper" class="form-input" value="${esc(x.keeper||'')}" list="tb-people2"><datalist id="tb-people2">${_tbPeople().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
     <div class="form-group"><label class="form-label">Ghi chú</label><input id="tbm-note" class="form-input"></div>
-    <button type="button" onclick="saveTbMove('${sid(id)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:#1d4ed8;color:#fff;font-weight:800;cursor:pointer">Lưu điều chuyển</button>`);
-  const s=document.getElementById('tbm-to'); if(s){ [...s.options].forEach(o=>{ if(o.value===x.loc) o.disabled=true; }); const f=[...s.options].find(o=>!o.disabled); if(f) s.value=f.value; }
+    <button type="button" onclick="saveTbMove('${sid(id)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:#1d4ed8;color:#fff;font-weight:800;cursor:pointer">${_isKhTb()?'📨 Gửi — chờ kế toán đồng ý':two?'📨 Ghi điều chuyển — chờ kỹ thuật đồng ý':'Lưu điều chuyển'}</button>`);
+  _tbLineFix(x);
 }
 async function saveTbMove(id){
-  const x=(tbItems||{})[id]; if(!x || !_tbWriter()) return; if(_cashBusy()) return;
-  const g=k=>document.getElementById(k), to=g('tbm-to').value, date=g('tbm-date').value||ymdLocal(), nm=getCurrentUserName()||'';
-  if(!to || to===x.loc){ showToast('⚠️ Chọn nơi chuyển đến khác nơi đang ở'); return; }
-  const hasQ = x.qty!=null && x.qty!=='', all=hasQ ? +x.qty : 1;
-  let mq = hasQ && g('tbm-qty') ? parseFloat(String(g('tbm-qty').value||'').replace(',','.')) : all;
-  if(!(mq>0)){ showToast('⚠️ Nhập số lượng chuyển'); return; }
-  if(mq > all + 1e-9){ showToast('⚠️ Chuyển nhiều hơn số đang có ('+fmtQty(all)+')'); return; }
-  mq=Math.round(mq*1000)/1000;
-  const moves=(Array.isArray(x.moves)?x.moves:(x.moves?Object.values(x.moves):[])).slice();
-  const note=(g('tbm-note').value||'').trim(), kp=(g('tbm-keeper').value||'').trim();
-  const part = hasQ && mq < all - 1e-9;
-  const m={from:x.loc||'', to, date, ts:Date.now(), by:nm}; if(note) m.note=note.slice(0,500);
+  const x=(tbItems||{})[id]; if(!x || !_tbCan()) return; if(_cashBusy()) return;
+  const g=k=>document.getElementById(k), date=g('tbm-date').value||ymdLocal(), nm=getCurrentUserName()||'';
+  const r=_tbReadLines(x); if(r.err){ showToast('⚠️ '+r.err); return; }
+  const note=(g('tbm-note').value||'').trim().slice(0,500), kp=(g('tbm-keeper').value||'').trim();
   _cashBusySet(true);
   try{
-    if(!part){
-      moves.push(m); const up={ loc:to, moves, upd:Date.now(), updBy:nm }; if(kp) up.keeper=kp.slice(0,200); if(x.loc==='__chothue') up.rentTo=null;
-      await db.ref('pva379/tb/items/'+id).update(up);
-    } else {
-      const rest=Math.round((all-mq)*1000)/1000, vNew = x.value ? Math.round(x.value*mq/all) : 0;
-      const nrec=JSON.parse(JSON.stringify(x)); delete nrec.id; delete nrec.rentTo;
-      nrec.qty=mq; nrec.loc=to; if(vNew>0) nrec.value=vNew; else delete nrec.value; if(kp) nrec.keeper=kp.slice(0,200);
-      nrec.moves=moves.concat([Object.assign({}, m, {note:((note?note+' · ':'')+'tách '+fmtQty(mq)+' '+(x.unit||'')+' từ '+tbLocLabel(x.loc)).slice(0,500)})]);
-      nrec.src=nrec.src||'nhap'; nrec.upd=Date.now(); nrec.updBy=nm; delete nrec.srcId;
-      const k=db.ref('pva379/tb/items').push().key, up={};
-      up['pva379/tb/items/'+k]=nrec;
-      up['pva379/tb/items/'+id+'/qty']=rest; if(x.value) up['pva379/tb/items/'+id+'/value']=Math.max(0, x.value-vNew);
-      up['pva379/tb/items/'+id+'/moves']=moves.concat([Object.assign({}, m, {note:((note?note+' · ':'')+'chuyển '+fmtQty(mq)+' '+(x.unit||'')+', còn '+fmtQty(rest)).slice(0,500)})]);
-      up['pva379/tb/items/'+id+'/upd']=Date.now(); up['pva379/tb/items/'+id+'/updBy']=nm;
-      await db.ref().update(up);
+    if(_tbNeedTwo(x) && x.loc!=='__chothue' && !_pendingTbReq){ await _tbActCreate(x, id, 'move', Object.assign({lines:r.lines}, note?{note}:{})); }   // v83: kế toán bấm trước → chờ kỹ thuật
+    else {
+      await db.ref().update(_tbBuildMove(x, id, r.lines, {by:nm, note, keeper:(kp && kp!==(x.keeper||''))?kp:'', date}));
+      if(_pendingTbReq){ try{ await db.ref('pva379/tb/req/'+_pendingTbReq).remove(); }catch(e){} _pendingTbReq=''; }   // v80: đề nghị cũ của CB CT (= bên kỹ thuật đã bấm)
+      showToast('🚚 Đã chuyển: '+r.lines.map(l=>(l.qty&&x.qty!=null?fmtQty(l.qty)+' '+(x.unit||'')+' → ':'→ ')+tbLocLabel(l.to)).join(' · '));
     }
-    if(_pendingTbReq){ try{ await db.ref('pva379/tb/req/'+_pendingTbReq).remove(); }catch(e){} _pendingTbReq=''; }   // v80: đề nghị của CB CT đã thực hiện
-    const ov=g('tb-ov'); if(ov) ov.remove(); showToast('🚚 Đã chuyển '+(part?fmtQty(mq)+' '+(x.unit||'')+' ':'')+'đến '+tbLocLabel(to));
+    const ov=g('tb-ov'); if(ov) ov.remove();
   }catch(e){ showToast('❌ '+(e.code||e.message||'')); }
   _cashBusySet(false);
 }
 function openTbEnd(id){
-  const x=(tbItems||{})[id]; if(!x || !_tbWriter()) return; const hasQ = x.qty!=null && x.qty!=='';
+  const x=(tbItems||{})[id]; if(!x || !_tbCan()) return; if(_isKhTb() && _tbSolo(x)) return; const hasQ = x.qty!=null && x.qty!=='';
   const types = x.kind==='lc' ? ['tra','hong','mat'] : ['thanhly','hong','mat'];
   _tbOverlay(_tbX('⛔ Kết thúc: '+esc(x.name||'')) + `<div style="font-size:12.5px;margin-bottom:8px">Đang ở: <b>${esc(tbLocLabel(x.loc, x))}</b>${hasQ?' · có <b>'+esc(_tbQtyTxt(x))+'</b>':''}</div>
     <div class="form-group"><label class="form-label">Lý do *</label><select id="tbe-type" class="form-input form-select" onchange="_tbEndUi()">${types.map(t=>`<option value="${t}">${TB_END[t]}</option>`).join('')}</select></div>
     ${hasQ?`<div class="form-group"><label class="form-label">Số lượng (${esc(x.unit||'')})</label><input id="tbe-qty" class="form-input" type="number" inputmode="decimal" min="0" step="any" value="${esc(x.qty)}">
       <div style="font-size:11px;color:var(--text-sub);margin-top:3px">Kết thúc một phần thì phần còn lại vẫn ở ${esc(tbLocLabel(x.loc, x))}; giá trị chia theo tỷ lệ số lượng.</div></div>`:''}
     <div class="form-group"><label class="form-label">Ngày</label><input id="tbe-date" type="date" class="form-input" value="${ymdLocal()}"></div>
-    <div id="tbe-money"><div class="form-group"><label class="form-label">Tiền thanh lý thu về</label><input id="tbe-amt" class="form-input" type="text" inputmode="numeric" oninput="fmtAmountInput(this)" placeholder="0"></div>
+    <div id="tbe-money" ${_isKhTb()?'hidden':''}><div class="form-group"><label class="form-label">Tiền thanh lý thu về</label><input id="tbe-amt" class="form-input" type="text" inputmode="numeric" oninput="fmtAmountInput(this)" placeholder="0"></div>
       <div class="form-group"><label class="form-label">Về tài khoản</label><select id="tbe-acct" class="form-input form-select">${_ACCT_OPTS}</select>
       <div style="font-size:11px;color:var(--text-sub);margin-top:3px">Ghi thu cho <b>${_tbIsSite(x.loc)?esc(x.loc):'Chung công ty'}</b>. ${_cashWriter()?'Ghi sổ ngay.':'Thủ quỹ / GĐ / CT xác nhận tiền về mới vào sổ.'}</div></div></div>
     <div id="tbe-respw" style="display:none" class="form-group"><label class="form-label">Người chịu trách nhiệm *</label><input id="tbe-resp" class="form-input" value="${esc(x.keeper||'')}" list="tb-people3"><datalist id="tb-people3">${_tbPeople().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
     <div class="form-group"><label class="form-label">Ghi chú</label><textarea id="tbe-note" class="form-input" rows="2"></textarea></div>
-    <button type="button" onclick="saveTbEnd('${sid(id)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:#b91c1c;color:#fff;font-weight:800;cursor:pointer">Lưu</button>`);
+    <button type="button" onclick="saveTbEnd('${sid(id)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:#b91c1c;color:#fff;font-weight:800;cursor:pointer">${_isKhTb()?'📨 Gửi — chờ kế toán đồng ý':_tbNeedTwo(x)?'📨 Ghi — chờ kỹ thuật đồng ý':'Lưu'}</button>`);
   try{ const a=document.getElementById('tbe-acct'); if(a && typeof _acctDefault==='function') a.value=_acctDefault(); }catch(e){}
   _tbEndUi();
 }
-function _tbEndUi(){ const t=(document.getElementById('tbe-type')||{}).value; const m=document.getElementById('tbe-money'), r=document.getElementById('tbe-respw'); if(m) m.style.display = t==='thanhly'?'':'none'; if(r) r.style.display = t==='mat'?'':'none'; }
+function _tbEndUi(){ const t=(document.getElementById('tbe-type')||{}).value; const m=document.getElementById('tbe-money'), r=document.getElementById('tbe-respw'); if(m) m.style.display = (t==='thanhly' && !_isKhTb())?'':'none'; if(r) r.style.display = t==='mat'?'':'none'; }
 function _tbCashRec(x, e){ return { type:'in', src:'other', amount:+e.amount, desc:('Thanh lý thiết bị: '+(x.name||'')+(x.code?' ('+x.code+')':'')+(e.qtyTxt?' — '+e.qtyTxt:'')).slice(0,300), acct:e.acct, site:_tbIsSite(x.loc)?x.loc:'', date:e.date||ymdLocal(), ts:Date.now(), by:(currentUser&&currentUser.uid)||'', byName:getCurrentUserName()||'' }; }
 async function saveTbEnd(id){
-  const x=(tbItems||{})[id]; if(!x || !_tbWriter()) return; if(_cashBusy()) return;
+  const x=(tbItems||{})[id]; if(!x || !_tbCan()) return; if(_cashBusy()) return;
   const g=k=>document.getElementById(k), type=g('tbe-type').value, nm=getCurrentUserName()||'';
   const hasQ = x.qty!=null && x.qty!=='', all = hasQ ? +x.qty : 1;
   let eq = hasQ && g('tbe-qty') ? parseFloat(String(g('tbe-qty').value||'').replace(',','.')) : all;
@@ -9473,9 +9461,12 @@ async function saveTbEnd(id){
   eq=Math.round(eq*1000)/1000; const part = hasQ && eq < all-1e-9;
   const e={ type, date:g('tbe-date').value||ymdLocal(), ts:Date.now(), byName:nm };
   const note=(g('tbe-note').value||'').trim(); if(note) e.note=note.slice(0,1000);
-  if(type==='thanhly'){ e.amount=amtVal(g('tbe-amt').value||''); if(e.amount>0){ e.acct=g('tbe-acct').value; if(!CASH_ACCT[e.acct]){ showToast('⚠️ Chọn tài khoản nhận tiền'); return; } } }
+  if(type==='thanhly' && !_isKhTb()){ e.amount=amtVal(g('tbe-amt').value||''); if(e.amount>0){ e.acct=g('tbe-acct').value; if(!CASH_ACCT[e.acct]){ showToast('⚠️ Chọn tài khoản nhận tiền'); return; } } }
   if(type==='mat'){ e.resp=(g('tbe-resp').value||'').trim().slice(0,200); if(!e.resp){ showToast('⚠️ Ghi tên người chịu trách nhiệm'); return; } }
   const qTxt = hasQ ? fmtQty(eq)+' '+(x.unit||'') : '';
+  if(_tbNeedTwo(x)){   // v83: kế toán bấm trước → chờ kỹ thuật đồng ý
+    const en={type, qty:eq, date:e.date}; if(e.note) en.note=e.note; if(e.resp) en.resp=e.resp; if(+e.amount>0){ en.amount=+e.amount; en.acct=e.acct; }
+    try{ await _tbActCreate(x, id, 'end', {end:en}); const ov=g('tb-ov'); if(ov) ov.remove(); }catch(err){ showToast('❌ '+(err.code||err.message||'')); } return; }
   if(!confirm('Kết thúc '+(part?qTxt+' ':'')+'"'+(x.name||'')+'" — '+TB_END[type]+(type==='thanhly'&&e.amount>0?' · thu '+fmtVND(e.amount):'')+'?')) return;
   const up={}; let tid=id, tx=x;
   if(part){   // tách phần kết thúc thành dòng riêng (đã kết thúc), dòng gốc giữ phần còn lại
@@ -9852,9 +9843,9 @@ function renderTbReqBox(){
 function tbReqDo(id){
   const r=(tbReq||{})[id]; if(!r || !_tbWriter()) return; const x=(tbItems||{})[r.tbId]; if(!x){ showToast('⚠️ Máy không còn'); return; }
   openTbMove(r.tbId); _pendingTbReq=id;
-  const g=k=>document.getElementById(k); const to=g('tbm-to');
+  const g=k=>document.getElementById(k); const to=document.querySelector('#tbm-lines .tbm-to');
   if(to){ if(![...to.options].some(o=>o.value===r.to)){ const o=document.createElement('option'); o.value=r.to; o.textContent=tbLocLabel(r.to); to.appendChild(o); } to.value=r.to; }
-  if(r.qty && g('tbm-qty')) g('tbm-qty').value=r.qty;
+  const tq=document.querySelector('#tbm-lines .tbm-q'); if(r.qty && tq) tq.value=r.qty;
   if(g('tbm-note')) g('tbm-note').value=('Theo đề nghị của '+(r.byName||'CB CT')+(r.note?': '+r.note:'')).slice(0,500);
 }
 async function tbReqReject(id){
@@ -9907,6 +9898,155 @@ function renderTbCondChips(base){
   ['run','idle','broken','repair'].forEach(c=>{ n[c]=base.filter(x=>x.status!=='closed' && _tbCondOf(x)===c).length; });
   el.innerHTML=TB_COND_CHIPS.map(([k,t])=>{ const on = k==='chothue' ? _tbTab==='chothue' : (_tbTab!=='chothue' && _tbCond===k);
     return `<button onclick="setTbCond('${k}')" style="padding:5px 10px;font-size:12px;font-weight:700;border-radius:16px;cursor:pointer;border:1px solid ${on?'var(--blue)':'#d1d5db'};background:${on?'var(--blue)':'#fff'};color:${on?'#fff':'var(--text)'};white-space:nowrap">${t} <span style="opacity:.75">${n[k]}</span></button>`; }).join('');
+}
+// ══ v83 (D 30/11/2026): THIẾT BỊ — BẤM HAI BÊN (kỹ thuật app TC CT ↔ kế toán PVA-379); CT / GĐ bấm là thực hiện luôn ══
+//  pva379/tb/act/<id> = {tbId, name, kind 'move'|'end'|'cond'|'repair', side 'kt' (kế toán bấm trước) | 'cb' (kỹ thuật bấm trước),
+//    lines:[{to,qty}] (điều chuyển một phần, nhiều nơi), end:{type,qty,date,note,resp,amount,acct}, cond, desc, note, by, byName, ts,
+//    ok2:{by,byName,ts} (kỹ thuật đồng ý việc kế toán bấm trước), rej:{by,ts,reason}, claim:{uid,ts}}
+//  Kế toán là bên thứ hai → thực hiện ngay. Kỹ thuật là bên thứ hai → ghi ok2, máy kế toán / GĐ / CT đang mở app tự thực hiện (_tbActAuto, giành quyền bằng transaction).
+//  Khối văn phòng (xe, laptop, máy văn phòng, VP Hà Nội) → kế toán làm một mình (D chốt 30/11 mục 4). Cho thuê / thu hồi / đi thuê / trả cọc giữ nguyên (mục 6).
+let tbAct = {};
+// v83 (D 30/11 "phần thiết bị, phòng KH cũng như kỹ thuật"): P.KH thuần = bên kỹ thuật (bấm trước thì chờ kế toán; xác nhận việc kế toán bấm)
+function _isKhTb(){ return typeof _isKehoachOnly==='function' && _isKehoachOnly(); }
+function _tbCan(){ return _tbWriter() || _isKhTb(); }
+function _tbSolo(x){ return !!x && (x.grp==='vp' || x.loc==='__vpct' || x.loc==='__vphn'); }
+function _tbNeedTwo(x){ return !_isApprover() && !_tbSolo(x) && x.loc!=='__chothue'; }
+function _tbActOf(tbId){ const k=Object.keys(tbAct||{}).find(k=>tbAct[k] && tbAct[k].tbId===tbId); return k ? Object.assign({id:k}, tbAct[k]) : null; }
+function _tbActText(a, x){ x=x||{}; const u=x.unit||'';
+  if(a.kind==='move') return '🚚 Điều chuyển: '+_tbArr(a.lines).map(l=>(l.qty?fmtQty(l.qty)+' '+u+' → ':'→ ')+tbLocLabel(l.to)).join(' · ');
+  if(a.kind==='end'){ const e=a.end||{}; return '⛔ '+(TB_END[e.type]||'Kết thúc')+(e.qty&&x.qty!=null?' '+fmtQty(e.qty)+' '+u:'')+(e.amount?' · thu '+fmtVND(e.amount):'')+(e.resp?' · chịu TN: '+e.resp:''); }
+  if(a.kind==='cond') return '🔄 Tình trạng → '+(TB_COND[a.cond]||a.cond);
+  if(a.kind==='repair') return '🔧 Báo sửa chữa: '+(a.desc||'');
+  return a.kind; }
+function _tbActBtnLabel(a){ if(a.rej) return '✖ Bị từ chối — xem'; if(a.ok2) return '✅ Đủ 2 bên — đang cập nhật';
+  const what = a.kind==='move'?'Điều chuyển':a.kind==='end'?'Kết thúc':a.kind==='cond'?'Đổi tình trạng':'Sửa chữa';
+  return a.side==='kt' ? '🔴 '+what+' — chờ kỹ thuật' : '🔴 Kỹ thuật đề nghị '+what.toLowerCase()+' — bấm để xử lý'; }
+// ── dựng lệnh ghi: điều chuyển nhiều nơi / một phần ──
+function _tbBuildMove(x, id, lines, meta){
+  const P='pva379/tb/items/', hasQ = x.qty!=null && x.qty!=='', all = hasQ ? +x.qty : 1, nm=meta.by||'', now=Date.now(), up={};
+  const moves0=_tbArr(x.moves), notes=[]; let rest=all, vLeft=+x.value||0, moved=null;
+  lines.forEach(ln=>{
+    const q = hasQ ? Math.round((+ln.qty||0)*1000)/1000 : all;
+    const m={from:x.loc||'', to:ln.to, date:meta.date||ymdLocal(), ts:now, by:nm}; if(meta.note) m.note=String(meta.note).slice(0,500);
+    if(q >= rest-1e-9){ moved={to:ln.to, q:rest, m}; rest=0; }
+    else { const vNew = x.value ? Math.round(x.value*q/all) : 0; const n=JSON.parse(JSON.stringify(x)); delete n.id; delete n.rentTo; delete n.srcId;
+      n.qty=q; n.loc=ln.to; if(vNew>0) n.value=vNew; else delete n.value; if(meta.keeper) n.keeper=String(meta.keeper).slice(0,200);
+      n.moves=moves0.concat([Object.assign({}, m, {note:((meta.note?meta.note+' · ':'')+'tách '+fmtQty(q)+' '+(x.unit||'')+' từ '+tbLocLabel(x.loc)).slice(0,500)})]);
+      n.src=n.src||'nhap'; n.upd=now; n.updBy=nm; up[P+db.ref(P).push().key]=n; rest=Math.round((rest-q)*1000)/1000; vLeft-=vNew;
+      notes.push('chuyển '+fmtQty(q)+' '+(x.unit||'')+' → '+tbLocLabel(ln.to)); } });
+  const base=P+id+'/';
+  if(moved){ up[base+'loc']=moved.to; if(hasQ) up[base+'qty']=moved.q; if(x.value) up[base+'value']=Math.max(0,vLeft); if(meta.keeper) up[base+'keeper']=String(meta.keeper).slice(0,200); if(x.loc==='__chothue') up[base+'rentTo']=null;
+    const mm=Object.assign({}, moved.m); if(notes.length) mm.note=((mm.note?mm.note+' · ':'')+notes.join('; ')+'; phần còn lại '+fmtQty(moved.q)+' '+(x.unit||'')).slice(0,500); up[base+'moves']=moves0.concat([mm]); }
+  else { up[base+'qty']=rest; if(x.value) up[base+'value']=Math.max(0,vLeft); up[base+'moves']=moves0.concat([{from:x.loc||'', to:x.loc||'', date:meta.date||ymdLocal(), ts:now, by:nm, note:(notes.join('; ')+', còn '+fmtQty(rest)+' '+(x.unit||'')).slice(0,500)}]); }
+  up[base+'upd']=now; up[base+'updBy']=nm;
+  return up;
+}
+// ── dựng lệnh ghi: kết thúc (một phần) ──
+function _tbBuildEnd(x, id, e0, eq, by){
+  const P='pva379/tb/items/', hasQ = x.qty!=null && x.qty!=='', all = hasQ ? +x.qty : 1, nm=by||'', up={};
+  eq = hasQ ? Math.round(eq*1000)/1000 : all; const part = hasQ && eq < all-1e-9, qTxt = hasQ ? fmtQty(eq)+' '+(x.unit||'') : '';
+  const e=Object.assign({ date:ymdLocal() }, e0, { ts:Date.now(), byName:nm }); delete e.qty; let tid=id, tx=x;
+  if(part){ const rest=Math.round((all-eq)*1000)/1000, vPart = x.value ? Math.round(x.value*eq/all) : 0;
+    const n=JSON.parse(JSON.stringify(x)); delete n.id; delete n.srcId; n.qty=eq; if(vPart>0) n.value=vPart; else delete n.value; n.status='closed'; n.upd=Date.now(); n.updBy=nm;
+    tid=db.ref(P).push().key; tx=n; up[P+id+'/qty']=rest; if(x.value) up[P+id+'/value']=Math.max(0, x.value-vPart);
+    const mv=_tbArr(x.moves); mv.push({from:x.loc||'', to:x.loc||'', date:e.date, ts:Date.now(), by:nm, note:(TB_END[e.type]+' '+qTxt+', còn '+fmtQty(rest)+' '+(x.unit||'')).slice(0,500)});
+    up[P+id+'/moves']=mv; up[P+id+'/upd']=Date.now(); up[P+id+'/updBy']=nm; }
+  const eSave=Object.assign({}, e);
+  if(e.type==='thanhly' && +e.amount>0 && _cashWriter()){ const k=db.ref('pva379/cashflow').push().key; eSave.cashId=k; eSave.okByName=getCurrentUserName()||''; eSave.okTs=Date.now(); up['pva379/cashflow/'+k]=_tbCashRec(tx, Object.assign({}, e, part?{qtyTxt:qTxt}:{})); }
+  if(part){ tx.end=eSave; up[P+tid]=tx; } else { up[P+id+'/status']='closed'; up[P+id+'/upd']=Date.now(); up[P+id+'/updBy']=nm; up[P+id+'/end']=eSave; }
+  return {up, part, qTxt, eSave};
+}
+// ── ô nhập nhiều nơi đến (điều chuyển) ──
+function _tbLineRow(x, to, q){ const hasQ = x.qty!=null && x.qty!=='';
+  return `<div class="tbm-line" style="display:flex;gap:6px;margin-bottom:6px"><select class="form-input form-select tbm-to" style="flex:2;margin:0">${_tbLocOpts(to||'')}</select>${hasQ?`<input class="form-input tbm-q" type="number" inputmode="decimal" min="0" step="any" value="${esc(q==null?'':q)}" placeholder="SL" style="flex:1;margin:0">`:''}<button type="button" onclick="this.parentNode.remove()" style="border:none;background:#f1f5f9;border-radius:8px;padding:0 10px;cursor:pointer">✕</button></div>`; }
+function _tbAddLine(id){ const x=(tbItems||{})[id]; const box=document.getElementById('tbm-lines'); if(!x||!box) return; box.insertAdjacentHTML('beforeend', _tbLineRow(x,'','')); _tbLineFix(x); }
+function _tbLineFix(x){ document.querySelectorAll('#tbm-lines .tbm-to').forEach(s=>{ [...s.options].forEach(o=>{ if(o.value===x.loc) o.disabled=true; }); if(!s.value || s.value===x.loc){ const f=[...s.options].find(o=>!o.disabled && o.value); if(f) s.value=f.value; } }); }
+function _tbReadLines(x){ const hasQ = x.qty!=null && x.qty!=='', all = hasQ ? +x.qty : 1, M={};
+  for(const row of document.querySelectorAll('#tbm-lines .tbm-line')){ const to=row.querySelector('.tbm-to').value; if(!to || to===x.loc) return {err:'Chọn nơi đến khác nơi đang ở'};
+    const q = hasQ ? parseFloat(String((row.querySelector('.tbm-q')||{}).value||'').replace(',','.')) : all; if(!(q>0)) return {err:'Nhập số lượng từng nơi đến'}; M[to]=(M[to]||0)+q; }
+  const lines=Object.keys(M).map(to=>({to, qty:Math.round(M[to]*1000)/1000})); if(!lines.length) return {err:'Thêm ít nhất một nơi đến'};
+  if(!hasQ && lines.length>1) return {err:'Máy không có số lượng — chỉ chuyển đến một nơi'};
+  const sum=lines.reduce((a,l)=>a+l.qty,0); if(hasQ && sum > all+1e-9) return {err:'Tổng chuyển ('+fmtQty(sum)+') nhiều hơn số đang có ('+fmtQty(all)+')'};
+  return {lines: hasQ ? lines : lines.map(l=>({to:l.to}))}; }
+// ── tạo đề nghị (kế toán bấm trước) ──
+async function _tbActCreate(x, id, kind, body){
+  const sd=_isKhTb()?'cb':'kt'; if(_tbActOf(id)){ showToast('⚠️ Máy đang có việc chờ xử lý'); return; }
+  const a=Object.assign({ tbId:id, name:String(x.name||'').slice(0,300), kind, side:sd, by:(currentUser&&currentUser.uid)||'', byName:getCurrentUserName()||'', ts:Date.now() }, body);
+  await db.ref('pva379/tb/act').push(a); showToast(sd==='cb'?'📨 Đã gửi — chờ kế toán bấm đồng ý':'📨 Đã ghi — chờ kỹ thuật / P.KH bấm đồng ý (nút đỏ trên máy)');
+}
+// ── thực hiện một đề nghị ──
+async function _tbActApply(a, extra){
+  const x=(tbItems||{})[a.tbId]; if(!x) throw new Error('Máy không còn');
+  const who=[a.byName, a.ok2&&a.ok2.byName, getCurrentUserName()].filter((v,i,s)=>v && s.indexOf(v)===i).join(' + ');
+  let up={};
+  if(a.kind==='move'){ const L=_tbArr(a.lines); const hasQ=x.qty!=null&&x.qty!==''; const sum=L.reduce((s,l)=>s+(+l.qty||0),0); if(hasQ && sum > +x.qty+1e-9) throw new Error('Số lượng đã thay đổi — không đủ để chuyển');
+    up=_tbBuildMove(x, a.tbId, L, {by:who, note:a.note||'', date:ymdLocal()}); }
+  else if(a.kind==='end'){ const e=Object.assign({}, a.end||{}, extra||{}); const hasQ=x.qty!=null&&x.qty!==''; if(hasQ && +e.qty > +x.qty+1e-9) throw new Error('Số lượng đã thay đổi');
+    const r=_tbBuildEnd(x, a.tbId, {type:e.type, date:e.date||ymdLocal(), ...(e.note?{note:e.note}:{}), ...(e.resp?{resp:e.resp}:{}), ...(+e.amount>0?{amount:+e.amount, acct:e.acct}:{})}, hasQ ? +e.qty : 1, who); up=r.up;
+    if(e.type==='thanhly' && +e.amount>0 && !r.eSave.cashId) try{ sendPushNotif('💰 Tiền thanh lý thiết bị chờ xác nhận', (x.name||'')+' — '+fmtVND(+e.amount), ['thuquy','hien','dung']); }catch(_){} }
+  else if(a.kind==='cond'){ up['pva379/tb/items/'+a.tbId+'/cond']=a.cond; up['pva379/tb/items/'+a.tbId+'/upd']=Date.now(); up['pva379/tb/items/'+a.tbId+'/updBy']=who; }
+  up['pva379/tb/act/'+a.id]=null;
+  await db.ref().update(up);
+}
+// máy kế toán / GĐ / CT: tự thực hiện việc kế toán đã bấm khi kỹ thuật đồng ý (ok2)
+let _tbActBusy=false;
+async function _tbActAuto(){
+  if(_tbActBusy || !_tbWriter() || (typeof _viewAs!=='undefined' && _viewAs)) return; _tbActBusy=true;
+  try{ for(const k of Object.keys(tbAct||{})){ const a=tbAct[k]; if(!a || !a.ok2 || a.rej || a.kind==='repair') continue;
+      const me=(currentUser&&currentUser.uid)||''; let got=false;
+      try{ const r=await db.ref('pva379/tb/act/'+k+'/claim').transaction(c=>{ if(c && c.uid && (Date.now()-(+c.ts||0)) < 120000) return; return {uid:me, ts:Date.now()}; }); got=r.committed; }catch(e){}
+      if(!got) continue;
+      try{ await _tbActApply(Object.assign({id:k}, a)); showToast('✅ Đã thực hiện (đủ 2 bên): '+(a.name||'')); }
+      catch(e){ try{ await db.ref('pva379/tb/act/'+k).update({claim:null, rej:{by:'Hệ thống', ts:Date.now(), reason:String(e.message||e.code||'lỗi').slice(0,300)}}); }catch(_){} } } }
+  finally{ _tbActBusy=false; }
+}
+// ── hộp xem / xử lý một đề nghị ──
+function openTbAct(id){
+  const a=tbAct[id]; if(!a) return; const x=(tbItems||{})[a.tbId]||{}; const me=(currentUser&&currentUser.uid)||'', mine=a.by===me, A=_isApprover(), K=_tbWriter();
+  const btn=(t,f,c)=>`<button type="button" onclick="${f}" style="flex:1;padding:10px;border:none;border-radius:10px;background:${c};color:#fff;font-weight:800;cursor:pointer">${t}</button>`;
+  let act='';
+  if(a.rej) act=btn(mine||K?'Đã xem — gỡ':'Đóng', mine||K?`tbActDel('${sid(id)}')`:`document.getElementById('tb-ov').remove()`, '#64748b');
+  else if(a.ok2) act=`<div style="font-size:12.5px;color:#047857">✅ Kỹ thuật ${esc(a.ok2.byName||'')} đã đồng ý — máy kế toán / GĐ / CT đang mở app tự thực hiện.</div>`+(A?`<div style="display:flex;gap:6px;margin-top:8px">${btn('✅ Thực hiện ngay',`tbActOk('${sid(id)}')`,'#047857')}</div>`:'');
+  else if(a.side==='kt' && _isKhTb()) act = `<div style="display:flex;gap:6px">${btn('✅ Đồng ý',`tbActOk2('${sid(id)}')`,'#047857')}${btn('✖ Từ chối',`tbActRej('${sid(id)}')`,'#64748b')}</div>`;
+  else if(a.side==='cb' && _isKhTb()) act = `<div style="font-size:12.5px;color:#b91c1c;margin-bottom:8px">⏳ Chờ kế toán bấm đồng ý.</div>${mine?`<div style="display:flex;gap:6px">${btn('Huỷ',`tbActDel('${sid(id)}')`,'#64748b')}</div>`:''}`;
+  else if(a.side==='cb' && (K||A)) act = a.kind==='repair'
+      ? `<div style="display:flex;gap:6px">${btn('💸 Lập phiếu sửa chữa',`tbActRepair('${sid(id)}')`,'#be123c')}${btn('✖ Từ chối',`tbActRej('${sid(id)}')`,'#64748b')}</div>`
+      : `${a.kind==='end'&&a.end&&a.end.type==='thanhly'?`<div class="form-group"><label class="form-label">Tiền thanh lý thu về</label><input id="tba-amt" class="form-input" type="text" inputmode="numeric" oninput="fmtAmountInput(this)" placeholder="0"></div><div class="form-group"><label class="form-label">Về tài khoản</label><select id="tba-acct" class="form-input form-select">${_ACCT_OPTS}</select></div>`:''}<div style="display:flex;gap:6px">${btn('✅ Đồng ý — thực hiện',`tbActOk('${sid(id)}')`,'#047857')}${btn('✖ Từ chối',`tbActRej('${sid(id)}')`,'#64748b')}</div>`;
+  else if(a.side==='kt') act = `<div style="font-size:12.5px;color:#b91c1c;margin-bottom:8px">⏳ Chờ kỹ thuật bấm đồng ý trong app TC CT.</div><div style="display:flex;gap:6px">${A?btn('✅ Thực hiện ngay',`tbActOk('${sid(id)}')`,'#047857'):''}${(mine||A)?btn(A&&!mine?'✖ Từ chối':'Huỷ',`tbActDel('${sid(id)}')`,'#64748b'):''}</div>`;
+  _tbOverlay(_tbX('Đề nghị: '+esc(a.name||x.name||'')) + `<div style="font-size:13px;line-height:1.5"><div><b>${esc(_tbActText(a,x))}</b></div>
+    <div style="color:var(--text-sub);font-size:12px">${a.side==='cb'?'👷 Kỹ thuật':'📒 Kế toán'} ${esc(a.byName||'')} · ${esc(fmtFull(a.ts||0))} · đang ở ${esc(tbLocLabel(x.loc, x))}${x.qty!=null&&x.qty!==''?' · có '+esc(_tbQtyTxt(x)):''}</div>
+    ${a.note?`<div style="margin-top:4px">Ghi chú: ${esc(a.note)}</div>`:''}${a.rej?`<div style="margin-top:6px;color:#b91c1c">✖ Từ chối${a.rej.reason?': '+esc(a.rej.reason):''} (${esc(a.rej.by||'')})</div>`:''}</div><div style="margin-top:10px">${act}</div>`);
+  try{ const s=document.getElementById('tba-acct'); if(s) s.value=_acctDefault(); }catch(e){}
+}
+async function tbActOk(id){
+  const a=tbAct[id]; if(!a || !( _tbWriter() || _isApprover())) return; if(_cashBusy()) return;
+  let extra=null; if(a.kind==='end' && a.end && a.end.type==='thanhly' && document.getElementById('tba-amt')){ const amt=amtVal(document.getElementById('tba-amt').value||''); extra={amount:amt}; if(amt>0){ extra.acct=document.getElementById('tba-acct').value; if(!CASH_ACCT[extra.acct]){ showToast('⚠️ Chọn tài khoản'); return; } } }
+  _cashBusySet(true);
+  try{ await _tbActApply(Object.assign({id}, a), extra); const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); showToast('✅ Đã thực hiện'); }catch(e){ showToast('❌ '+(e.message||e.code||'')); }
+  _cashBusySet(false);
+}
+async function tbActRej(id){ const why=prompt('Lý do từ chối:'); if(why===null) return;
+  try{ await db.ref('pva379/tb/act/'+id+'/rej').set({by:getCurrentUserName()||'', ts:Date.now(), ...(String(why).trim()?{reason:String(why).trim().slice(0,300)}:{})}); const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); showToast('✖ Đã từ chối'); }catch(e){ showToast('❌ '+(e.code||e.message||'')); } }
+async function tbActDel(id){ try{ await db.ref('pva379/tb/act/'+id).remove(); const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); showToast('Đã gỡ'); }catch(e){ showToast('❌ '+(e.code||e.message||'')); } }
+let _pendingTbRepairAct='';
+async function tbRepairReq(id){ const x=(tbItems||{})[id]; if(!x || !_isKhTb()) return; const d=prompt('Báo sửa chữa "'+(x.name||'')+'" — hỏng gì / cần sửa gì:'); if(d===null) return; if(!String(d).trim()){ showToast('⚠️ Ghi hỏng gì'); return; }
+  try{ await _tbActCreate(x, id, 'repair', {desc:String(d).trim().slice(0,500)}); }catch(e){ showToast('❌ '+(e.code||e.message||'')); } }
+async function tbActOk2(id){ const a=tbAct[id]; if(!a || !_isKhTb() || a.side!=='kt') return; if(!confirm('Đồng ý: '+_tbActText(a,(tbItems||{})[a.tbId])+'?')) return;
+  try{ await db.ref('pva379/tb/act/'+id+'/ok2').set({by:(currentUser&&currentUser.uid)||'', byName:getCurrentUserName()||'', ts:Date.now()}); const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); showToast('✅ Đã đồng ý — máy kế toán sẽ tự cập nhật'); }catch(e){ showToast('❌ '+(e.code||e.message||'')); } }
+function tbActRepair(id){ const a=tbAct[id]; if(!a) return; const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); createProposalFromTb(a.tbId); _pendingTbRepairAct=id;
+  const d=document.getElementById('inp-desc'); if(d) d.value=('Sửa chữa: '+(a.name||'')+' — '+(a.desc||'')+' (KT '+(a.byName||'')+' báo)').slice(0,500); }
+// ── đổi tình trạng ──
+function openTbCond(id){ const x=(tbItems||{})[id]; if(!x) return;
+  _tbOverlay(_tbX('🔄 Tình trạng: '+esc(x.name||'')) + `<div class="form-group"><select id="tbc-cond" class="form-input form-select">${Object.keys(TB_COND).map(c=>`<option value="${c}"${c===_tbCondOf(x)?' selected':''}>${TB_COND[c]}</option>`).join('')}</select></div>
+    <button type="button" onclick="saveTbCond('${sid(id)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:var(--blue);color:#fff;font-weight:800;cursor:pointer">${_isKhTb()?'📨 Gửi — chờ kế toán đồng ý':_tbNeedTwo(x)?'📨 Ghi — chờ kỹ thuật đồng ý':'Lưu'}</button>`); }
+async function saveTbCond(id){ const x=(tbItems||{})[id]; if(!x || !_tbCan()) return; const c=document.getElementById('tbc-cond').value; if(c===_tbCondOf(x)){ showToast('Không đổi gì'); return; }
+  try{ if(_tbNeedTwo(x)) await _tbActCreate(x, id, 'cond', {cond:c}); else { await db.ref('pva379/tb/items/'+id).update({cond:c, upd:Date.now(), updBy:getCurrentUserName()||''}); showToast('✅ Đã đổi tình trạng'); }
+    const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); }catch(e){ showToast('❌ '+(e.code||e.message||'')); } }
+// khung "chờ bạn xử lý" ở đầu trang Thiết bị (kế toán / GĐ / CT)
+function renderTbActBox(){
+  const el=document.getElementById('tbact-box'); if(!el) return; if(!(_tbWriter()||_isApprover()||_isKhTb())){ el.innerHTML=''; return; }
+  const me=(currentUser&&currentUser.uid)||'', kh=_isKhTb(), L=Object.keys(tbAct||{}).map(k=>Object.assign({id:k}, tbAct[k])).filter(a=> kh ? ((a.side==='kt' && !a.ok2 && !a.rej) || a.by===me) : ((a.side==='cb' && !a.rej) || (a.by===me && a.rej) || (_isApprover() && !a.rej))).sort((a,b)=>(a.ts||0)-(b.ts||0));
+  el.innerHTML = L.length ? `<div class="card" style="margin-bottom:8px;border-left:4px solid #dc2626"><div class="card-body" style="padding:8px 12px"><div style="font-size:13px;font-weight:800;margin-bottom:2px">🔴 Thiết bị chờ bạn xử lý (${L.length})</div>${L.map(a=>`<div onclick="openTbAct('${sid(a.id)}')" style="border-top:1px solid #f1f5f9;padding:5px 0;font-size:12.5px;cursor:pointer"><b>${esc(a.name||'')}</b> — ${esc(_tbActText(a,(tbItems||{})[a.tbId]))}<div style="color:var(--text-sub)">${a.side==='cb'?'👷':'📒'} ${esc(a.byName||'')} · ${esc(fmtFull(a.ts||0))}${a.rej?' · <b style="color:#b91c1c">bị từ chối</b>':a.ok2?' · ✅ đủ 2 bên':''}</div></div>`).join('')}</div></div>` : '';
 }
 function renderTbPending(){
   const el=document.getElementById('tb-pending'); if(!el) return;
