@@ -55,6 +55,13 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v82 (D 30/11/2026 "thùng rác (xoá trên mục thiết bị) chỉ có D, H; các thành viên khác chỉ có sửa, bấm sửa phải được duyệt… tình trạng hiện bên ngoài: tất cả, đang chạy, đang chờ việc, đang hỏng, đang sửa, đã kết thúc, đang cho thuê")
+- Thẻ thiết bị: nút 🗑 chỉ CT / GĐ (`_isApprover`); người khác không còn nút đề nghị xoá (đề nghị xoá cũ vẫn hiện "chờ GĐ / CT duyệt xoá").
+- ✏️ Sửa: CT / GĐ sửa thẳng; mọi người khác (kể cả kế toán, thành viên; trừ P.KH thuần) bấm Sửa → nút "📨 Gửi đề nghị sửa" → `pva379/tb/editReq/<id>` {tbId, name, changes{trường: giá trị mới}, by, byName, ts} (`_tbSendEditReq`, chỉ các trường trong `TB_EDIT_FIELDS`). Khung `#tbedit-box`: CT / GĐ ✅ Duyệt (`tbEditApprove` ghi đúng các trường + xoá đề nghị) / ✖ Từ chối; người gửi thấy đề nghị của mình, huỷ được. Thẻ có đề nghị đang chờ hiện "⏳ đề nghị sửa chờ GĐ / CT duyệt". Luật: tạo `by` = chính mình, trường phải trong danh sách; xoá = người gửi / Hiền / Dũng.
+- Điều chuyển / Kết thúc / Cho thuê / thêm máy mới của kế toán GIỮ NGUYÊN làm thẳng (luật `tb/items` vẫn cho kế toán ghi — phần "sửa phải duyệt" chặn ở app).
+- Dải tình trạng `#tb-cond-chips` (thay ô chọn Đang dùng / Đã kết thúc / Tất cả): Tất cả · 🟢 Đang chạy · 🟡 Đang chờ việc · 🔴 Đang hỏng · 🔧 Đang sửa · ⚫ Đã kết thúc · 📤 Đang cho thuê, kèm số đếm theo tab. Dùng trường `cond` sẵn có (run / idle / broken / repair); máy chưa ghi tình trạng tính là Đang chạy. Bấm "Đang cho thuê" = sang tab cho thuê. Chọn tình trạng (khác Tất cả) thì danh sách hiện phẳng.
+- Thử: smoke52 (14 mục).
+
 ## v81 (D 30/11/2026 "đang duyệt cho kỹ thuật nhưng chưa thấy vai trò kỹ thuật trong app")
 - Ô chọn vai trong Cài đặt → Duyệt tài khoản: "👷 CB CT (app TC CT)" đổi chữ thành **"👷 Kỹ thuật (CB CT — app TC CT)"** cho dễ tìm. Mã vai vẫn `cbct`, không đổi dữ liệu.
 - 29/11: tác vụ `doi-vai-pva379.yml` (gõ `DOI`, chạy 1 lần, tên so mã băm) đã đổi 5 người phòng Kế toán → `ketoan`, Trang thêm `role2 ketoan`.
