@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v92 (D 30/11/2026 "vai trò kế hoạch đang xem được của phòng kế toán, chặn không cho kế hoạch xem được của kế toán" + "tức là kế hoạch ko xem được mục đề xuất") — THAY v80 (P.KH xem Đề xuất)
+- P.KH thuần (`_isKehoachOnly()`): ẩn nút Đề xuất (`nav-home`), `showPage('home')` chuyển về tab P.KH (như Lương, Báo cáo). Khi bị luật chặn đọc → xoá `pv_proposals` còn lưu trên máy từ lúc v80.
+- Luật: `pva379/proposals` + `pva379/images` `.read` thêm điều kiện KHÔNG phải P.KH thuần (dept kehoach và role khác dung / hien / thuquy / ketoan và role2 khác ketoan). P.KH kiêm vai Kế toán vẫn đọc. P.KH vẫn đọc `khProposals` / `khImages`, thiết bị, sổ thu chi của mình. (Sổ quỹ `cashflow` P.KH thuần đã bị chặn đọc từ trước.)
+- Mã app đã có sẵn nhánh xử lý bị chặn cho P.KH (coi phiếu kế toán rỗng, ảnh chỉ tải kho KH) từ trước v80 — không đổi.
+- Thử: test-pva-rules 222/222 (+3 mục v92), smoke50 / 57 sửa theo.
+
 ## v91 (D 30/11/2026 "giao diện phần này chưa ổn. Bỏ đoạn giải thích chỗ trên đi. Mục tất cả, đang chạy… gom vào 1 nút, khi bấm vào sẽ xổ ra để chọn" — trang Thiết bị)
 - Bỏ đoạn giải thích đầu trang Thiết bị.
 - Dải nút tình trạng → MỘT ô chọn `#tb-condf` (trong hàng ô tìm / người phụ trách, cạnh nút ➕ Thêm): 📋 Mọi tình trạng (n) · 🟢 Đang chạy · 🟡 Đang chờ việc · 🔴 Đang hỏng · 🔧 Đang sửa · ⚫ Đã kết thúc · 📤 Đang cho thuê (n); đang lọc thì ô viền cam. Vẫn gọi `setTbCond`. Mã ô là `tb-condf` — KHÔNG dùng `tb-cond` (trùng ô Tình trạng trong hộp sửa máy → kế toán sửa máy bị ghi nhầm `cond:'all'`, bắt được nhờ smoke52).
