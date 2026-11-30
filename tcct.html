@@ -113,7 +113,7 @@ const firebaseConfig = {
   messagingSenderId: "366275914302",
   appId: "1:366275914302:web:c9d7aefd880fa0985c7f6f"
 };
-const APP_VERSION = '20261130-tc6';
+const APP_VERSION = '20261130-tc7';
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const $ = id => document.getElementById(id);
@@ -337,7 +337,8 @@ function openTb(id){
       : `<div style="color:var(--red);margin-top:4px">⏳ Chờ kế toán bấm trong app PVA-379.</div>${mineA?`<button class="btn sm sec" style="margin-top:6px" onclick="actDel('${sid(a.id)}')">Huỷ</button>`:''}`}</div>`; }
   else if(!closed && !solo && isField) act=`<div class="row" style="margin-top:12px"><button class="btn sm" onclick="openMove('${sid(id)}')">🚚 Điều chuyển</button>${x.kind!=='thue'?`<button class="btn sm" style="background:#b91c1c" onclick="openEnd('${sid(id)}')">⛔ Thanh lý / hỏng / mất</button>`:''}<button class="btn sm sec" onclick="openCond('${sid(id)}')">🔄 Tình trạng</button><button class="btn sm sec" style="color:#be123c" onclick="openRepair('${sid(id)}')">🔧 Báo sửa chữa</button></div>
       <div style="font-size:11.5px;color:var(--text-sub);margin-top:6px">Anh / chị bấm thì nút chuyển đỏ, kế toán bấm đồng ý mới thực hiện.</div>`;
-  else if(solo && !closed) act='<div style="font-size:12px;color:var(--text-sub);margin-top:10px">'+(x.loc==='__chothue'?'Máy đang cho thuê — kế toán xử lý.':'Máy, TB khối văn phòng — kế toán xử lý.')+'</div>';
+  if(TB_DEL_OPEN && isField && !closed) act+=`<div style="margin-top:10px;text-align:right"><button class="btn sm red" onclick="delTb('${sid(id)}')">🗑 Xoá (nhập sai)</button></div>`;   // v7 TẠM
+  if(solo && !closed && !a) act+='<div style="font-size:12px;color:var(--text-sub);margin-top:10px">'+(x.loc==='__chothue'?'Máy đang cho thuê — kế toán xử lý.':'Máy, TB khối văn phòng — kế toán xử lý.')+'</div>';
   openModal(X(esc(x.name||'Máy, thiết bị'))+`<div style="margin-top:8px">
     ${row('Mã / biển số', esc(x.code||''))}${row('Số lượng', x.qty!=null&&x.qty!==''?esc(fq(x.qty))+' '+esc(x.unit||''):'')}${row('Đang ở', esc(tbLoc(x.loc,x)))}${row('Tình trạng', closed?'⚫ Đã kết thúc':(TB_COND[x.cond]||TB_COND.run))}
     ${row('Loại', x.kind==='thue'?'📥 Máy đi thuê':x.grp==='vp'?(x.vpCat==='xe'?'🚗 Xe văn phòng':'💻 Máy, TB văn phòng'):'🏗 Máy, TB công ty')}${x.kind==='thue'?row('Bên cho thuê', esc(x.from||''))+row('Bắt đầu thuê', esc(String(x.start||'').split('-').reverse().join('/'))):''}
@@ -402,6 +403,12 @@ async function saveAdd(){ if(_busy || !isField) return; const v=k=>($(k)?String(
   if(it.kind==='thue'){ if(!v('a-from')){ toast('⚠️ Nhập bên cho thuê'); return; } it.from=v('a-from').slice(0,200); if(/^\d{4}-\d{2}-\d{2}$/.test(v('a-start'))) it.start=v('a-start'); }
   const a={ tbId:'_new', name:it.name, kind:'add', side:'cb', by:me.uid, byName:String(myName).slice(0,200), ts:srvNow(), item:it };
   _busy=true; try{ await db.ref('pva379/tb/act').push(a); closeModal(); toast('📨 Đã gửi — chờ kế toán đồng ý'); }catch(e){ toast('❌ Không gửi được: '+(e.code||e.message||'')); } _busy=false; }
+// v7 (D 30/11 "phần thiết bị tạm thời cho thêm nút xóa… kế toán và kỹ thuật đều xóa được"): TẠM — xoá vào Thùng rác của PVA-379 (CT khôi phục được). Bỏ: TB_DEL_OPEN = false.
+const TB_DEL_OPEN = true;
+async function delTb(id){ const x=(tbItems||{})[id]; if(!x || !isField || _busy) return; if(!confirm('Xoá "'+(x.name||'')+'" (nhập sai)? Máy vào thùng rác, giám đốc khôi phục được.')) return;
+  const rec=Object.assign({}, x); delete rec.id; const up={}; up['pva379/trash/tb/'+id]={rec, deletedBy:me.uid, deletedByName:String(myName).slice(0,200), deletedAt:srvNow()}; up['pva379/tb/items/'+id]=null;
+  const a=actOf(id); if(a && a.by===me.uid) up['pva379/tb/act/'+a.id]=null;
+  _busy=true; try{ await db.ref().update(up); closeModal(); toast('🗑 Đã xoá'); }catch(e){ toast('❌ Không xoá được: '+(e.code||e.message||'')); } _busy=false; }
 async function actCreate(x, id, kind, body){ if(_busy) return; if(actOf(id)){ toast('⚠️ Máy đang có việc chờ xử lý'); return; }
   const a=Object.assign({tbId:id, name:String(x.name||'').slice(0,300), kind, side:'cb', by:me.uid, byName:String(myName).slice(0,200), ts:srvNow()}, body);
   _busy=true; try{ await db.ref('pva379/tb/act').push(a); closeModal(); toast('📨 Đã gửi — chờ kế toán bấm đồng ý'); }catch(e){ toast('❌ Không gửi được: '+(e.code||e.message||'')); } _busy=false; }
