@@ -55,6 +55,10 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v81 (D 30/11/2026 "đang duyệt cho kỹ thuật nhưng chưa thấy vai trò kỹ thuật trong app")
+- Ô chọn vai trong Cài đặt → Duyệt tài khoản: "👷 CB CT (app TC CT)" đổi chữ thành **"👷 Kỹ thuật (CB CT — app TC CT)"** cho dễ tìm. Mã vai vẫn `cbct`, không đổi dữ liệu.
+- 29/11: tác vụ `doi-vai-pva379.yml` (gõ `DOI`, chạy 1 lần, tên so mã băm) đã đổi 5 người phòng Kế toán → `ketoan`, Trang thêm `role2 ketoan`.
+
 ## v80 (D 29/11/2026 "chọn danh sách CB KT có sổ sẵn… Phòng kế hoạch xem được phiếu đề xuất của kế toán, kế hoạch và thiết bị… làm tiếp các mục còn lại") — TC CT đợt 2 + 3
 - **Phiếu tạm ứng**: ô chọn riêng `#inp-adv-kt` = danh sách CB CT có sổ (`pva379/ktDir`). CHỈ chọn ở đây mới gắn `advUid`; gõ tay trùng tên vẫn là tạm ứng thường (bỏ dò theo tên của v79). Chọn xong tên điền sẵn + khoá ô gõ. Chưa có CB CT nào thì ô báo "CT cấp vai 👷 CB CT trong Cài đặt". Danh sách nạp ngay khi biết vai (`setRole`).
 - **P.KH thuần** (`_isKehoachOnly`): thấy lại nút Đề xuất (chỉ xem phiếu kế toán; nút "➕ Thêm phiếu chi mới" `#home-add-btn` ẩn), vẫn ẩn Lương và Báo cáo; Thiết bị xem như mọi người. Luật: `pva379/proposals` + `pva379/images` bỏ chặn `dept kehoach` khi đọc. **D chọn "a"**: phiếu lương nằm chung `proposals` nên chỉ ẩn trên giao diện — người rành kỹ thuật ở P.KH vẫn đọc được qua máy chủ.
