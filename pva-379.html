@@ -2092,7 +2092,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261130-v86';
+const APP_VERSION = '20261130-v87';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -3144,7 +3144,7 @@ function checkNotifBanner() {
 function setRole(role, skipFcm){
   currentRole = role;
   if(role==='cbct'){ try{ _cbctBlock(); }catch(e){} }   // v79: CB CT dùng app TC CT PVA 379
-  else { setTimeout(()=>{ try{ _ktDirListen(); _ktChotListen(); }catch(e){} }, 0); }   // v80: nạp danh sách CB CT ngay khi biết vai
+  else { setTimeout(()=>{ try{ _ktDirListen(); _ktChotListen(); }catch(e){} try{ _navInit(); }catch(e){} }, 0); }   // v80: nạp danh sách CB CT ngay khi biết vai; v87: nút quay lại
   _cardCache.clear();
   const r = ROLES[role]||ROLES.other;
   const badgeName = currentUserName || r.label; // hiện tên người (vd Ngọc) thay vì nhãn vai trò chung "Khác"
@@ -8483,6 +8483,65 @@ async function setUserHd(uid, on){
   catch(e){ showToast('❌ '+(e.code||e.message||'')); }
   renderApproveList();
 }
+// ══ v87 (D 30/11/2026 "1 nút mũi tên là có thể back lại cái đang xem trước đó… đang xem máy đào, back ra kho, back nữa ra tổng thiết bị, back nữa ra màn chính") ══
+//  Bước = đổi trang · đổi tab con · xổ nhóm (Kho / công trình / loại bảo lãnh / tài khoản sổ quỹ) · mở sổ một người · mở hộp (chi tiết / nhập).
+//  Nút ← góc trên trái + nút / vuốt back của điện thoại (history.pushState). Đang nhập dở mà back → hỏi "Bỏ phần đang nhập?". Ở màn chính back → đứng yên.
+let _navStack = [], _navReady = false, _navRestoring = false, _navIgnore = 0, _navModalSet = new Set(), _navKtLast = '';
+const _NAV_PAGES = ['home','add','report','settings','plan','luong','kh','cash','contracts','baolanh','tb','ktso','mykt'];
+const _NAV_MENU = ['plan','settings','baolanh','tb','ktso','mykt','contracts'];
+function _navCurPage(){ for(const p of _NAV_PAGES){ const el=document.getElementById('page-'+p); if(el && el.style.display!=='none' && el.style.display!=='') return p; } return 'home'; }
+function _navBtn(p){ const m={home:'nav-home', kh:'nav-kh', report:'nav-report', cash:'nav-cash', luong:'nav-luong'}; return m[p] ? document.getElementById(m[p]) : null; }
+function _navGoPage(p){ if(_NAV_MENU.includes(p) && typeof moreGo==='function' && p!=='contracts'){ try{ moreGo(p); return; }catch(e){} } showPage(p, _navBtn(p)); }
+function _navSnap(root){ try{ return JSON.stringify([...root.querySelectorAll('input,select,textarea')].filter(i=>i.type!=='file' && i.type!=='hidden').map(i=>i.type==='checkbox'||i.type==='radio'?i.checked:i.value)); }catch(e){ return ''; } }
+function _navDirty(e){ const root = e.el || (e.dirtySel && document.querySelector(e.dirtySel)); if(!root || e.snap==null) return false; return _navSnap(root)!==e.snap; }
+function _navVisible(el){ return !!el && el.isConnected && el.getClientRects().length>0 && getComputedStyle(el).display!=='none' && getComputedStyle(el).visibility!=='hidden'; }
+function _navModals(){ return [...document.querySelectorAll('#tb-ov, #more-sheet.open, #imgModal.open, #imgActionOverlay.open, [id$="-modal"], [id$="-modal-overlay"]')].filter(_navVisible); }
+function _navPush(e){ _navStack.push(e); try{ history.pushState({pvaNav:_navStack.length}, ''); }catch(_){} if(e.kind!=='modal' && (e.dirtySel)) setTimeout(()=>{ const r=document.querySelector(e.dirtySel); if(r) e.snap=_navSnap(r); }, 400); _navBtnShow(); }
+function _navBtnShow(){ const b=document.getElementById('nav-back'), on=_navStack.some(e=>!e.dead); if(b) b.style.display = on ? 'flex' : 'none'; const h=document.querySelector('.app-header'); if(h) h.style.paddingLeft = on ? '54px' : ''; }
+function _navFlushDead(){ while(_navStack.length && _navStack[_navStack.length-1].dead){ _navStack.pop(); _navIgnore++; try{ history.back(); }catch(_){} } _navBtnShow(); }
+function _navCloseModal(el){
+  if(el.id==='tb-ov'){ el.remove(); return; }
+  if(el.id==='more-sheet'){ closeMoreSheet(); return; }
+  if(el.classList.contains('open')){ el.classList.remove('open'); return; }
+  const b=[...el.querySelectorAll('button')].find(x=>{ const oc=x.getAttribute('onclick')||'', t=(x.textContent||'').trim(); if(/huỷ|hủy|xoá|xóa|lưu|gửi|duyệt|đồng ý/i.test(t)) return false; return ['✕','×','Đóng'].includes(t) || /^close[A-Z]\w*\(|closeModal\(|display\s*=\s*'none'|\.remove\(\)/.test(oc); });
+  if(b){ try{ b.click(); }catch(_){} }
+  if(_navVisible(el)) el.style.display='none';
+}
+function navBack(){ try{ history.back(); }catch(_){} }
+function _navOnPop(){
+  if(_navIgnore>0){ _navIgnore--; return; }
+  const top=_navStack.pop();
+  if(!top){ try{ history.pushState({pvaNav:'root'}, ''); }catch(_){} _navBtnShow(); return; }   // màn chính: đứng yên
+  if(top.dead){ _navBtnShow(); try{ history.back(); }catch(_){} return; }
+  if(_navDirty(top) && !confirm('Bỏ phần đang nhập?')){ _navStack.push(top); try{ history.pushState({pvaNav:_navStack.length}, ''); }catch(_){} return; }
+  if(top.kind==='modal'){ _navModalSet.delete(top.el); _navRestoring=true; try{ _navCloseModal(top.el); }catch(_){} _navRestoring=false; }
+  else { _navRestoring=true; try{ top.undo(); }catch(_){} _navRestoring=false; }
+  _navBtnShow();
+}
+function _navObserve(){
+  const now=new Set(_navModals());
+  now.forEach(el=>{ if(!_navModalSet.has(el)){ _navModalSet.add(el); if(_navReady){ const e={kind:'modal', el, snap:null}; _navPush(e); setTimeout(()=>{ e.snap=_navSnap(el); }, 400); } } });
+  [..._navModalSet].forEach(el=>{ if(!now.has(el)){ _navModalSet.delete(el); const e=_navStack.find(x=>x.kind==='modal' && x.el===el && !x.dead); if(e){ e.dead=true; if(!_navRestoring) _navFlushDead(); } } });
+}
+function _navWrap(name, before){ const f=window[name]; if(typeof f!=='function' || f._navWrapped) return; const w=function(...a){ let e=null; if(_navReady && !_navRestoring){ try{ e=before.apply(this,a); }catch(_){} } const r=f.apply(this,a); if(e) _navPush(e); return r; }; w._navWrapped=true; window[name]=w; }
+function _navTabWrap(fn, page){ _navWrap(fn, (tab)=>{ const act=document.querySelector('#page-'+page+' .report-subtab.active'); const prev=act && act.dataset.tab; if(!prev || prev===tab) return null; return {kind:'nav', undo:()=>{ const b=document.querySelector('#page-'+page+' .report-subtab[data-tab="'+prev+'"]'); window[fn](prev, b); }}; }); }
+function _navInit(){
+  if(window._navInited) return; window._navInited=true;
+  const b=document.createElement('button'); b.id='nav-back'; b.type='button'; b.title='Quay lại'; b.textContent='←'; b.onclick=navBack;
+  b.style.cssText='position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;z-index:12000;width:38px;height:38px;border-radius:50%;border:none;background:rgba(17,24,39,.78);color:#fff;font-size:20px;font-weight:900;display:none;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer';
+  document.body.appendChild(b);
+  try{ history.replaceState({pvaNav:0}, ''); history.pushState({pvaNav:'root'}, ''); }catch(_){}
+  window.addEventListener('popstate', _navOnPop);
+  const arm=()=>{ _navReady=true; _navModalSet=new Set(_navModals()); };   // bắt đầu ghi bước từ lần bấm đầu tiên của người dùng
+  document.addEventListener('pointerdown', arm, {capture:true, once:true}); document.addEventListener('keydown', arm, {capture:true, once:true});
+  try{ new MutationObserver(()=>{ try{ _navObserve(); }catch(_){} }).observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:['style','class']}); }catch(_){}
+  _navWrap('showPage', (pg)=>{ const cur=_navCurPage(); if(!cur || cur===pg || cur==='add') return null; return {kind:'nav', undo:()=>_navGoPage(cur), dirtySel: pg==='add' ? '#page-add' : null}; });
+  [['setReportTab','report'],['setCashTab','cash'],['setKhTab','kh'],['setLuongTab','luong'],['setPlanTab','plan'],['setTbTab','tb']].forEach(([f,p])=>_navTabWrap(f,p));
+  _navWrap('toggleTbLoc', k=>(!_tbOpen.has(k)) ? {kind:'nav', undo:()=>{ if(_tbOpen.has(k)){ _tbOpen.delete(k); renderTb(); } }} : null);
+  _navWrap('toggleBlKind', k=>(!_blOpenKinds.has(k)) ? {kind:'nav', undo:()=>{ if(_blOpenKinds.has(k)){ _blOpenKinds.delete(k); renderBaoLanh(); } }} : null);
+  _navWrap('toggleBookAcct', a=>{ const prev=_bookOpen; if(prev===a) return null; return {kind:'nav', undo:()=>{ _bookOpen=prev; _bookLim=40; renderCashBook(); }}; });
+  _navWrap('renderKtSo', ()=>{ const cur=_ktOpenUid||'', last=_navKtLast; _navKtLast=cur; if(cur && !last) return {kind:'nav', undo:()=>{ _ktOpenUid=''; _navKtLast=''; renderKtSo(); }}; return null; });
+}
 // v84 (D 30/11 "cán bộ phòng KH cũng ứng và chi như CBKT"): bật / tắt SỔ THU CHI cho một tài khoản (không phải vai CB CT) — ghi danh bạ ktDir + loại ktKind
 async function setUserKt(uid, on){
   if(currentRole!=='dung') return;
@@ -12315,6 +12374,7 @@ function _applyDeptView(){
   // các mục kế toán: Đề xuất (home), Báo cáo, Lương. Vẫn thấy Vật tư, Cài đặt.
   ['nav-report','nav-luong'].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display = only?'none':''; });   // v80: P.KH thấy lại nút Đề xuất (chỉ xem)
   { const b=document.getElementById('nav-home'); if(b) b.style.display=''; const a=document.getElementById('home-add-btn'); if(a) a.style.display = only?'none':''; }
+  if(only && !window._khLanded){ window._khLanded=true; const home=document.getElementById('page-home'); if(home && home.style.display!=='none'){ try{ showPage('kh', document.getElementById('nav-kh')); }catch(e){} } }   // v87 (D 30/11): P.KH vào thẳng tab P.KH; phiếu kế toán bấm "Đề xuất" mới xem
 }
 
 function updateNavBadges(){
