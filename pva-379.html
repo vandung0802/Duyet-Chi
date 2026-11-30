@@ -1066,6 +1066,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
         <div style="font-size:12px;color:var(--text-sub);margin-bottom:8px">Danh sách MỌI tài khoản từng đăng nhập (tên · email · lần vào gần nhất). Soi email lạ để phát hiện tài khoản không phải người nhà. Tài khoản mới KHÔNG xem được dữ liệu tới khi bạn bấm "Cho xem".</div>
         <div style="display:flex;gap:6px;margin-bottom:8px">
           <button onclick="renderApproveList()" style="padding:5px 10px;font-size:11px;font-weight:700;background:#e8f0fe;color:var(--blue-dark);border:none;border-radius:8px;cursor:pointer">🔄 Tải lại danh sách</button>
+          <button onclick="openCreateUser()" style="padding:5px 10px;font-size:11px;font-weight:800;background:var(--blue);color:#fff;border:none;border-radius:8px;cursor:pointer">➕ Tạo tài khoản cho nhân viên</button>
         </div>
         <div id="approve-list" style="font-size:13px;color:var(--text)">Đang tải...</div>
       </div>
@@ -1244,6 +1245,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
   <!-- Đăng xuất — dời từ thanh dưới vào đây để nhường chỗ cho nút Kế hoạch -->
   <div class="card">
     <div class="card-body">
+      <button class="btn-sm btn-outline-full" style="margin-bottom:8px" onclick="openChangePass()">🔑 Đổi mật khẩu</button>
       <button class="btn-sm btn-outline-full" style="color:var(--red);border-color:var(--red)" onclick="logoutRole()">🚪 Thoát / Đăng xuất</button>
     </div>
   </div>
@@ -2093,7 +2095,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261130-v94';
+const APP_VERSION = '20261130-v95';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -8501,6 +8503,95 @@ function _apvNorm(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u0
 function _apvToggle(k){ if(_apvOpen.has(k)) _apvOpen.delete(k); else _apvOpen.add(k); renderApproveList(); }
 let _apvT=null;
 function _apvSearch(v){ window._apvQ=v; clearTimeout(_apvT); _apvT=setTimeout(async()=>{ await renderApproveList(); const i=document.getElementById('apv-q'); if(i){ i.focus(); const n=i.value.length; try{ i.setSelectionRange(n,n); }catch(e){} } }, 350); }
+// ══ v95 (D 30/11 "cho mình cách tạo tên và mật khẩu để gửi cho nhân viên, nhiều người không làm được. Mình muốn tạo tk và gửi cho họ cho nhanh") ══
+//  CT tạo tài khoản ngay trong Cài đặt: tạo bằng một bản Firebase PHỤ (không đăng xuất CT), ghi hồ sơ đã duyệt + vai, hiện mẫu tin nhắn để gửi Zalo.
+//  Không có email → tự đặt tên đăng nhập <tên không dấu><3 số>@pva379.invalid (đuôi .invalid không nhận được thư → không ai chiếm được bằng "Quên mật khẩu";
+//  đổi lại: người đó quên mật khẩu thì không tự lấy lại được — CT tạo tài khoản mới).
+const CU_ROLES = [['ketoan','📒 Kế toán'],['kehoach','📐 Kế hoạch'],['cbct','👷 CB KT (app TC CT)'],['thuquy','💸 Thủ quỹ'],['other','👤 Thành viên — chỉ đề xuất']];
+function _cuFold(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase(); }
+function _cuPass(){ const d='23456789'; let p='pva'; const a=new Uint32Array(5); try{ crypto.getRandomValues(a); }catch(e){ for(let i=0;i<5;i++) a[i]=Math.floor(Math.random()*1e6); } for(let i=0;i<5;i++) p+=d[a[i]%d.length]; return p; }
+function _cuLogin(name){ const w=_cuFold(name).replace(/[^a-z ]/g,' ').trim().split(/\s+/).filter(Boolean); const base=(w.length?w[w.length-1]+(w.length>1?w.slice(0,-1).map(x=>x[0]).join(''):''):'nv').slice(0,16); const a=new Uint32Array(1); try{ crypto.getRandomValues(a); }catch(e){ a[0]=Math.floor(Math.random()*1e6); } return base+String(100+a[0]%900)+'@pva379.invalid'; }
+function openCreateUser(){
+  if(currentRole!=='dung') return; const old=document.getElementById('cu-ov'); if(old) old.remove();
+  const ov=document.createElement('div'); ov.id='cu-ov'; ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto';
+  ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:14px;width:100%;max-width:420px;margin-top:5vh">
+    <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:15px;font-weight:800">➕ Tạo tài khoản cho nhân viên</div><button type="button" onclick="document.getElementById('cu-ov').remove()" style="border:none;background:#f1f5f9;border-radius:8px;padding:4px 10px;font-size:15px;cursor:pointer">✕</button></div>
+    <div id="cu-form">
+    <div class="form-group" style="margin-top:10px"><label class="form-label">Họ tên *</label><input id="cu-name" class="form-input" placeholder="VD: Nguyễn Văn Quy" oninput="_cuSuggest()"></div>
+    <div class="form-group"><label class="form-label">Email <span style="font-weight:400;color:var(--text-sub)">(có thì nhập — quên mật khẩu tự lấy lại được; không có thì để trống)</span></label><input id="cu-email" class="form-input" type="email" placeholder="để trống → app tự đặt tên đăng nhập" oninput="_cuSuggest()"></div>
+    <div id="cu-login-hint" style="font-size:11.5px;color:var(--text-sub);margin:-4px 0 8px"></div>
+    <div class="form-group"><label class="form-label">Mật khẩu *</label><div style="display:flex;gap:6px"><input id="cu-pass" class="form-input" style="margin:0;flex:1" value="${_cuPass()}"><button type="button" onclick="document.getElementById('cu-pass').value=_cuPass()" style="border:1px solid #d1d5db;background:#fff;border-radius:8px;padding:0 10px;cursor:pointer">🎲</button></div><div style="font-size:11px;color:var(--text-sub);margin-top:3px">Tối thiểu 6 ký tự. Nhân viên đổi lại được trong Cài đặt → 🔑 Đổi mật khẩu.</div></div>
+    <div class="form-group"><label class="form-label">Vai *</label><select id="cu-role" class="form-input form-select">${CU_ROLES.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></div>
+    <button type="button" id="cu-save" onclick="saveCreateUser()" style="width:100%;padding:11px;border:none;border-radius:10px;background:var(--blue);color:#fff;font-weight:800;font-size:14px;cursor:pointer">Tạo tài khoản</button></div>
+    <div id="cu-done" style="display:none"></div></div>`;
+  document.body.appendChild(ov); window._cuAuto=''; _cuSuggest();
+}
+function _cuSuggest(){ const n=(document.getElementById('cu-name')||{}).value||'', e=((document.getElementById('cu-email')||{}).value||'').trim(), h=document.getElementById('cu-login-hint'); if(!h) return;
+  if(e){ h.innerHTML='Tên đăng nhập: <b>'+esc(e)+'</b>'; return; }
+  if(!n.trim()){ h.textContent=''; window._cuAuto=''; return; }
+  if(!window._cuAuto || window._cuAutoFor!==_cuFold(n).trim()){ window._cuAuto=_cuLogin(n); window._cuAutoFor=_cuFold(n).trim(); }
+  h.innerHTML='Tên đăng nhập tự đặt: <b>'+esc(window._cuAuto)+'</b>'; }
+let _cuBusy=false;
+async function saveCreateUser(){
+  if(currentRole!=='dung' || _cuBusy) return; const g=x=>document.getElementById(x);
+  const name=(g('cu-name').value||'').trim().replace(/\s+/g,' ').slice(0,100), pass=(g('cu-pass').value||'').trim(), role=g('cu-role').value;
+  let email=(g('cu-email').value||'').trim().toLowerCase();
+  if(!name){ showToast('⚠️ Nhập họ tên'); return; }
+  if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ showToast('⚠️ Email không đúng dạng'); return; }
+  if(pass.length<6){ showToast('⚠️ Mật khẩu tối thiểu 6 ký tự'); return; }
+  if(!CU_ROLES.some(r=>r[0]===role)) return;
+  const auto=!email; if(auto){ _cuSuggest(); email=window._cuAuto; }
+  _cuBusy=true; const btn=g('cu-save'); if(btn){ btn.disabled=true; btn.textContent='⏳ Đang tạo…'; }
+  let sa=null;
+  try{
+    sa = firebase.apps.find(a=>a.name==='pvaTaoTK') || firebase.initializeApp(firebaseConfig, 'pvaTaoTK');
+    try{ const ec=firebase.auth().emulatorConfig; if(ec && !sa._cuEmu){ sa.auth().useEmulator(ec.protocol+'://'+ec.host+(ec.port!=null?':'+ec.port:''), {disableWarnings:true}); sa._cuEmu=true; } }catch(e){}
+    const cred = await sa.auth().createUserWithEmailAndPassword(email, pass);
+    const uid = cred.user.uid;
+    const prof = {name, email, approved:true, lastLogin:0};
+    if(role==='kehoach'){ prof.role='other'; prof.dept='kehoach'; } else if(role==='ketoan'){ prof.role='ketoan'; prof.dept='ketoan'; } else prof.role=role;
+    const up={['pva379/userRoles/'+uid]:prof};
+    if(role==='cbct'){ up['pva379/ktDir/'+uid]=name.slice(0,200); up['pva379/ktKind/'+uid]='kythuat'; }
+    if(role==='kehoach'){ up['pva379/ktDir/'+uid]=name.slice(0,200); up['pva379/ktKind/'+uid]='kehoach'; }
+    await db.ref().update(up);
+    try{ await sa.auth().signOut(); }catch(e){}
+    const link = 'https://vandung0802.github.io/Duyet-Chi/'+(role==='cbct'?'tcct.html':'pva-379.html');
+    const msg = 'Chào '+name+',\nAnh/chị đăng nhập app '+(role==='cbct'?'TC CT PVA 379':'PVA-379')+' theo thông tin sau:\n• Link: '+link+'\n• Tài khoản: '+email+'\n• Mật khẩu: '+pass+'\nVào link → bấm Đăng nhập → gõ đúng tài khoản và mật khẩu trên. Vào được rồi thì '+(role==='cbct'?'':'vào Cài đặt → ')+'bấm 🔑 Đổi mật khẩu để đặt mật khẩu riêng.';
+    window._cuMsg=msg;
+    g('cu-form').style.display='none'; const d=g('cu-done'); d.style.display='block';
+    d.innerHTML=`<div style="margin-top:10px;font-size:13px;color:#15803d;font-weight:800">✅ Đã tạo tài khoản, đã duyệt sẵn — gửi tin nhắn này cho ${esc(name)}:</div>
+      <pre style="white-space:pre-wrap;font-family:inherit;font-size:13px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin:8px 0">${esc(msg)}</pre>
+      <button type="button" onclick="_cuCopy()" style="width:100%;padding:10px;border:none;border-radius:10px;background:#15803d;color:#fff;font-weight:800;cursor:pointer">📋 Chép tin nhắn để gửi Zalo</button>
+      ${auto?'<div style="font-size:11.5px;color:#b45309;margin-top:8px">Tài khoản không có email thật: nhân viên quên mật khẩu thì không tự lấy lại được — anh tạo tài khoản mới cho họ.</div>':''}`;
+    renderApproveList();
+  }catch(e){
+    try{ if(sa) await sa.auth().signOut(); }catch(_){}
+    const c=e&&e.code||''; showToast(c==='auth/email-already-in-use' ? '⚠️ Email / tên đăng nhập này đã có tài khoản' : c==='auth/invalid-email' ? '⚠️ Email không hợp lệ' : c==='auth/weak-password' ? '⚠️ Mật khẩu yếu (tối thiểu 6 ký tự)' : '❌ Không tạo được: '+(c||e.message||''));
+    if(btn){ btn.disabled=false; btn.textContent='Tạo tài khoản'; }
+  } finally { _cuBusy=false; }
+}
+function _cuCopy(){ const t=window._cuMsg||''; if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(()=>showToast('📋 Đã chép — dán vào Zalo')).catch(()=>fallbackCopy(t)); else fallbackCopy(t); }
+// Đổi mật khẩu (mọi người): nhập mật khẩu đang dùng + mật khẩu mới
+function openChangePass(){
+  const old=document.getElementById('cp-ov'); if(old) old.remove(); const u=firebase.auth().currentUser; if(!u) return;
+  const ov=document.createElement('div'); ov.id='cp-ov'; ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:12px';
+  ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:14px;width:100%;max-width:380px;margin-top:8vh">
+    <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:15px;font-weight:800">🔑 Đổi mật khẩu</div><button type="button" onclick="document.getElementById('cp-ov').remove()" style="border:none;background:#f1f5f9;border-radius:8px;padding:4px 10px;font-size:15px;cursor:pointer">✕</button></div>
+    <div style="font-size:12px;color:var(--text-sub);margin:4px 0 8px">Tài khoản: ${esc(u.email||'')}</div>
+    <div class="form-group"><label class="form-label">Mật khẩu đang dùng</label><input id="cp-old" type="password" class="form-input" autocomplete="current-password"></div>
+    <div class="form-group"><label class="form-label">Mật khẩu mới (tối thiểu 6 ký tự)</label><input id="cp-new" type="password" class="form-input" autocomplete="new-password"></div>
+    <div class="form-group"><label class="form-label">Gõ lại mật khẩu mới</label><input id="cp-new2" type="password" class="form-input" autocomplete="new-password"></div>
+    <button type="button" id="cp-save" onclick="saveChangePass()" style="width:100%;padding:11px;border:none;border-radius:10px;background:var(--blue);color:#fff;font-weight:800;cursor:pointer">Đổi mật khẩu</button></div>`;
+  document.body.appendChild(ov);
+}
+async function saveChangePass(){
+  const g=x=>document.getElementById(x), u=firebase.auth().currentUser; if(!u) return;
+  const o=g('cp-old').value, n=g('cp-new').value, n2=g('cp-new2').value;
+  if(!o){ showToast('⚠️ Nhập mật khẩu đang dùng'); return; } if(n.length<6){ showToast('⚠️ Mật khẩu mới tối thiểu 6 ký tự'); return; } if(n!==n2){ showToast('⚠️ Hai lần gõ mật khẩu mới không khớp'); return; }
+  const b=g('cp-save'); b.disabled=true; b.textContent='⏳ Đang đổi…';
+  try{ await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, o)); await u.updatePassword(n); g('cp-ov').remove(); showToast('✅ Đã đổi mật khẩu — lần sau đăng nhập bằng mật khẩu mới'); }
+  catch(e){ const c=e&&e.code||''; showToast(c==='auth/wrong-password'||c==='auth/invalid-credential'||c==='auth/invalid-login-credentials' ? '⚠️ Mật khẩu đang dùng không đúng' : c==='auth/too-many-requests' ? '⚠️ Thử sai nhiều lần — đợi ít phút rồi thử lại' : '❌ Không đổi được: '+(c||e.message||'')); b.disabled=false; b.textContent='Đổi mật khẩu'; }
+}
 // v85 (D 30/11 "tất cả mọi người xem được app Hợp đồng, nhập thì chỉ có Oanh, Sửu"): cờ NHẬP app Hợp đồng (pva379/userRoles/<uid>/hdWrite)
 async function setUserHd(uid, on){
   if(currentRole!=='dung') return;

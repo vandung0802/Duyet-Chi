@@ -55,6 +55,16 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v95 + TC CT tc9 (D 30/11/2026 "cho mình cách tạo tên và mật khẩu để gửi cho nhân viên, có nhiều người không làm được. Mình muốn tạo tk và gửi cho họ cho nhanh")
+- Cài đặt (chỉ CT) nút **➕ Tạo tài khoản cho nhân viên** (`openCreateUser` / `saveCreateUser`): họ tên, email (không bắt buộc), mật khẩu (tự sinh `pva` + 5 số, sửa được, 🎲 sinh lại), vai (Kế toán / Kế hoạch / CB KT / Thủ quỹ / Thành viên).
+  - Tạo bằng bản Firebase PHỤ `firebase.initializeApp(firebaseConfig,'pvaTaoTK')` → CT KHÔNG bị đăng xuất; xong `signOut` bản phụ. Máy giả lập: bản phụ lấy `firebase.auth().emulatorConfig`.
+  - Ghi `pva379/userRoles/<uid>` = {name, email, approved:true, lastLogin:0, role (+dept)} như `setUserRole`; Kế hoạch / CB KT ghi luôn `ktDir` + `ktKind` (có sổ thu chi). Không có `pendingOtp` → đăng nhập vào thẳng.
+  - Không email → tên đăng nhập `<tên><chữ đầu họ đệm><3 số>@pva379.invalid` (`_cuLogin`; đuôi `.invalid` không nhận thư → không ai chiếm bằng "Quên mật khẩu"; đổi lại người đó quên mật khẩu thì CT tạo tài khoản mới).
+  - Hiện tin nhắn mẫu (link `pva-379.html`, CB KT là `tcct.html` + tài khoản + mật khẩu + hướng dẫn đổi mật khẩu), nút 📋 Chép để gửi Zalo.
+- **🔑 Đổi mật khẩu** cho mọi người: PVA-379 Cài đặt (`openChangePass` / `saveChangePass`), app TC CT nút 🔑 cạnh Đăng xuất (`openPass` / `savePass`) — nhập mật khẩu đang dùng (`reauthenticateWithCredential`) rồi `updatePassword`.
+- Không đổi luật Firebase (CT ghi được mọi hồ sơ; email hồ sơ CT ghi được).
+- Thử: smoke63 (15 mục).
+
 ## v94 (D 30/11/2026 "bảo lãnh tạo xong chờ H duyệt, lúc đó sửa được, Hiền duyệt rồi không sửa được bất kỳ gì nữa, chỉ khi H bỏ duyệt thì sửa được") — THAY phần sửa BL đã duyệt của v89 (editReq) và v93 (sửa ký quỹ BL cũ đang hiệu lực)
 - BL **chờ duyệt**: người lập / thủ quỹ / GĐ / CT sửa được (`_blCanEdit`, nút ✏️ Sửa chỉ hiện khi `pending`).
 - BL **đã duyệt** (`active`): KHÔNG ai sửa — ẩn ✏️ Sửa, `openBlModal` + `saveBl` chặn. Các thao tác ➕ Phí / Gia hạn / Giảm trừ / Giải toả / Chấm dứt giữ nguyên (không phải sửa).
