@@ -55,6 +55,15 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v94 (D 30/11/2026 "bảo lãnh tạo xong chờ H duyệt, lúc đó sửa được, Hiền duyệt rồi không sửa được bất kỳ gì nữa, chỉ khi H bỏ duyệt thì sửa được") — THAY phần sửa BL đã duyệt của v89 (editReq) và v93 (sửa ký quỹ BL cũ đang hiệu lực)
+- BL **chờ duyệt**: người lập / thủ quỹ / GĐ / CT sửa được (`_blCanEdit`, nút ✏️ Sửa chỉ hiện khi `pending`).
+- BL **đã duyệt** (`active`): KHÔNG ai sửa — ẩn ✏️ Sửa, `openBlModal` + `saveBl` chặn. Các thao tác ➕ Phí / Gia hạn / Giảm trừ / Giải toả / Chấm dứt giữ nguyên (không phải sửa).
+- GĐ / CT nút **↩ Bỏ duyệt** (`unapproveBl`): BL về `pending` + `unap {by,name,ts}`; gỡ khoản ký quỹ `cashflow/<depId>` (vào thùng rác, TK được cộng lại); gỡ phiếu phí CHƯA ai duyệt / chưa chuyển (`_blPropFree`, vào thùng rác, xoá `pid`); phiếu phí đã duyệt / đã chuyển GIỮ + giữ `pid` (duyệt lại không lập trùng). Chặn khi ký quỹ đã lấy về, đã có giảm trừ hoặc đang chờ thủ quỹ xác nhận.
+- BL có `unap`: chỉ GĐ / CT có hiệu lực lại (`goLive` cần `approve && _isApprover()` hoặc người lập là GĐ / CT) — thủ quỹ là người lập sửa xong vẫn chờ. Duyệt lại: ghi lại khoản ký quỹ (BL cũ `old:true` không trừ TK) + phiếu phí cho phần chưa có `pid`, xoá `unap`, ghi `okH`.
+- Luật: `baoLanh/$id/unap` (GĐ / CT tạo, giữ nguyên khi người khác sửa BL chờ, chỉ tồn tại khi status `pending`).
+- `editReq` / `approveBlEdit` / `_blDepApply` (v89, v93) còn trong mã để xử lý đề nghị cũ nhưng không còn đường tạo mới.
+- Thử: smoke62 (18 mục); smoke59 sửa theo; smoke33 / 35 / 36 / 37 / 38 đạt; smoke61 (v93) bỏ.
+
 ## v93 (D 30/11/2026 "bảo lãnh bấm sửa chỉ sửa được số tiền bảo lãnh, phần ký quỹ không sửa được" + "bảo lãnh cũ cho sửa trên này và nhảy lại số trên Cân đối, nhưng bảo lãnh mới liên quan đến tiền giảm trừ thì không sửa được. KT sau khi tạo bảo lãnh, GĐ duyệt xong là không sửa được nữa")
 - **BL CŨ** (`old:true`) đang hiệu lực: ô ký quỹ (số tiền / %) MỞ trong hộp Sửa. GĐ / CT lưu → `_blDepApply`: sửa `amount` khoản ký quỹ `cashflow/<depId>` (Cân đối nhảy theo; BL cũ không trừ TK), chưa có khoản → tạo khoản `dep old:true` ở TK ngân hàng phát hành (`_blBankKey`) hoặc TK đã chọn, về 0 mà chưa lấy về đồng nào → xoá khoản. Không cho sửa nhỏ hơn số đã lấy về (`_blDepRet`).
 - Kế toán / thủ quỹ sửa ký quỹ BL cũ → `editReq` (thêm trường `depAmount`, `depPct` vào `BL_EDIT_FIELDS` + luật `changes/$f`), GĐ / CT ✅ Duyệt thì `approveBlEdit` áp ký quỹ qua `_blDepApply` (chỉ khi BL cũ).
