@@ -123,7 +123,7 @@ Cách nhắc: **nhắc trước 1 tháng, sau đó cứ 5 ngày nhắc một l�
 **Người dùng và quyền**
 
 - Người dùng: **lấy đúng danh sách người dùng của app Duyệt Chi** (anh Dũng - giám đốc, Hiền - phó giám đốc, Trang - thủ quỹ, kế toán Hằng, Ngọc, Kim Anh, Bảo, và những người phòng kế hoạch đã có trong Duyệt Chi). Người phòng kế hoạch nhập số liệu như kế toán, không khác gì. Danh sách quản lý trong app, thêm bớt được.
-- **Ai có trong app đều được tạo và sửa** mọi thứ. Không có bước duyệt: nhập xong là có hiệu lực ngay.
+- ~~Ai có trong app đều được tạo và sửa mọi thứ.~~ **Đổi 30/11/2026 (anh Dũng: "tất cả mọi người trong app đều xem được app Hợp đồng, nhập thì chỉ có Oanh, Sửu"):** mọi tài khoản đã duyệt ở Duyệt Chi HOẶC PVA-379 (trừ kỹ thuật CB CT) đều **xem**; chỉ người có cờ `pva379/userRoles/<uid>/hdWrite` (Oanh, Sửu; CT bật / tắt trong PVA-379 → Cài đặt → "📑 Nhập app Hợp đồng") và giám đốc được **tạo, sửa** (hopDong, phuLuc, tamUng, thanhToan, hoanTra, congTy, yeuCauXoa, nhacNho "đã xong", kế hoạch năm, nhập Excel). Người chỉ xem: ẩn mọi nút nhập (`body.chi-xem`), dải vàng "Chỉ xem". Bảng `baoLanh` dùng chung app Công nợ giữ quyền ghi như cũ. Không có bước duyệt: người nhập nhập xong là có hiệu lực ngay.
 - **Chỉ giám đốc được xóa.** Người khác muốn xóa thì bấm "Yêu cầu xóa", giám đốc đồng ý mới xóa.
 - Ai cũng thấy cả ba công ty.
 - **Mọi thay đổi số liệu đều ghi lịch sử**: ai sửa, lúc nào, trường nào, giá trị cũ, giá trị mới.

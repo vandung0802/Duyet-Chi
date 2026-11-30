@@ -246,3 +246,11 @@ Mặc định nếu anh Dũng nói "cứ làm": 1 giữ chỗ hiện tại, 2 gi
 ## v37 (28/11/2026) — gia cố bảo mật
 - Thêm `ejs()` (cạnh `esc()`): mọi giá trị ghép vào chuỗi JS trong `onclick` đi qua `ejs()`; `esc()` chỉ dùng cho chữ hiện ra. Các chỗ in thêm đã lọc: số lần đã nhắc, loại hành động trong lịch sử, số tháng bảo hành, gợi ý mã ngân hàng; liên kết file chỉ nhận `http(s)`.
 - Luật: `hopdong/nhacNho/$id/soLanDaNhac` phải là số. Không đổi công thức, không đổi cấu trúc dữ liệu (`node test-hopdong-tinhtoan.js` vẫn đúng).
+
+## v38 (30/11/2026) — quyền xem / nhập (anh Dũng: "tất cả mọi người trong app đều xem được app Hợp đồng, nhập thì chỉ có Oanh, Sửu")
+- Đăng nhập đọc cả `duyetchi/userRoles` và `pva379/userRoles`: đã duyệt ở một trong hai (PVA-379 trừ vai cbct) là vào xem; giám đốc = role `dung` ở một trong hai.
+- `coQuyenNhap` = `pva379/userRoles/<uid>/hdWrite === true`; `laGhi()` = giám đốc hoặc có cờ. Không ghi được → `body.chi-xem` ẩn nút (form*, luu*, xoa*, yeuCauXoa, daXongNhac, moLaiNhac, nhapExcel, gopThuTrung, themCongTrinh), `moForm` / `luuKeHoach` / `daXongNhac` / `moLaiNhac` / `yeuCauXoa` / `nhapExcel` tự chặn (`_chanNhap`).
+- Luật: `hopdong/.read` thêm người đã duyệt PVA-379 (trừ cbct); ghi hopDong / phuLuc / tamUng / thanhToan / hoanTra / congTy / yeuCauXoa = hdWrite hoặc giám đốc (bỏ quyền ghi của Hiền, Trang theo email); lichSu, nhacNho thêm hdWrite; nguoiDung, pushSubs thêm người đã duyệt PVA-379; baoLanh giữ nguyên (app Công nợ).
+- Tác vụ chạy 1 lần `cap-quyen-hopdong-pva379.yml` (gõ `HD`) bật hdWrite cho Oanh, Sửu (tên so mã băm, không ghi trong repo).
+- Thử: smoke55 (giả lập). `node test-hopdong-tinhtoan.js` vẫn đúng.
+
