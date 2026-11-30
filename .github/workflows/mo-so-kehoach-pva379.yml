@@ -1,0 +1,42 @@
+# MỞ SỔ THU CHI một lần cho tất cả người phòng Kế hoạch (D 30/11/2026) — trừ kế toán, Dũng, Hiền, thủ quỹ, kỹ thuật. Chỉ ghi pva379/ktDir + ktKind.
+# Gõ MOSO ở ô xác nhận. Nhật ký chỉ in số lượng.
+name: Mo so thu chi phong Ke hoach PVA-379 (1 lan)
+
+on:
+  workflow_dispatch:
+    inputs:
+      xacnhan:
+        description: 'Gõ MOSO để mở sổ'
+        required: true
+
+concurrency:
+  group: mo-so-kehoach-pva379
+  cancel-in-progress: false
+
+jobs:
+  xem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cai firebase-tools
+        run: npm install -g firebase-tools@13
+      - name: Doc va ma hoa
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          XACNHAN: ${{ github.event.inputs.xacnhan }}
+        run: |
+          if [ -z "$FIREBASE_TOKEN" ] && [ "$HAS_SA" != "true" ]; then echo "::error::Chua co chia khoa FIREBASE_TOKEN"; exit 1; fi
+          if [ "$HAS_SA" = "true" ]; then
+            printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+            unset FIREBASE_TOKEN
+          fi
+          node scripts/mo-so-kehoach-pva379.js
+          rm -f "$RUNNER_TEMP/sa.json"

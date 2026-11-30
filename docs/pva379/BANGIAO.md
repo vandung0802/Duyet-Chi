@@ -55,6 +55,19 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v85 (D 30/11/2026 "bỏ phụ trách vật tư"; "tất cả mọi người trong app đều xem được app Hợp đồng, nhập thì chỉ có Oanh, Sửu")
+- Ô chọn vai bỏ "📦 Phụ trách vật tư" (chỉ còn hiện "(cũ)" nếu tài khoản đang mang vai đó); bỏ nút xem thử vai Vật tư.
+- Cài đặt: ô "📑 Nhập app Hợp đồng" (`setUserHd` → `pva379/userRoles/<uid>/hdWrite`, luật: chỉ CT đặt, tự ghi hồ sơ phải giữ nguyên). App Hợp đồng v38 đọc cờ này — xem `docs/hopdong/BANGIAO.md`.
+- Sửa lỗi v83: máy tự thực hiện việc đủ 2 bên (`_tbActAuto`) KHÔNG tự ghi tiền thanh lý vào sổ quỹ kể cả khi máy đó của GĐ / thủ quỹ (`_tbBuildEnd(..., noCash)`) — thủ quỹ vẫn xác nhận.
+- Thử: smoke55 (14 mục).
+
+## v84 (D 30/11/2026 "cán bộ phòng KH cũng ứng và chi như CBKT… cần sổ thu chi" → ok; "tất cả phòng kế hoạch đều là người có sổ thu chi, trừ kế toán, Dũng, Hiền"; "app CB KT hiện đầy đủ máy công ty, thuê, cho thuê, sắp xếp theo công trình")
+- **Người có sổ thu chi** = có tên trong `pva379/ktDir` (+ `pva379/ktKind/<uid>` kythuat | kehoach | khac, luật mới, CT ghi). Vai Kỹ thuật (cbct) tự có; cấp vai "Kế hoạch" cũng tự có; Cài đặt có ô "📒 Có sổ thu chi" bật / tắt cho người khác (`setUserKt`). P.KH chuyển sang kế toán / GĐ / CT / thủ quỹ thì bỏ sổ; vai khác giữ. Tắt sổ không xoá dữ liệu sổ.
+- Tác vụ chạy 1 lần `mo-so-kehoach-pva379.yml` (gõ `MOSO`, `scripts/mo-so-kehoach-pva379.js`): mở sổ cho mọi người phòng Kế hoạch đã duyệt (trừ dung / hien / thuquy / ketoan / cbct / vai phụ ketoan), chỉ ghi ktDir + ktKind, nhật ký chỉ in số lượng.
+- PVA-379: menu Khác "📒 Sổ thu chi của tôi" (`#page-mykt`, hiện khi có tên trong ktDir) = nhúng `tcct.html?embed=1` (cùng đăng nhập, ẩn đầu trang + tab dưới, không đăng ký service worker). Ô chọn phiếu tạm ứng đổi thành "người có sổ" kèm nhãn 👷 Kỹ thuật / 📐 P.KH; mục "Sổ thu chi CB" (đổi tên từ Sổ CB CT) có nhãn.
+- **TC CT `20261130-tc4`**: vào được nếu vai cbct HOẶC có sổ (ktDir). Nút bấm hai bên thiết bị chỉ cho bên kỹ thuật (`isField` = cbct / P.KH thuần). Tab Thiết bị làm như PVA-379: 3 tab 🏗 Máy, TB Công Ty / 📤 Đang cho thuê / 📥 Đi thuê (kèm số), dải tình trạng (Tất cả · Đang chạy · Chờ việc · Hỏng · Đang sửa · Đã kết thúc), gom theo vị trí (Kho → công trình theo danh sách → VP công ty → VP Hà Nội → Chưa rõ → 🏢 Máy, TB văn phòng), bấm tên nơi để xổ; gõ tìm thì hiện phẳng.
+- Thử: smoke54 (19 mục).
+
 ## v83 (D 30/11/2026 "kỹ thuật bấm thì nút đỏ, bên thứ 2 bấm thì thực hiện; chỉ D H bấm là thực hiện luôn; thanh lý / điều chuyển một phần…" + chốt 1–7 + "phòng KH cũng như kỹ thuật, nhìn thấy hết") — BẤM HAI BÊN thiết bị
 - `pva379/tb/act/<id>` {tbId, name, kind move|end|cond|repair, side kt (kế toán bấm trước) | cb (bên kỹ thuật bấm trước), lines[{to,qty}], end{type,qty,date,note,resp,amount,acct}, cond, desc, note, by, byName, ts, ok2{by,byName,ts}, rej{by,ts,reason}, claim{uid,ts}}. Mỗi máy tối đa 1 việc chờ.
 - **Bên kỹ thuật** = CB CT (app TC CT) hoặc **P.KH thuần** (trong PVA-379, `_isKhTb`). Kỹ thuật nào bấm cũng được (mục 7).

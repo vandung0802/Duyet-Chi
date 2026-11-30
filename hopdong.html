@@ -160,6 +160,10 @@ table.p tfoot td{font-weight:800;border-top:2px solid var(--gray-border)}
 table.x{width:100%;border-collapse:collapse;font-size:13px}
 table.x td,table.x th{border:1px solid var(--gray-border);padding:4px 6px;text-align:left}
 canvas{max-width:100%}
+/* v38 (D 30/11/2026 "tất cả mọi người trong app đều xem được app Hợp đồng, nhập thì chỉ có Oanh, Sửu"): người chỉ xem không thấy nút nhập / sửa / xoá */
+body.chi-xem [onclick^="form"], body.chi-xem [onclick^="luu"], body.chi-xem [onclick^="xoa"], body.chi-xem [onclick^="yeuCauXoa"], body.chi-xem [onclick^="rutYeuCauXoa"], body.chi-xem [onclick^="daXongNhac"], body.chi-xem [onclick^="moLaiNhac"], body.chi-xem [onclick^="nhapExcel"], body.chi-xem [onclick^="gopThuTrung"], body.chi-xem [onclick^="themCongTrinh"], body.chi-xem .chi-ghi { display:none !important; }
+#chi-xem-banner{display:none;background:#fef3c7;color:#92400e;font-size:12.5px;font-weight:700;text-align:center;padding:6px 10px}
+body.chi-xem #chi-xem-banner{display:block}
 </style>
 </head>
 <body>
@@ -186,6 +190,7 @@ canvas{max-width:100%}
 
 <div id="app" hidden>
   <div id="update-banner" onclick="capNhatNgay()">⬆️ Có bản mới — bấm để cập nhật</div>
+  <div id="chi-xem-banner">👁 Chỉ xem — nhập liệu app Hợp đồng do Oanh, Sửu (và giám đốc)</div>
   <header class="app-header"><h1>📑 Hợp đồng PVA-379-279 <small id="ver-label"></small></h1><span class="hdr-user" id="hdr-user"></span></header>
   <main class="main">
 
@@ -298,7 +303,7 @@ const CAU_HINH = {
     appId: "1:366275914302:web:c9d7aefd880fa0985c7f6f"
   },
   GOC: 'hopdong',                 // mọi nhánh của app nằm dưới hopdong/ (luật trong database.rules.json của repo Duyet-Chi)
-  PHIEN_BAN: '20261128-v37',
+  PHIEN_BAN: '20261130-v38',
   VAPID_PUBLIC: 'BAS4KVdEpnAD6f2xlElAx0KnegpJanRKumyBBJTSZxFBQJxr5ngRmC0eOS3LzZgiWQmJYrY8LMqWoeHCs5J4hn0', // khoá CÔNG KHAI web push, cùng bộ khoá với app Duyệt Chi (khoá bí mật nằm trong Firebase, chỉ máy chủ đọc)
   NHAC_TRUOC_NGAY: 30,            // nhắc trước 30 ngày (quy tắc 18)
   NHAC_LAP_NGAY: 5,               // sau đó cứ 5 ngày nhắc lại
@@ -462,6 +467,7 @@ function veO(o, gt){
 }
 function capNhatHienKhi(){ document.querySelectorAll('[data-hienkhi]').forEach(w=>{ const s=w.dataset.hienkhi, khac=s.indexOf('!=')>0; const [id,gt]=khac?s.split('!='):s.split('='); const c=$(id); w.hidden=!(c&&(gt!=null?(String(c.value)===gt)!==khac:c.checked)); }); } // 'truong=gt' hiện khi bằng, 'truong!=gt' hiện khi khác
 function moForm(tieuDe, cacO, gt, luuHtml){
+  if(_chanNhap()) return;   // v38
   gt=gt||{}; let html=`<h3>${tieuDe}</h3>`, i=0;
   while(i<cacO.length){ const o=cacO[i];
     if(o.tieuDe){ html+=`<h4 style="margin:14px 0 2px;font-size:14px;color:var(--blue-dark)">${esc(o.tieuDe)}</h4>`; i++; continue; }
@@ -490,8 +496,11 @@ firebase.initializeApp(CAU_HINH.firebase);
 try{ const _pr = firebase.auth()._delegate._popupRedirectResolver; if(_pr) Object.defineProperty(_pr, '_shouldInitProactively', { value:false, configurable:true }); }catch(e){}
 const db = firebase.database();
 const kho = (typeof firebase.storage==='function') ? firebase.storage() : null; // Firebase Storage: ảnh/PDF đính kèm (khối 9c)
-let nguoiHienTai=null, tenNguoiDung='', vaiTroDuyetChi='';
-const laGiamDoc = () => vaiTroDuyetChi==='dung';   // "GD" trong spec = tài khoản role 'dung' của Duyệt Chi
+let nguoiHienTai=null, tenNguoiDung='', vaiTroDuyetChi='', coQuyenNhap=false;
+const laGiamDoc = () => vaiTroDuyetChi==='dung';   // "GD" trong spec = tài khoản role 'dung' của Duyệt Chi (hoặc PVA-379)
+// v38 (D 30/11/2026): MỌI người đã duyệt (Duyệt Chi hoặc PVA-379) đều XEM; NHẬP chỉ người có cờ pva379/userRoles/<uid>/hdWrite (Oanh, Sửu) + giám đốc
+const laGhi = () => laGiamDoc() || coQuyenNhap;
+function _chanNhap(){ if(laGhi()) return false; toast('🔒 Chỉ Oanh, Sửu (và giám đốc) nhập app Hợp đồng'); return true; }
 async function dangNhap(){
   const email=$('l-email').value.trim(), pass=$('l-pass').value, btn=$('l-btn'), err=$('l-err');
   if(!email||!pass){ err.textContent='Nhập email và mật khẩu'; return; }
@@ -506,11 +515,14 @@ firebase.auth().onAuthStateChanged(async user=>{
   nguoiHienTai=user;
   $('login-screen').hidden=!!user; $('app').hidden=true; $('wait-screen').hidden=true;
   if(!user) return;
-  let ho={}; try{ ho=(await db.ref('duyetchi/userRoles/'+user.uid).get()).val()||{}; }catch(e){}
-  tenNguoiDung=ho.name||user.email||''; vaiTroDuyetChi=ho.role||'';
-  if(ho.approved!==true && !laGiamDoc()){ $('wait-screen').hidden=false; return; }
+  let ho={}, h3={}; try{ ho=(await db.ref('duyetchi/userRoles/'+user.uid).get()).val()||{}; }catch(e){} try{ h3=(await db.ref('pva379/userRoles/'+user.uid).get()).val()||{}; }catch(e){}
+  tenNguoiDung=h3.name||ho.name||user.email||''; vaiTroDuyetChi=(ho.role==='dung'||h3.role==='dung')?'dung':(h3.role||ho.role||'');
+  coQuyenNhap = h3.hdWrite===true;
+  const duyet = ho.approved===true || (h3.approved===true && h3.role!=='cbct');
+  if(!duyet && !laGiamDoc()){ $('wait-screen').hidden=false; return; }
+  document.body.classList.toggle('chi-xem', !laGhi());
   $('app').hidden=false; $('hdr-user').textContent=tenNguoiDung+(laGiamDoc()?' (GD)':'');
-  $('more-info').textContent='Đăng nhập: '+tenNguoiDung+' · '+(laGiamDoc()?'Giám đốc':'Nhân viên')+' · Bản '+CAU_HINH.PHIEN_BAN;
+  $('more-info').textContent='Đăng nhập: '+tenNguoiDung+' · '+(laGiamDoc()?'Giám đốc':coQuyenNhap?'Người nhập':'Chỉ xem')+' · Bản '+CAU_HINH.PHIEN_BAN;
   dangKyNguoiDung(); veThongBao(); ketNoiDuLieu(); dangKyPush();
 });
 
@@ -597,7 +609,7 @@ async function xoaBanGhi(bang, hopDongId, id, tomTat){
   await ghiNhieu(up);
 }
 // Nhân viên: gửi yêu cầu xoá, giám đốc duyệt ở tab Khác
-async function yeuCauXoa(bang, hopDongId, id, tomTat){
+async function yeuCauXoa(bang, hopDongId, id, tomTat){ if(_chanNhap()) return;
   const lyDo=prompt('Lý do xin xoá '+TEN_BANG[bang]+' "'+tomTat+'"? (giám đốc sẽ thấy và duyệt)'); if(lyDo===null) return;
   try{ await ref('yeuCauXoa').push({ app:'hopDong', bang, banGhiId:id, hopDongId:bang==='hopDong'?id:hopDongId, tomTat, nguoiYeuCau:tenNguoiDung, uid:nguoiHienTai.uid, luc:luc(), lyDo:lyDo.trim(), trangThai:'cho' }); }
   catch(e){ return toast('❌ Không gửi được: '+e.message); }
@@ -1097,7 +1109,7 @@ function veTabKeHoach(id,h,k){
       <tfoot><tr><td class="tr">Cộng năm ${namKeHoach}</td><td>${tien(thangs.reduce((s,t)=>s+(Number(kh[t])||0),0))}</td><td>${tien(thangs.reduce((s,t)=>s+(tt[t]||0),0))}</td></tr></tfoot></table>
     <div style="margin-top:10px"><button class="btn" onclick="luuKeHoach('${ejs(id)}',this)">💾 Lưu kế hoạch năm ${namKeHoach}</button></div></div></div>`;
 }
-async function luuKeHoach(id,btn){
+async function luuKeHoach(id,btn){ if(_chanNhap()) return;
   btn.disabled=true;
   try{ const h=DL.hopDong[id], cu=h.keHoachTienVe||{}, up={};
     document.querySelectorAll('.kh-o').forEach(o=>{ const t=o.dataset.thang, v=docTien(o.value), c=Number(cu[t])||0; if(v!==c){ up['hopDong/'+id+'/keHoachTienVe/'+t]=v||null; up['lichSu/'+khoaMoi()]=dongLichSu('keHoachTienVe',id,id,'sua',t,c,v); } });
@@ -1397,8 +1409,8 @@ function veNhacHan(){
   const xong=Object.entries(DL.nhacNho).filter(([k,n])=>n&&typeof n==='object'&&n.daXong&&(!n.app||n.app==='hopDong')).sort((a,b)=>String(b[1].lucXong||'').localeCompare(String(a[1].lucXong||''))).slice(0,10);
   $('ds-nhac-xong').innerHTML=xong.length?xong.map(([k,n])=>{ const m=moTaNhac(n); return `<div class="item-sub" style="padding:4px 0">✅ ${esc(m.ten)} — ${esc(m.loai)} (${ngayVN(n.ngayMoc)}) · ${esc(n.nguoiXong||'')} ${lucVN(n.lucXong)} <a href="#" onclick="moLaiNhac('${ejs(k)}');return false" style="color:var(--blue)">mở lại</a></div>`; }).join(''):'<div class="hint">Chưa có.</div>';
 }
-async function daXongNhac(k){ await ref('nhacNho/'+k).update({daXong:true,nguoiXong:tenNguoiDung,lucXong:luc()}); toast('✅ Đã đánh dấu xong'); }
-async function moLaiNhac(k){ await ref('nhacNho/'+k).update({daXong:false,nguoiXong:null,lucXong:null}); }
+async function daXongNhac(k){ if(_chanNhap()) return; await ref('nhacNho/'+k).update({daXong:true,nguoiXong:tenNguoiDung,lucXong:luc()}); toast('✅ Đã đánh dấu xong'); }
+async function moLaiNhac(k){ if(_chanNhap()) return; await ref('nhacNho/'+k).update({daXong:false,nguoiXong:null,lucXong:null}); }
 function formMocTuThem(){ _cacO=[{k:'hopDongId',nhan:'Hợp đồng',kieu:'chon',ds:Object.fromEntries(Object.entries(DL.hopDong).map(([k,h])=>[k,h.soHopDong+' · '+h.tenGoiThau])),rong:'— chọn —',batBuoc:true},{k:'ngayMoc',nhan:'Ngày mốc',kieu:'ngay',batBuoc:true},{k:'ghiChu',nhan:'Nhắc việc gì?',batBuoc:true,placeholder:'VD: nộp hồ sơ xin hoàn trả tiền bảo hành'}];
   moForm('＋ Mốc tự nhắc',_cacO,{ngayMoc:homNay()},`<button class="btn" onclick="luuMocTuThem(this)">💾 Lưu</button>`); }
 async function luuMocTuThem(btn){ await bam(btn,async()=>{ const v=docForm(_cacO); batBuoc(_cacO,v); await ref('nhacNho').push({app:'hopDong',hopDongId:v.hopDongId,loai:'khac',thamChieuId:'',ngayMoc:v.ngayMoc,ghiChu:v.ghiChu,ngayNhacTiep:v.ngayMoc,soLanDaNhac:0,daXong:false,nguoiTao:tenNguoiDung,taoLuc:luc()}); toast('✅ Đã thêm mốc'); }); }
@@ -1537,7 +1549,7 @@ async function chonFileExcel(ev){ const f=ev.target.files[0]; ev.target.value=''
     window._dsNhap=D;
   }catch(e){ toast('❌ '+e.message); } }
 function tomTatDongNhap(t,o){ switch(t){ case 'HopDong': return o.tenGoiThau+' · '+tienNgan(o.giaTriGoc); case 'PhuLuc': return o.soPhuLuc+' · '+tienNgan(o.giaTriDieuChinh); case 'TamUng': return 'đợt '+o.dot+' · '+tienNgan(o.soTien); case 'ThanhToan': return 'đợt '+o.dot+' · NT '+tienNgan(o.giaTriNghiemThu); case 'BaoLanh': return (LOAI_BAO_LANH[o.loai]||'')+' · '+tienNgan(o.soTien); case 'HoanTra': return (LOAI_HOAN_TRA[o.loai]||'')+' · '+tienNgan(o.soTien); case 'KeHoach': return thangVN(o.thang)+' · '+tienNgan(o.soTien); } return ''; }
-async function nhapExcel(btn){ await bam(btn,async()=>{ const D=window._dsNhap; const idCua={}; Object.entries(DL.hopDong).forEach(([id,h])=>idCua[khoaHD(h.congTyId,h.soHopDong)]=id); let n=0;
+async function nhapExcel(btn){ if(_chanNhap()) return; await bam(btn,async()=>{ const D=window._dsNhap; const idCua={}; Object.entries(DL.hopDong).forEach(([id,h])=>idCua[khoaHD(h.congTyId,h.soHopDong)]=id); let n=0;
     for(const o of D.HopDong.filter(x=>!x.loi.length)){ const v=JSON.parse(JSON.stringify(o)); delete v.dong; delete v.loi; delete v.cuId; const k=khoaHD(v.congTyId,v.soHopDong);
       if(v.baoHanh.ngayNghiemThuBanGiao&&v.baoHanh.soThang) v.baoHanh.ngayHetBaoHanh=TINH_TOAN.ngayHetBaoHanh(v.baoHanh.ngayNghiemThuBanGiao,v.baoHanh.soThang);
       const cuId=o.cuId||idCua[k]||''; // bấm Ghi lại sau khi lỗi giữa chừng: hợp đồng đã tạo ở lần trước → cập nhật, không tạo đôi
