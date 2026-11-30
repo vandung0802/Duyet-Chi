@@ -55,6 +55,10 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v96 (D 30/11/2026 "bấm ➕ Tạo tài khoản cho nhân viên — không thấy?")
+- Nút nhỏ cạnh "Tải lại danh sách" (v95) khó thấy → thay bằng nút to `#cu-big-btn` ngay đầu thẻ "🔐 Tài khoản" trong Cài đặt (chỉ CT, hiện cùng lúc với khung duyệt tài khoản).
+- Thử: smoke63 thêm 1 mục.
+
 ## v95 + TC CT tc9 (D 30/11/2026 "cho mình cách tạo tên và mật khẩu để gửi cho nhân viên, có nhiều người không làm được. Mình muốn tạo tk và gửi cho họ cho nhanh")
 - Cài đặt (chỉ CT) nút **➕ Tạo tài khoản cho nhân viên** (`openCreateUser` / `saveCreateUser`): họ tên, email (không bắt buộc), mật khẩu (tự sinh `pva` + 5 số, sửa được, 🎲 sinh lại), vai (Kế toán / Kế hoạch / CB KT / Thủ quỹ / Thành viên).
   - Tạo bằng bản Firebase PHỤ `firebase.initializeApp(firebaseConfig,'pvaTaoTK')` → CT KHÔNG bị đăng xuất; xong `signOut` bản phụ. Máy giả lập: bản phụ lấy `firebase.auth().emulatorConfig`.
