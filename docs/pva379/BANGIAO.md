@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v86 (D 30/11/2026 "trên app của CBKT cũng cho quyền thêm thiết bị")
+- TC CT `tc5`: nút "➕ Thêm máy, thiết bị" (chỉ bên kỹ thuật `isField`): loại Máy, TB công ty / Máy đi thuê, tên, số lượng, đơn vị, mã, đang ở (Kho / công trình), bên cho thuê + ngày bắt đầu (đi thuê), người phụ trách, tình trạng, ghi chú. Ghi đề nghị `tb/act` kind **add**, side cb, `item{...}` (không có tiền).
+- PVA-379: khung "chờ bạn xử lý" → hộp đồng ý hiện chi tiết + ô **Giá trị máy** (máy công ty) hoặc **Đơn giá thuê / đơn vị** (đi thuê) cho kế toán ghi (bỏ trống được) → `_tbActApply` tạo máy (`src:'cbct'`, `byName` = kỹ thuật + người đồng ý). Từ chối / huỷ như các việc khác. Theo quy tắc bấm hai bên D chốt 30/11 (không tạo thẳng).
+- Luật `tb/act`: kind thêm `add`, trường `item` (kiểu từng trường, bất biến với người không phải kế toán / GĐ / CT).
+- Thử: smoke56 (12 mục).
+
 ## v85 (D 30/11/2026 "bỏ phụ trách vật tư"; "tất cả mọi người trong app đều xem được app Hợp đồng, nhập thì chỉ có Oanh, Sửu")
 - Ô chọn vai bỏ "📦 Phụ trách vật tư" (chỉ còn hiện "(cũ)" nếu tài khoản đang mang vai đó); bỏ nút xem thử vai Vật tư.
 - Cài đặt: ô "📑 Nhập app Hợp đồng" (`setUserHd` → `pva379/userRoles/<uid>/hdWrite`, luật: chỉ CT đặt, tự ghi hồ sơ phải giữ nguyên). App Hợp đồng v38 đọc cờ này — xem `docs/hopdong/BANGIAO.md`.
