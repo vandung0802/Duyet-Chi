@@ -55,6 +55,11 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v90 (D 30/11/2026 "gom lại cho tôi từng nhóm, không để rải rác thế này khó tìm" — danh sách tài khoản trong Cài đặt)
+- `renderApproveList` gom theo vai: ⛔ Chờ duyệt (luôn mở, lên đầu) · ⭐ Chủ tịch · Giám đốc · 💸 Thủ quỹ · 📒 Kế toán · 📐 Kế hoạch (other + dept kehoach) · 👷 CB KT · 👤 Thành viên khác; trong nhóm xếp theo tên. Bấm tên nhóm để xổ / thu (`_apvOpen`, `_apvToggle`), đếm số người.
+- Ô "🔍 Gõ tên hoặc email…" (`_apvSearch`, không dấu `_apvNorm`): có chữ thì mọi nhóm khớp tự mở, hiện "khớp N". Người có vai thêm Kế toán vẫn nằm ở nhóm vai chính.
+- Thử: smoke60 (10 mục); smoke48 mở nhóm trước khi kiểm.
+
 ## v89 (D 30/11/2026 "trên phiếu bảo lãnh phần kế toán chưa hiện các mục sửa (phải duyệt), cộng phí, gia hạn… BL cũ không trừ ký quỹ, phí nhảy sang đề xuất để GĐ duyệt, bung ký quỹ thủ quỹ xác nhận mới cộng về TK; BL mới ký quỹ tự trừ TK phát hành, phí thành phiếu đề xuất; gia hạn có phí cũng thế" + chốt a/b/c "ok")
 - Kế toán (`_blStaff()` = thủ quỹ / GĐ / CT / kế toán) thấy đủ nút trên thẻ: ✏️ Sửa (GĐ duyệt), ➕ Phí, 📅 Gia hạn, ➖ Giảm trừ, ↩ Giải toả ký quỹ, ⛔ Chấm dứt / ✅ Tất toán.
 - **Sửa** BL đang hiệu lực của kế toán → `baoLanh/<id>/editReq` {by, byName, ts, changes{name|kind|site|benef|bank|amount|issueDate|expDate|note}} → GĐ / CT ✅ Duyệt (`approveBlEdit`) / ✖ (`rejectBlEdit`). Trong form ẩn phần phí theo kỳ / gia hạn (dùng nút trên thẻ).
