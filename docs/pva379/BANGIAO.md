@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v97 (D 30/11/2026 "vẫn chốt là ứng chi phí vào sổ thu chi thì vào sổ tạm ứng nhưng cộng vào chi phí luôn")
+- Sổ tạm ứng có thêm khung **📒 Ứng vào sổ thu chi (CB KT, P.KH)** (`_advKtHtml`): phiếu tạm ứng có `advUid`, gom theo người — đã ứng (số phiếu, phiếu chờ chuyển), sổ kỳ đang mở (đã chi / còn giữ theo `_ktPeriod`, chỉ người xem được Sổ CB: kế toán / thủ quỹ / GĐ / CT), nút 📒 Xem sổ.
+- Chỉ để theo dõi: KHÔNG kê khoản trong Sổ tạm ứng, `advPersons()` vẫn bỏ qua phiếu có `advUid` → chi phí tính MỘT lần lúc thủ quỹ chuyển (v79, `daChi`), không vào "đang tạm ứng".
+- `_ktBookListen` vẽ lại Sổ tạm ứng khi sổ CB tải xong.
+- Thử: smoke49b thêm 2 mục.
+
 ## v96 (D 30/11/2026 "bấm ➕ Tạo tài khoản cho nhân viên — không thấy?")
 - Nút nhỏ cạnh "Tải lại danh sách" (v95) khó thấy → thay bằng nút to `#cu-big-btn` ngay đầu thẻ "🔐 Tài khoản" trong Cài đặt (chỉ CT, hiện cùng lúc với khung duyệt tài khoản).
 - Thử: smoke63 thêm 1 mục.
