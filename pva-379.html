@@ -2094,7 +2094,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261130-v89';
+const APP_VERSION = '20261130-v90';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -8414,10 +8414,8 @@ async function renderApproveList(){
   // không phụ thuộc thông báo đẩy (đẩy hỏng/tắt thì người mới vẫn vào được).
   let otps = {};
   try{ const os = await db.ref('pva379/pendingOtp').get(); if(os.exists()) otps = os.val()||{}; }catch(e){}
-  // Chưa duyệt lên đầu; trong cùng nhóm thì đăng nhập gần nhất lên trên
-  uids.sort((a,b)=> (data[a].approved?1:0) - (data[b].approved?1:0) || (data[b].lastLogin||0) - (data[a].lastLogin||0));
   const KNOWN_EMAILS = ['vandung0802@gmail.com']; // Gia Bình: không có "email quen" sẵn — ai chưa duyệt đều phải soi kỹ
-  el.innerHTML = `<div style="font-size:11px;color:var(--text-sub);margin-bottom:6px">Tổng: <b>${uids.length}</b> tài khoản</div>` + uids.map(uid=>{
+  const row = uid=>{
     const u = data[uid]||{};
     const ok = u.approved === true;
     const nm = esc(u.name || '(chưa đặt tên)');
@@ -8477,8 +8475,32 @@ async function renderApproveList(){
       </div>
       ${btn}${delBtn}
     </div>`;
-  }).join('');
+  };
+  // v90 (D 30/11 "gom lại cho tôi từng nhóm, không để rải rác thế này khó tìm"): gom theo vai, bấm tên nhóm để xổ; ô tìm tên / email
+  const grpOf = uid=>{ const u=data[uid]||{}; if(u.approved!==true) return 'cho'; const r=u.role||'other';
+    if(r==='dung'||r==='hien') return 'bgd'; if(r==='thuquy') return 'thuquy'; if(r==='ketoan') return 'ketoan'; if(r==='cbct') return 'cbct';
+    if((r==='other'||!u.role) && u.dept==='kehoach') return 'kehoach'; return 'khac'; };
+  const G = [['cho','⛔ Chờ duyệt'],['bgd','⭐ Chủ tịch · Giám đốc'],['thuquy','💸 Thủ quỹ'],['ketoan','📒 Kế toán'],['kehoach','📐 Kế hoạch'],['cbct','👷 CB KT (app TC CT)'],['khac','👤 Thành viên khác']];
+  const q = _apvNorm(window._apvQ||'');
+  const hit = uid=>{ if(!q) return true; const u=data[uid]||{}; return _apvNorm((u.name||'')+' '+(u.email||'')).indexOf(q)>=0; };
+  const byName = (a,b)=> String((data[a]||{}).name||'').localeCompare(String((data[b]||{}).name||''), 'vi');
+  const shown = uids.filter(hit);
+  const body = G.map(([k,lb])=>{ const list=shown.filter(u=>grpOf(u)===k).sort(byName); if(!list.length) return '';
+    const open = q || k==='cho' || _apvOpen.has(k);
+    return `<div style="margin-top:8px;border:1px solid var(--gray-border);border-radius:10px;background:#fff">
+      <div onclick="_apvToggle('${k}')" style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;cursor:pointer;font-weight:800;font-size:13.5px;${k==='cho'?'color:#c2410c':''}">
+        <span>${open?'▾':'▸'} ${lb}</span><span style="font-size:11.5px;font-weight:600;color:var(--text-sub)">${list.length} người</span></div>
+      ${open?`<div style="padding:0 12px 4px">${list.map(row).join('')}</div>`:''}</div>`; }).join('');
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+      <input id="apv-q" class="form-input" style="margin:0;flex:1;min-width:180px;padding:7px 10px;font-size:13px" placeholder="🔍 Gõ tên hoặc email…" value="${esc(window._apvQ||'')}" oninput="_apvSearch(this.value)">
+      <span style="font-size:11px;color:var(--text-sub)">Tổng: <b>${uids.length}</b> tài khoản${q?' · khớp '+shown.length:''}</span></div>`
+    + (body || '<div style="font-size:12px;color:var(--text-sub);padding:8px 0">Không có tài khoản khớp.</div>');
 }
+const _apvOpen = new Set();
+function _apvNorm(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'d').toLowerCase().trim(); }
+function _apvToggle(k){ if(_apvOpen.has(k)) _apvOpen.delete(k); else _apvOpen.add(k); renderApproveList(); }
+let _apvT=null;
+function _apvSearch(v){ window._apvQ=v; clearTimeout(_apvT); _apvT=setTimeout(async()=>{ await renderApproveList(); const i=document.getElementById('apv-q'); if(i){ i.focus(); const n=i.value.length; try{ i.setSelectionRange(n,n); }catch(e){} } }, 350); }
 // v85 (D 30/11 "tất cả mọi người xem được app Hợp đồng, nhập thì chỉ có Oanh, Sửu"): cờ NHẬP app Hợp đồng (pva379/userRoles/<uid>/hdWrite)
 async function setUserHd(uid, on){
   if(currentRole!=='dung') return;
