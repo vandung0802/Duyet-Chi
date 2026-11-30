@@ -55,6 +55,11 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## TC CT tc10 (D 30/11/2026 "số dư đầu kỳ của sổ thu chi CB KT đang không nhập được số âm — chấp nhận số âm, do KT có thể đang tạm ứng tiền của họ cho trôi việc")
+- Nguyên nhân: ô số tiền `inputmode="numeric"` → bàn phím số điện thoại không có dấu "−" (mã + luật vốn nhận số âm).
+- Hộp Số dư đầu kỳ thêm ô chọn `#dk-sign`: 💰 Tôi đang GIỮ tiền của công ty (+) / 🧾 Tôi đã ỨNG tiền riêng — công ty đang NỢ tôi (−); ô số tiền luôn nhập số dương, lưu = dấu × số. Mở lại hộp: chọn đúng chiều, hiện số không dấu. Áp dụng cả sổ nhúng trong PVA-379 (P.KH).
+- Thử: smoke49b thêm 3 mục.
+
 ## v97 (D 30/11/2026 "vẫn chốt là ứng chi phí vào sổ thu chi thì vào sổ tạm ứng nhưng cộng vào chi phí luôn")
 - Sổ tạm ứng có thêm khung **📒 Ứng vào sổ thu chi (CB KT, P.KH)** (`_advKtHtml`): phiếu tạm ứng có `advUid`, gom theo người — đã ứng (số phiếu, phiếu chờ chuyển), sổ kỳ đang mở (đã chi / còn giữ theo `_ktPeriod`, chỉ người xem được Sổ CB: kế toán / thủ quỹ / GĐ / CT), nút 📒 Xem sổ.
 - Chỉ để theo dõi: KHÔNG kê khoản trong Sổ tạm ứng, `advPersons()` vẫn bỏ qua phiếu có `advUid` → chi phí tính MỘT lần lúc thủ quỹ chuyển (v79, `daChi`), không vào "đang tạm ứng".
