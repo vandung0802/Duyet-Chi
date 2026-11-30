@@ -2093,7 +2093,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261130-v93';
+const APP_VERSION = '20261130-v94';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -8992,6 +8992,37 @@ function _blPendHtml(b){
   if(er) h+=`<div style="font-size:12px;margin-top:5px;padding:6px 8px;border-radius:8px;background:#eff6ff">✏️ Đề nghị sửa của ${esc(er.byName||'')} — chờ GĐ / CT duyệt:${Object.keys(er.changes||{}).map(f=>`<div style="color:var(--text-sub)">${esc(BL_EDIT_FIELDS[f]||f)}: <s>${esc(String(b[f]==null?'—':(f==='amount'||f==='depAmount'?fmtVND(b[f]):(f==='depPct'?b[f]+'%':b[f]))))}</s> → <b style="color:#1d4ed8">${esc(String(f==='amount'||f==='depAmount'?fmtVND(er.changes[f]):(f==='depPct'?er.changes[f]+'%':er.changes[f])))}</b></div>`).join('')}<div style="display:flex;gap:6px;margin-top:4px">${_isApprover()?`<button onclick="approveBlEdit('${sid(b.id)}')" style="${B};color:#047857">✅ Duyệt</button>`:''}${(_isApprover()||er.by===((currentUser&&currentUser.uid)||''))?`<button onclick="rejectBlEdit('${sid(b.id)}')" style="${B};color:#b91c1c">✖ ${_isApprover()?'Từ chối':'Huỷ'}</button>`:''}</div></div>`;
   return h;
 }
+// v94 (D 30/11 "bảo lãnh tạo xong chờ H duyệt, lúc đó sửa được; Hiền duyệt rồi không sửa được bất kỳ gì nữa, chỉ khi H bỏ duyệt thì sửa được")
+//  Bỏ duyệt: gỡ khoản ký quỹ đã ghi (vào thùng rác), gỡ phiếu phí CHƯA ai duyệt / chưa chuyển (vào thùng rác), BL về "chờ duyệt" (unap) → sửa → GĐ / CT "Duyệt & ghi sổ" lại.
+//  Không bỏ duyệt được khi ký quỹ đã lấy về, đã có giảm trừ hoặc đang chờ thủ quỹ xác nhận bung ký quỹ / chấm dứt.
+function _blPropFree(p){ return !!p && p.status==='pending' && !p.approvedD && !p.approvedH && !(Array.isArray(p.approvedDHistory)&&p.approvedDHistory.length) && !(Array.isArray(p.approvedHHistory)&&p.approvedHHistory.length) && !(Array.isArray(p.transfers)&&p.transfers.length); }
+async function unapproveBl(id){
+  if(!_isApprover() || _cashBusy() || _chuaTaiXong()) return; const b=(baoLanh||{})[id]; if(!b || b.status!=='active') return;
+  const ret=_blDepRet(b); if(ret>0){ showToast('⚠️ Ký quỹ đã lấy về '+fmtVND(ret)+' — không bỏ duyệt được'); return; }
+  const reds=Array.isArray(b.reds)?b.reds:(b.reds?Object.values(b.reds):[]);
+  if(reds.length || _blRelPend(b).length){ showToast('⚠️ Bảo lãnh đã có giảm trừ / đang chờ thủ quỹ xác nhận — không bỏ duyệt được'); return; }
+  const P='pva379/baoLanh/'+id+'/', refs=[];
+  if(b.feePid) refs.push(['feePid', b.feePid]);
+  (Array.isArray(b.ext)?b.ext:[]).forEach((e,i)=>{ if(e && e.pid) refs.push(['ext/'+i+'/pid', e.pid]); });
+  _blFees(b).forEach((x,i)=>{ if(x && x.pid) refs.push(['fees/'+i+'/pid', x.pid]); });
+  const kill=[], keep=[], up={};
+  refs.forEach(([path,pid])=>{ const p=proposals.find(x=>String(x.id)===String(pid)); if(p && !_blPropFree(p)){ keep.push(p); return; } up[P+path]=null; if(p) kill.push(p); });
+  const dep=b.depId && (cashflow||[]).find(x=>x.id===b.depId);
+  if(!confirm('Bỏ duyệt "'+(b.name||'')+'"?\n\n• Bảo lãnh về "chờ duyệt" để sửa, sửa xong GĐ / CT bấm Duyệt & ghi sổ lại.'+(dep?'\n• Gỡ khoản ký quỹ '+fmtVND(dep.amount)+' khỏi sổ quỹ (vào thùng rác).':'')+(kill.length?'\n• Gỡ '+kill.length+' phiếu phí chưa duyệt (vào thùng rác).':'')+(keep.length?'\n• Giữ '+keep.length+' phiếu phí đã duyệt / đã chuyển.':''))) return;
+  const uid=(currentUser&&currentUser.uid)||'', nm=getCurrentUserName()||'';
+  up[P+'status']='pending'; up[P+'okH']=null; up[P+'unap']={by:uid, name:nm.slice(0,200), ts:Date.now()};
+  if(b.depId){ up['pva379/cashflow/'+b.depId]=null; up[P+'depId']=null; }
+  _cashBusySet(true);
+  try{
+    if(dep){ const {id:_i, ...rest}=dep; await moveToTrash('cashflow', b.depId, rest); }
+    await db.ref().update(up);
+    if(dep){ try{ syncCashDeleteToSheet(b.depId); }catch(e){} }
+    if(kill.length){ kill.forEach(p=>{ const {imgB64, proofB64, ...rest}=p; moveToTrash('proposals', p.id, rest); }); proposals=proposals.filter(p=>kill.indexOf(p)<0); save(); kill.forEach(p=>{ try{ syncDeleteToSheet(p.id); }catch(e){} }); renderAll(); }
+    showToast('↩ Đã bỏ duyệt — bảo lãnh về chờ duyệt, sửa được');
+  }catch(e){ showToast('❌ Không bỏ duyệt được: '+(e.code||e.message||'')); }
+  finally{ _cashBusySet(false); }
+  renderBaoLanh();
+}
 function renderBaoLanh(){
   const el=document.getElementById('bl-list'); if(!el) return;
   try{ renderBlAlert(); }catch(e){}
@@ -9009,7 +9040,8 @@ function renderBaoLanh(){
     const btns=[];
     if(b.status==='pending' && _isApprover()){ btns.push(`<button onclick="openBlModal('${sid(b.id)}',true)" style="${B};background:#047857;color:#fff;border:none">✅ Duyệt & ghi sổ</button>`, `<button onclick="rejectBl('${sid(b.id)}')" style="${B};color:#b91c1c">✖ Từ chối</button>`); }
     const closing=_blRelPend(b).some(r=>r.kind==='close');   // v89
-    if((_blCanEdit(b) || (_isKT() && b.status==='active' && !b.editReq)) && (b.status==='pending'||b.status==='active')) btns.push(`<button onclick="openBlModal('${sid(b.id)}')" style="${B}">✏️ Sửa${_isKT()&&!_cashWriter()&&b.status==='active'?' (GĐ duyệt)':''}</button>`);
+    if(_blCanEdit(b) && b.status==='pending') btns.push(`<button onclick="openBlModal('${sid(b.id)}')" style="${B}">✏️ Sửa</button>`);   // v94 (D 30/11): chỉ sửa khi CHỜ duyệt; đã duyệt → khoá, GĐ / CT "Bỏ duyệt" mới sửa được
+    if(b.status==='active' && _isApprover() && !closing) btns.push(`<button onclick="unapproveBl('${sid(b.id)}')" style="${B};color:#b45309">↩ Bỏ duyệt</button>`);
     const pendFees = _blFees(b).filter(x=>!x.feeId && !x.pid);   // v89: phí cũ chưa ghi sổ, chưa thành phiếu
     if(_blStaff() && !closing && (b.status==='active' || (b.status==='pending' && _blCanEdit(b)))) btns.push(`<button onclick="addBlFee('${sid(b.id)}')" style="${B};color:#b45309">➕ Phí</button>`);   // v89: phí → phiếu đề xuất   // v61: phí theo kỳ
     if(b.status==='active' && _cashWriter() && pendFees.length) btns.push(`<button onclick="confirmBlFees('${sid(b.id)}')" style="${B};background:#047857;color:#fff;border:none">📨 Lập phiếu ${pendFees.length} phí</button>`);
@@ -9053,6 +9085,7 @@ function renderBaoLanh(){
 function openBlModal(id, approve, isOld){
   const b = id ? (baoLanh||{})[id] : null;
   const oldMode = b ? !!b.old : !!isOld;   // v61: bảo lãnh cũ (có trước sổ)
+  if(b && b.status==='active'){ showToast('🔒 Bảo lãnh đã duyệt — không sửa được. Muốn sửa: GĐ / CT bấm "↩ Bỏ duyệt" trên thẻ trước'); return; }   // v94
   if(b && !_blCanEdit(b) && !(approve && _isApprover()) && !(_isKT() && b.status==='active')){ showToast('🔒 Không sửa được bảo lãnh này'); return; }
   const kEdit = !!(b && b.status==='active' && !_cashWriter());   // v89: kế toán sửa BL đang hiệu lực → đề nghị (phí / gia hạn dùng nút trên thẻ)
   const lock = !!(b && b.status==='active');   // đã ghi sổ: tiền sửa ở Cân đối, ở đây chỉ sửa thông tin
@@ -9140,6 +9173,7 @@ function _blExtRead(){ return [...document.querySelectorAll('#bl-ext .bl-ext-row
 async function saveBl(id, approve, oldMode){
   if(_cashBusy()) return;
   const g=x=>document.getElementById(x), old = id ? (baoLanh||{})[id] : null;
+  if(old && old.status==='active'){ showToast('🔒 Bảo lãnh đã duyệt — không sửa được. GĐ / CT bấm "↩ Bỏ duyệt" trước'); return; }   // v94
   const rec = Object.assign({}, old||{});
   if(!old && oldMode) rec.old = true;   // v61: bảo lãnh cũ
   const isOld = !!rec.old;
@@ -9179,11 +9213,11 @@ async function saveBl(id, approve, oldMode){
     if(!isOld && rec.depAmount>0 && _blBankKey(rec.bank)) rec.depAcct=_blBankKey(rec.bank);   // v89 (D 30/11): BL mới — ký quỹ tự trừ TK tại ngân hàng phát hành
     if(rec.depAmount>0 && !rec.depAcct){ showToast('⚠️ Chọn tài khoản trích ký quỹ'); return; } }
   // Có hiệu lực ngay: người ghi sổ (thủ quỹ / GĐ / CT) thêm mới, hoặc bấm "Duyệt & ghi sổ" (GĐ / CT), hoặc tự sửa bảo lãnh chờ của chính mình
-  const goLive = !lock && W && (!old || ((old.status==='pending' || old.status==='rejected') && ((approve && _isApprover()) || old.by===uid)));
+  const goLive = !lock && W && (!old || ((old.status==='pending' || old.status==='rejected') && ((approve && _isApprover()) || (old.by===uid && (!old.unap || _isApprover())))));   // v94: BL bị bỏ duyệt → chỉ GĐ / CT duyệt lại
   const key = id || db.ref('pva379/baoLanh').push().key; const feePs=[];   // v89: phí → phiếu đề xuất
   if(!old){ rec.by=uid; rec.byName=nm; rec.ts=Date.now(); }
   if(goLive){
-    rec.status='active';
+    rec.status='active'; delete rec.unap;
     if(old && old.status==='pending' && old.by!==uid) rec.okH={by:uid, name:nm, ts:Date.now()};
     const base={date:rec.issueDate, ts:Date.now(), by:uid, byName:nm};
     if(rec.depAmount>0){ const k=db.ref('pva379/cashflow').push().key; rec.depId=k; up['pva379/cashflow/'+k]=Object.assign({type:'dep', amount:rec.depAmount, desc:((isOld?'Ký quỹ BL cũ (không trừ TK): ':'Ký quỹ BL: ')+rec.name).slice(0,300), holder:rec.bank, acct:rec.depAcct, site:rec.site||''}, base, isOld?{old:true, date:ymdLocal()}:{}); }   // v61: BL cũ → old:true, ngày = ngày nhập sổ (ngày phát hành có trước mốc đầu kỳ thì sổ sẽ bỏ qua)   // v61: BL cũ → old:true
