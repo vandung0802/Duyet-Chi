@@ -2095,7 +2095,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261130-v96';
+const APP_VERSION = '20261130-v97';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -6013,6 +6013,28 @@ function advPersons(){   // sổ từng người: {name, tr, chi, ret, bal, entr
   Object.values(M).forEach(o=>{ o.bal = o.tr - o.chi - o.ret; o.pend = o.pendChi + o.pendRet; o.entries.sort((a,b)=>(a.ts||0)-(b.ts||0)); });
   return M;
 }
+// v97 (D 30/11 "ứng chi phí vào sổ thu chi thì vào sổ tạm ứng nhưng cộng vào chi phí luôn"): phiếu tạm ứng có advUid (người có sổ thu chi)
+//  hiện trong Sổ tạm ứng một khung riêng để theo dõi: đã ứng / đã chi / còn giữ (theo sổ thu chi kỳ đang mở). KHÔNG kê khoản ở đây,
+//  KHÔNG tính lại chi phí — tiền ứng đã tính ĐÃ CHI lúc thủ quỹ chuyển (v79); người đó ghi khoản chi trong sổ thu chi của mình.
+function _advKtHtml(){
+  const q=_normName((document.getElementById('adv-search')||{}).value||''), M={};
+  (proposals||[]).forEach(p=>{ if(p.costType!=='tamung' || !p.advUid || p.kind==='kh' || p.status==='rejected') return;
+    if(!_canSeeP(p) && _tagFold(advWho(p))!==_tagFold(getCurrentUserName())) return;
+    const u=p.advUid, name=(ktDir||{})[u] || advWho(p); if(q && !_normName(name).includes(q)) return;
+    const o=M[u]||(M[u]={u, name, tr:0, n:0, wait:0, last:0}); const t=getTotalTransferred(p)||0; o.tr+=t; o.n++; if(!(t>0)) o.wait++; (p.transfers||[]).forEach(x=>{ if((+x.ts||0)>o.last) o.last=+x.ts||0; }); });
+  const L=Object.values(M).sort((a,b)=>b.last-a.last); if(!L.length) return '';
+  const view=typeof _ktViewer==='function' && _ktViewer();
+  const rows=L.map(o=>{ let book='';
+    if(view && (ktDir||{})[o.u]){ try{ _ktBookListen(o.u); }catch(e){} const b=(ktBooks||{})[o.u]; if(b){ const sp=_ktPeriod(b, o.u); book=` · sổ kỳ này: đã chi <b>${fmtVND(sp.chi)}</b> · còn giữ <b style="color:${sp.con<-0.5?'#b91c1c':'#b45309'}">${sp.con<0?'−':''}${fmtVND(Math.abs(sp.con))}</b>`; } }
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px dashed var(--gray-border)">
+      <div style="min-width:0;font-size:12.5px"><b>${esc(o.name)}</b> <span style="font-size:10.5px;color:var(--text-sub)">${typeof _ktKindTag==='function'?_ktKindTag(o.u):''}</span>
+        <div style="font-size:11.5px;color:var(--text-sub)">Đã ứng <b style="color:var(--text)">${fmtVND(o.tr)}</b> (${o.n} phiếu${o.wait?', '+o.wait+' chờ chuyển':''})${book}</div></div>
+      ${view && (ktDir||{})[o.u] ? `<button onclick="_ktOpenUid='${sid(o.u)}';_ktFilter='all';moreGo('ktso');_ktOpenUid='${sid(o.u)}';renderKtSo()" style="flex-shrink:0;padding:5px 10px;font-size:11.5px;font-weight:700;border:1px solid #0369a1;color:#0369a1;background:#fff;border-radius:8px;cursor:pointer">📒 Xem sổ</button>` : ''}</div>`; }).join('');
+  return `<div class="card" style="border-left:4px solid #0369a1;margin-bottom:10px"><div class="card-body" style="padding:10px 12px">
+    <div style="font-size:13px;font-weight:800;color:#0369a1">📒 Ứng vào sổ thu chi (CB KT, P.KH)</div>
+    <div style="font-size:11.5px;color:var(--text-sub);margin-top:2px">Tiền ứng đã <b>tính vào chi phí</b> ngay lúc thủ quỹ chuyển. Người nhận tự ghi khoản chi trong sổ thu chi của mình — không kê khoản ở đây.</div>
+    ${rows}</div></div>`;
+}
 function advBalHtml(bal, o){
   if(o && !(o.tr>0) && !o.entries.length) return `<b style="color:var(--text-sub)">0 đ</b> <span style="font-size:10.5px;color:var(--text-sub)">chưa nhận tiền ứng (chờ Thủ quỹ chuyển)</span>`;   // v47
   return `<b style="color:${bal>0.5?'#b45309':bal<-0.5?'#b91c1c':'#047857'};white-space:nowrap;word-break:normal">${bal<0?'−':''}${fmtVND(Math.abs(bal))}</b> ${bal>0.5?'<span style="font-size:10.5px;color:var(--text-sub)">còn giữ tiền ứng</span>':bal<-0.5?'<span style="font-size:10.5px;color:#b91c1c">công ty còn nợ (chi vượt)</span>':'<span style="font-size:10.5px;color:#047857">đã kết sổ</span>'}${o&&o.pend>0?` <span style="font-size:10.5px;color:#b45309">· chờ duyệt ${fmtShortMoney(o.pend)}</span>`:''}`;
@@ -6047,15 +6069,16 @@ let _advOpen = '';
 function renderAdvLedger(){
   const el = document.getElementById('cash-adv-list'); if(!el) return;
   const M = advPersons(); let names = Object.keys(M).sort((a,b)=>Math.abs(M[b].bal)-Math.abs(M[a].bal));
-  if(!names.length){ el.innerHTML = '<div class="card"><div class="card-body" style="padding:20px;text-align:center;color:var(--text-sub);font-size:13px">Chưa có phiếu tạm ứng nào</div></div>'; return; }
+  const _ktH = _advKtHtml();   // v97: ứng vào sổ thu chi — hiện để theo dõi, đã tính chi phí lúc chuyển
+  if(!names.length){ el.innerHTML = _ktH || '<div class="card"><div class="card-body" style="padding:20px;text-align:center;color:var(--text-sub);font-size:13px">Chưa có phiếu tạm ứng nào</div></div>'; return; }
   // v55: tìm theo tên (không dấu) + lọc trạng thái
   const q = _normName((document.getElementById('adv-search')||{}).value||''), fl = (document.getElementById('adv-filter')||{}).value||'';
   const total = names.length;
   if(q) names = names.filter(n=>_normName(n).includes(q) || _normName(advPosOf(n)).includes(q));
   if(fl==='hold') names = names.filter(n=>M[n].bal>0.5); else if(fl==='owe') names = names.filter(n=>M[n].bal<-0.5); else if(fl==='pend') names = names.filter(n=>M[n].pend>0.5); else if(fl==='done') names = names.filter(n=>Math.abs(M[n].bal)<=0.5 && M[n].tr>0);
-  if(!names.length){ el.innerHTML = `<div class="card"><div class="card-body" style="padding:20px;text-align:center;color:var(--text-sub);font-size:13px">${q ? 'Không có ai khớp "'+esc((document.getElementById('adv-search')||{}).value||'')+'"' : 'Không có sổ nào theo bộ lọc'} (${total} sổ)</div></div>`; return; }
+  if(!names.length){ el.innerHTML = _ktH + `<div class="card"><div class="card-body" style="padding:20px;text-align:center;color:var(--text-sub);font-size:13px">${q ? 'Không có ai khớp "'+esc((document.getElementById('adv-search')||{}).value||'')+'"' : 'Không có sổ nào theo bộ lọc'} (${total} sổ)</div></div>`; return; }
   const totHold = names.reduce((a,n)=>a+Math.max(0,M[n].bal),0), totOwe = names.reduce((a,n)=>a+Math.max(0,-M[n].bal),0);
-  el.innerHTML = `<div style="font-size:12px;color:var(--text);padding:0 4px 8px">${(q||fl)?`Hiện ${names.length}/${total} sổ · `:''}Đang giữ tiền ứng <b style="color:#b45309">${fmtVND(totHold)}</b>${totOwe?` · công ty còn nợ <b style="color:#b91c1c">${fmtVND(totOwe)}</b>`:''}</div>` + names.map(n=>{ const o=M[n], open=_advOpen===n, target=advTargetOf(n), can=!!(target && _settleCan(target));
+  el.innerHTML = _ktH + `<div style="font-size:12px;color:var(--text);padding:0 4px 8px">${(q||fl)?`Hiện ${names.length}/${total} sổ · `:''}Đang giữ tiền ứng <b style="color:#b45309">${fmtVND(totHold)}</b>${totOwe?` · công ty còn nợ <b style="color:#b91c1c">${fmtVND(totOwe)}</b>`:''}</div>` + names.map(n=>{ const o=M[n], open=_advOpen===n, target=advTargetOf(n), can=!!(target && _settleCan(target));
     const rows = o.entries.slice().reverse().map(e=>{
       if(e.kind==='ung') return `<div style="display:flex;justify-content:space-between;gap:6px;font-size:11.5px;padding:4px 0;border-top:1px dashed var(--gray-border)"><span style="min-width:0;word-break:break-word"><span style="color:var(--text-sub)">${esc(e.date||'')}</span> 💸 ${esc(e.desc)}</span><span style="white-space:nowrap;word-break:normal;font-weight:700;color:#047857">+${fmtVND(e.amount)}</span></div>`;
       const key = e.pid+'|'+e.idx, openD = _advDetail===key, tp = proposals.find(x=>x.id===e.pid), dSelf = _advDSelf(tp);
@@ -10468,7 +10491,8 @@ function _ktAdvPick(quiet){ const sel=document.getElementById('inp-adv-kt'), ap=
   else { if(ap.readOnly){ ap.readOnly=false; ap.style.background=''; if(!quiet){ ap.value=''; if(po && po.value==='CB CT') po.value=''; } } } }
 function _ktAdvUid(){ const sel=document.getElementById('inp-adv-kt'); const u=sel?sel.value:''; return (u && ktDir && ktDir[u]) ? u : ''; }
 function _ktBookListen(uid){ if(_ktBookOn.has(uid)) return; _ktBookOn.add(uid);
-  db.ref('pva379/kt/'+uid).on('value', s=>{ ktBooks[uid] = s.val() || {}; try{ const pg=document.getElementById('page-ktso'); if(pg && pg.style.display!=='none') renderKtSo(); }catch(e){} }, ()=>{ _ktBookOn.delete(uid); }); }
+  db.ref('pva379/kt/'+uid).on('value', s=>{ ktBooks[uid] = s.val() || {}; try{ const pg=document.getElementById('page-ktso'); if(pg && pg.style.display!=='none') renderKtSo(); }catch(e){}
+    try{ const pc=document.getElementById('page-cash'); if(pc && pc.style.display!=='none' && typeof _cashTab!=='undefined' && _cashTab==='adv') renderAdvLedger(); }catch(e){} }, ()=>{ _ktBookOn.delete(uid); }); }   // v97: Sổ tạm ứng cũng vẽ lại
 function _ktArr(v){ return v ? Object.keys(v).map(k=>Object.assign({id:k}, v[k])) : []; }
 function _ktSum(b){ b=b||{}; const dk=(b.dauKy&&+b.dauKy.amount)||0, ung=_ktArr(b.ung).reduce((a,x)=>a+(+x.amount||0),0), chi=_ktArr(b.chi).filter(x=>!x.rej).reduce((a,x)=>a+(+x.amount||0),0), rej=_ktArr(b.chi).filter(x=>x.rej).length;
   return {dk, ung, thu:dk+ung, chi, con:dk+ung-chi, rej}; }

@@ -113,7 +113,7 @@ const firebaseConfig = {
   messagingSenderId: "366275914302",
   appId: "1:366275914302:web:c9d7aefd880fa0985c7f6f"
 };
-const APP_VERSION = '20261130-tc9';
+const APP_VERSION = '20261130-tc10';
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const $ = id => document.getElementById(id);
@@ -223,11 +223,13 @@ function openModal(html){ $('modal').innerHTML=html; $('modal-bg').hidden=false;
 function closeModal(){ $('modal-bg').hidden=true; $('modal').innerHTML=''; }
 const X = t => `<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:16px;font-weight:800">${t}</div><button class="btn sm sec" onclick="closeModal()">✕</button></div>`;
 function openDk(){ const d=book.dauKy||{};
-  openModal(X('Số dư đầu kỳ')+`<div style="font-size:12.5px;color:var(--text-sub);margin-top:6px">Số tiền anh / chị đang giữ từ sổ cũ (công ty đang nợ mình thì ghi số âm, vd -2.000.000).</div>
-    <label>Số tiền</label><input id="dk-amt" inputmode="numeric" value="${d.amount!=null?(+d.amount).toLocaleString('vi-VN'):''}" oninput="fmtInput(this)">
+  const neg = d.amount!=null && +d.amount<0;   // tc10 (D 30/11): bàn phím số điện thoại không có dấu "−" → chọn chiều bằng ô riêng
+  openModal(X('Số dư đầu kỳ')+`<div style="font-size:12.5px;color:var(--text-sub);margin-top:6px">Số dư từ sổ cũ mang sang.</div>
+    <label>Tình trạng</label><select id="dk-sign"><option value="1"${neg?'':' selected'}>💰 Tôi đang GIỮ tiền của công ty</option><option value="-1"${neg?' selected':''}>🧾 Tôi đã ỨNG tiền riêng — công ty đang NỢ tôi (số âm)</option></select>
+    <label>Số tiền</label><input id="dk-amt" inputmode="numeric" value="${d.amount!=null?Math.abs(+d.amount).toLocaleString('vi-VN'):''}" oninput="fmtInput(this)">
     <label>Ghi chú</label><input id="dk-note" value="${esc(d.note||'')}" placeholder="VD: số dư sổ tay đến 30/11">
     <button class="btn" style="width:100%;margin-top:12px" onclick="saveDk()">Lưu</button>`); }
-async function saveDk(){ if(lockTs()){ toast('🔒 Sổ đã chốt — không sửa đầu kỳ'); return; } const a=amtVal($('dk-amt').value); const rec={amount:a, ts:srvNow()}; const n=$('dk-note').value.trim(); if(n) rec.note=n.slice(0,300);
+async function saveDk(){ if(lockTs()){ toast('🔒 Sổ đã chốt — không sửa đầu kỳ'); return; } const sg=$('dk-sign') && $('dk-sign').value==='-1' ? -1 : 1; const a=sg*Math.abs(amtVal($('dk-amt').value)); const rec={amount:a, ts:srvNow()}; const n=$('dk-note').value.trim(); if(n) rec.note=n.slice(0,300);
   try{ await db.ref('pva379/kt/'+me.uid+'/dauKy').set(rec); closeModal(); toast('✅ Đã lưu số dư đầu kỳ'); }catch(e){ toast('❌ Không lưu được: '+(e.code||e.message||'')); } }
 
 // ── GHI KHOẢN CHI ──
