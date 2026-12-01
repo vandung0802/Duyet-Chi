@@ -113,7 +113,7 @@ const firebaseConfig = {
   messagingSenderId: "366275914302",
   appId: "1:366275914302:web:c9d7aefd880fa0985c7f6f"
 };
-const APP_VERSION = '20261130-tc10';
+const APP_VERSION = '20261201-tc11';
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const $ = id => document.getElementById(id);
@@ -312,7 +312,7 @@ function toggleGrp(k){ if(tbOpen.has(k)) tbOpen.delete(k); else tbOpen.add(k); r
 function tbCard(x){ const a=actOf(x.id), closed=x.status==='closed';
   return `<div class="item" onclick="openTb('${sid(x.id)}')" style="cursor:pointer">
     <div style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0;font-weight:700;font-size:14px;word-break:break-word">${x.code?'<span style="color:var(--text-sub)">'+esc(x.code)+'</span> ':''}${esc(x.name||'')}</div><div style="white-space:nowrap;font-weight:800">${x.qty!=null&&x.qty!==''?esc(fq(x.qty))+' '+esc(x.unit||''):''}</div></div>
-    <div style="font-size:12px;color:var(--text-sub);margin-top:2px">${closed?'⚫ '+esc((TB_END[(x.end||{}).type]||'Đã kết thúc')):TB_COND[condOf(x)]}${tbTab!=='loc'||closed?' · '+esc(tbLoc(x.loc,x)):''}${x.kind==='thue'?' · 📥 thuê của '+esc(x.from||'?'):''}${x.keeper?' · 👤 '+esc(x.keeper):''}</div>
+    <div style="font-size:12px;color:var(--text-sub);margin-top:2px">${closed?'⚫ '+esc((TB_END[(x.end||{}).type]||'Đã kết thúc')):TB_COND[condOf(x)]}${tbTab!=='loc'||closed?' · '+esc(tbLoc(x.loc,x)):''}${x.grp==='vp'?' · '+(x.vpCat==='xe'?'🚗 xe văn phòng':'💻 TB văn phòng'):''}${x.kind==='thue'?' · 📥 thuê của '+esc(x.from||'?'):''}${x.keeper?' · 👤 '+esc(x.keeper):''}</div>
     ${a?`<div style="font-size:12px;font-weight:800;margin-top:4px;color:${a.rej?'#64748b':a.ok2?'var(--green)':'var(--red)'}">${a.rej?'✖ bị từ chối':a.ok2?'✅ đủ 2 bên — đang cập nhật':a.side==='kt'?'🔴 Kế toán đã bấm — chờ bạn xác nhận':'🔴 Đã bấm — chờ kế toán'}</div>`:''}</div>`; }
 function renderTb(){
   if($('app').hidden || tab!=='tb') return;
@@ -334,12 +334,12 @@ function renderTb(){
   L.sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),'vi',{numeric:true}) || String(a.name||'').localeCompare(String(b.name||''),'vi'));
   if(!L.length){ $('tb-list').innerHTML='<div class="card"><div class="cb" style="text-align:center;color:var(--text-sub);font-size:13px;padding:22px">Không có máy, thiết bị nào'+(q||tbCond!=='all'?' khớp bộ lọc':'')+'</div></div>'; return; }
   if(q || tbTab!=='loc' || tbCond==='closed'){ $('tb-list').innerHTML=`<div style="font-size:12px;color:var(--text-sub);margin:0 4px 6px">${L.length} dòng · bấm vào máy để xem chi tiết</div><div class="card">`+L.map(tbCard).join('')+'</div>'; return; }
-  // gom theo vị trí: Kho → công trình (theo danh sách) → VP công ty → VP Hà Nội → Chưa rõ → nhóm Máy, TB văn phòng
-  const G={}; L.forEach(x=>{ const k=(x.grp==='vp' && x.kind!=='thue') ? '__grpvp' : (x.loc||'__chuaro'); (G[k]=G[k]||[]).push(x); });
-  const rank=k=> k==='__kho'?-1 : k==='__grpvp'?9e6 : k==='__vpct'?8e6 : k==='__vphn'?8e6+1 : k==='__chuaro'?8e6+2 : (sites.indexOf(k)>=0?sites.indexOf(k):5e6);
+  // gom theo VỊ TRÍ thật: Kho → công trình (theo danh sách) → Văn phòng công ty → VP Hà Nội → Chưa rõ (tc11, D 01/12: bỏ nhóm Máy, TB văn phòng)
+  const G={}; L.forEach(x=>{ const k=x.loc||'__chuaro'; (G[k]=G[k]||[]).push(x); });
+  const rank=k=> k==='__kho'?-1 : k==='__vpct'?8e6 : k==='__vphn'?8e6+1 : k==='__chuaro'?8e6+2 : (sites.indexOf(k)>=0?sites.indexOf(k):5e6);
   const keys=Object.keys(G).sort((a,b)=>rank(a)-rank(b) || a.localeCompare(b,'vi'));
   $('tb-list').innerHTML=`<div style="font-size:12px;color:var(--text-sub);margin:0 4px 6px">${L.length} dòng · bấm tên nơi để xổ danh sách</div>`+keys.map(k=>{ const arr=G[k], open=tbOpen.has(k), pend=arr.filter(x=>actOf(x.id)).length;
-    return `<div class="card" style="margin-bottom:8px;${k==='__kho'?'background:#fff7ed':''}"><div class="cb" style="padding:10px 12px;cursor:pointer" onclick="toggleGrp('${k.replace(/[\\'"]/g,'')}')"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="font-size:14px;min-width:0;word-break:break-word">${open?'▾':'▸'} ${k==='__grpvp'?'🏢 Máy, TB văn phòng':esc(tbLoc(k))}</b><span style="font-size:12px;color:var(--text-sub);white-space:nowrap">${arr.length} dòng${pend?' · <b style="color:var(--red)">'+pend+' chờ</b>':''}</span></div></div>${open?'<div style="border-top:1px solid var(--border)">'+arr.map(tbCard).join('')+'</div>':''}</div>`; }).join('');
+    return `<div class="card" style="margin-bottom:8px;${k==='__kho'?'background:#fff7ed':''}"><div class="cb" style="padding:10px 12px;cursor:pointer" onclick="toggleGrp('${k.replace(/[\\'"]/g,'')}')"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="font-size:14px;min-width:0;word-break:break-word">${open?'▾':'▸'} ${esc(tbLoc(k))}</b><span style="font-size:12px;color:var(--text-sub);white-space:nowrap">${arr.length} dòng${pend?' · <b style="color:var(--red)">'+pend+' chờ</b>':''}</span></div></div>${open?'<div style="border-top:1px solid var(--border)">'+arr.map(tbCard).join('')+'</div>':''}</div>`; }).join('');
 }
 function openTb(id){
   const x=(tbItems||{})[id]; if(!x){ toast('Máy không còn'); return; } const a=actOf(id), solo=tbSolo(x), closed=x.status==='closed';

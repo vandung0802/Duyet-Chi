@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v99 + TC CT tc11 (D 01/12/2026 "điều chuyển xe bán tải từ máy thiết bị văn phòng sang VP HN mà không thấy nhảy sang mục VP HN" → "bỏ nhóm máy TB văn phòng, sẽ có VP HN và văn phòng công ty thôi" + "khi thêm thiết bị, mục thuộc loại chỉ có máy thiết bị công ty hoặc máy thuê")
+- Lỗi cũ (v76): máy có `grp:'vp'` luôn bị gom vào nhóm "🏢 Máy, TB văn phòng" bất kể vị trí → điều chuyển (đổi `loc`) không làm máy đổi nhóm.
+- Nay danh sách tab đầu xếp THEO VỊ TRÍ (`loc`): Kho → công trình → 🏢 Văn phòng công ty → 🏢 VP Hà Nội → Chưa rõ → Đã kết thúc; Văn phòng công ty + VP Hà Nội luôn hiện (kể cả trống, có nút "➕ Thêm máy, thiết bị ở đây"). Mỗi nhóm chia "Máy, TB công ty" / "Máy, TB đi thuê". App TC CT tc11 cũng xếp theo vị trí, thẻ máy cũ có `grp vp` ghi thêm nhãn "🚗 xe văn phòng / 💻 TB văn phòng".
+- Form thêm máy: bỏ ô "Thuộc" (công trình / văn phòng máy / văn phòng xe); thay bằng **Thuộc loại** `#tb-kindsel`: 🏗 Máy, thiết bị công ty / 📥 Máy, thiết bị đi thuê (chỉ khi thêm mới; đổi → `_tbKindSwitch` vẽ lại form loại đó, giữ chữ đã gõ). Máy mới không còn gắn `grp`; máy cũ giữ nguyên `grp` (không ảnh hưởng gì). Sửa chữa máy ở Văn phòng công ty / VP Hà Nội vẫn tính "Chung công ty" (không phải công trình); kế toán làm một mình (`_tbSolo` theo vị trí) như cũ.
+- Thử: smoke47 viết lại (8 mục); smoke44 / 54 sửa theo.
+
 ## v98 (D 30/11/2026 "trong phiếu đề xuất của kế hoạch đang thiếu mục loại chi phí nên không nhập vào tạm ứng được")
 - Form phiếu P.KH: ô cũ ghi nhầm "Loại chi phí" thực ra là công trình → đổi nhãn "Công trình"; thêm ô **Loại chi phí** `#kh-inp-ctype`: 📐 Chi phí P.Kế hoạch (mặc định, không ghi `costType`) / 💼 Tạm ứng — tiền vào sổ thu chi.
 - Chọn Tạm ứng → ô người nhận `#kh-inp-adv` (danh bạ `ktDir`, mặc định chính mình nếu có sổ) — bắt buộc chọn. Lưu `costType:'tamung'`, `advUid`, `advPerson` trên phiếu `kh…`.
