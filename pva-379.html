@@ -2101,7 +2101,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261201-v99';
+const APP_VERSION = '20261201-v100';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -4973,7 +4973,7 @@ function renderApproveRow(p){
     // v39 (D yêu cầu 24/09): người đề xuất / phụ trách vật tư thấy HẾT nút ngay trên thẻ, không phải mở menu ⋯
     const _prf=Array.isArray(p.proofImages)?p.proofImages:(p.proofB64?[p.proofB64]:[]);
     if(_prf.length) parts.push(renderBtnShare(p)); // chia sẻ ảnh chuyển tiền vào Zalo
-    if(_canEditDelete(p)){
+    if(_isApprover() || _ownPending(p)){   // v100: người lập chỉ sửa / xoá khi CHƯA duyệt
       parts.push(`<button class="approve-box ab-act-btn ab-act-edit" onclick="openEditProposal('${sid(p.id)}')" title="Sửa đề xuất / ghi ý kiến">✏️ Sửa</button>`);
       parts.push(`<button class="approve-box ab-act-btn ab-act-danger" onclick="del('${sid(p.id)}')" title="Xoá đề xuất">🗑 Xoá</button>`);
     }
@@ -5954,6 +5954,9 @@ function _isMyProposal(p){
 // (phiếu đã duyệt/đã chuyển vẫn Chỉ CT xoá). D/H mở khung Sửa chỉ để GHI Ý KIẾN, không đổi nội dung.
 function _canEditDelete(p){ return (_isMyProposal(p) && !!p.createdByUid) || _isApprover(); }   // v27: + Hiền   // rà soát 22/11: phiếu cũ (không createdByUid) luật chỉ cho Dũng
 function _canOpenEdit(p){ return (_isMyProposal(p) && !!p.createdByUid) || currentRole==='dung' || currentRole==='hien'; }
+// v100 (D 01/12 "món nào người đó đề xuất thì người đó sửa và xoá được khi chưa duyệt"): chưa có dấu duyệt nào, chưa chuyển đồng nào
+function _pNoApproval(p){ return !!p && !p.approvedD && !p.approvedH && !(Array.isArray(p.approvedDHistory) && p.approvedDHistory.length) && !(Array.isArray(p.approvedHHistory) && p.approvedHHistory.length) && !(Array.isArray(p.transfers) && p.transfers.length) && !(getTotalTransferred(p)>0); }
+function _ownPending(p){ return !!(p && p.createdByUid && _isMyProposal(p) && _pNoApproval(p)); }
 // Nhật ký sửa trên từng phiếu / vật tư / hợp đồng: {ts, by, byName, what} — thêm vào, không sửa không xoá (luật máy chủ khoá).
 function logEdit(rec, what){
   if(!rec || !what) return;
@@ -5975,6 +5978,11 @@ function del(id, opts){
   // v77 BẢO MẬT: phiếu ĐÃ có D/GĐ duyệt → Chỉ CT xóa được (máy chủ cũng chặn — khớp luật mới)
   const _frozenDel = p && !!(p.approvedD || p.approvedH || (Array.isArray(p.approvedDHistory)&&p.approvedDHistory.length) || (Array.isArray(p.approvedHHistory)&&p.approvedHHistory.length));
   if(_frozenDel && !_isApprover()){ showToast('🔒 Phiếu đã được duyệt — chỉ CT / GĐ mới xóa được'); return; }   // v27
+  if(!_isApprover() && p && _ownPending(p)){   // v100: phiếu của mình, chưa ai duyệt → xoá thẳng (vào thùng rác)
+    if(!confirm('Xoá đề xuất của bạn (chưa duyệt)? Phiếu vào Thùng rác — CT khôi phục được.')) return;
+    const {imgB64, proofB64, ...rest} = p; moveToTrash('proposals', id, rest);
+    if(p.costType==='tamung'){ try{ syncAdvDeleteToSheet(id); }catch(e){} }
+    proposals = proposals.filter(x=>x.id!==id); save(); syncDeleteToSheet(id); renderAll(); showToast('🗑 Đã xoá đề xuất'); return; }
   if(!_isApprover()){ requestDelete('p', id, p ? ((p.kind==='kh'?'P.KH · ':p.kind==='salary'?'Lương · '+(p.person||'')+' · ':'')+(p.desc||'')+(p.site?' ('+p.site+')':'')) : id, p ? getOfficialApprovedAmount(p)||p.amount : 0); return; }   // v43; v51: chờ GĐ / CT
   const _kq = (p && p.costType==='kyquy' && typeof cashflow!=='undefined') ? cashflow.filter(r=>r.fromProposal===id) : [];
   if(!force && !confirm(_kq.length
@@ -6617,6 +6625,7 @@ function openEditProposal(id){
   if(!p) return;
   // v135: chỉ người tạo phiếu hoặc D/H/T mới mở sửa được (chống sửa đề xuất của nhau ở phòng Kế hoạch)
   if(!_canOpenEdit(p)){ showToast('🔒 Chỉ người lập phiếu sửa được; H ghi ý kiến'); return; }
+  if(!_isApprover() && currentRole!=='thuquy' && !_pNoApproval(p)){ showToast('🔒 Phiếu đã được duyệt — người lập không sửa được nữa'); return; }   // v100
   editingProposalId = id;
 
   // Đổ danh sách người đề xuất / công trường vào 2 ô select (giống màn Thêm mới)
