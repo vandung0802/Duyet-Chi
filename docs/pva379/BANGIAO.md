@@ -55,6 +55,13 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v100 (D 01/12/2026 "món nào người đó đề xuất thì người đó sửa và xoá được khi chưa duyệt")
+- `_pNoApproval(p)` (chưa có approvedD / approvedH / lịch sử duyệt, chưa chuyển đồng nào), `_ownPending(p)` = phiếu của mình (theo `createdByUid`) + chưa duyệt.
+- Thẻ phiếu (người không phải CT / GĐ / thủ quỹ): ✏️ Sửa + 🗑 Xoá chỉ hiện khi `_ownPending` (trước: hiện cả khi đã duyệt). `openEditProposal`: người lập mở phiếu đã duyệt → chặn "Phiếu đã được duyệt — người lập không sửa được nữa".
+- `del()`: phiếu của mình chưa duyệt → xoá THẲNG (vào Thùng rác `trash/proposals`, kể cả phiếu P.KH), không còn phải gửi đề nghị xoá. Phiếu đã duyệt: như cũ (người lập không xoá được; CT / GĐ xoá).
+- Luật: `proposals/$id` + `khProposals/$id` xoá cả phiếu thêm điều kiện người lập (`createdByUid` = mình) khi chưa có `approvedD` / `approvedH` / `approvedDHistory` / `approvedHHistory` / `transfers` (thay luật v41 / v43 / v51 "chủ phiếu phải đề nghị"); `trash/proposals/$id` người lập bỏ vào được phiếu của chính mình (`rec/createdByUid` + `deletedBy` = mình).
+- Thử: smoke65 (12 mục); test-pva-rules 223/223 (đổi 2 mục cũ v43 / v51, thêm 2); smoke23 sửa cách bắt thông báo.
+
 ## v99 + TC CT tc11 (D 01/12/2026 "điều chuyển xe bán tải từ máy thiết bị văn phòng sang VP HN mà không thấy nhảy sang mục VP HN" → "bỏ nhóm máy TB văn phòng, sẽ có VP HN và văn phòng công ty thôi" + "khi thêm thiết bị, mục thuộc loại chỉ có máy thiết bị công ty hoặc máy thuê")
 - Lỗi cũ (v76): máy có `grp:'vp'` luôn bị gom vào nhóm "🏢 Máy, TB văn phòng" bất kể vị trí → điều chuyển (đổi `loc`) không làm máy đổi nhóm.
 - Nay danh sách tab đầu xếp THEO VỊ TRÍ (`loc`): Kho → công trình → 🏢 Văn phòng công ty → 🏢 VP Hà Nội → Chưa rõ → Đã kết thúc; Văn phòng công ty + VP Hà Nội luôn hiện (kể cả trống, có nút "➕ Thêm máy, thiết bị ở đây"). Mỗi nhóm chia "Máy, TB công ty" / "Máy, TB đi thuê". App TC CT tc11 cũng xếp theo vị trí, thẻ máy cũ có `grp vp` ghi thêm nhãn "🚗 xe văn phòng / 💻 TB văn phòng".
