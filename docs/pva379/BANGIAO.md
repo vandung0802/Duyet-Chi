@@ -55,6 +55,11 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v101 (D 01/12/2026 "ở phần vay, khi thống kê các khoản làm thành các mục: khoản vay (cá nhân + ngân hàng mới), phí và lãi ngân hàng, khoản cũ (cá nhân + ngân hàng); bấm vào mới xổ ra; mỗi mục có tổng; tìm kiếm vẫn như cũ")
+- Tab Vay: dưới ô tìm có 3 thẻ mục (đóng sẵn, bấm để xổ / thu — `_loanOpen`, `_loanSecToggle`, `_loanSecSet`): 💰 Khoản vay (khoản vay mới, tổng: số khoản · còn nợ) · 🏦 Phí và lãi ngân hàng (`bankpay`: phí + lãi, trả gốc khoản vay cũ không nhập sổ) · 📜 Khoản cũ (`old:true`, số khoản · còn nợ). Khung cảnh báo trả nợ mồ côi đưa lên trên các mục.
+- Ô tìm + lọc như cũ; có chữ tìm thì mục nào có kết quả tự mở; ô tìm lọc thêm mục Phí và lãi (theo ngân hàng / nội dung / người ghi).
+- Thử: smoke66 (9 mục); smoke31 / 33 / 35 / 39 / 59 vẫn đạt.
+
 ## v100 (D 01/12/2026 "món nào người đó đề xuất thì người đó sửa và xoá được khi chưa duyệt")
 - `_pNoApproval(p)` (chưa có approvedD / approvedH / lịch sử duyệt, chưa chuyển đồng nào), `_ownPending(p)` = phiếu của mình (theo `createdByUid`) + chưa duyệt.
 - Thẻ phiếu (người không phải CT / GĐ / thủ quỹ): ✏️ Sửa + 🗑 Xoá chỉ hiện khi `_ownPending` (trước: hiện cả khi đã duyệt). `openEditProposal`: người lập mở phiếu đã duyệt → chặn "Phiếu đã được duyệt — người lập không sửa được nữa".
