@@ -1481,11 +1481,13 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
         <option value="due">Sắp / quá hạn</option>
       </select>
     </div>
-    <div id="loan-sum" style="display:none;font-size:12.5px;font-weight:700;color:var(--text);margin:0 2px 8px"></div>
-    <div id="cash-loan-list"></div>
     <div id="cash-orphan-wrap" style="display:none;margin:0 0 10px"></div>
-    <div id="cash-bankpay-wrap" style="display:none;margin:0 0 14px"><div style="font-size:13px;font-weight:900;color:#0369a1;margin:0 2px 6px">🏦 TRẢ NGÂN HÀNG — KHOẢN VAY CŨ KHÔNG NHẬP SỔ</div><div id="bankpay-sum" style="font-size:12.5px;font-weight:700;color:var(--text);margin:0 2px 8px"></div><div id="cash-bankpay-list"></div></div>
-    <div id="cash-oldloan-wrap" style="display:none;margin-top:14px"><div style="font-size:13px;font-weight:900;color:#9a3412;margin:0 2px 6px">📜 NỢ TỒN ĐỌNG CŨ (trước sổ mới)</div><div id="oldloan-sum" style="font-size:12.5px;font-weight:700;color:var(--text);margin:0 2px 8px"></div><div id="cash-oldloan-list"></div></div>
+    <!-- v101 (D 01/12): tab Vay gom 3 mục bấm để xổ, mỗi mục có tổng -->
+    <div class="card" id="lsec-new" style="margin-bottom:8px"><div class="card-body" style="padding:10px 12px;cursor:pointer" onclick="_loanSecToggle('new')"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b id="lsec-new-t" style="font-size:14px;color:var(--text);min-width:0">▸ 💰 Khoản vay (cá nhân + ngân hàng)</b><span id="lsec-new-s" style="font-size:12.5px;font-weight:800;white-space:nowrap;text-align:right"></span></div></div><div id="lsec-new-b" style="display:none;padding:0 8px 8px">
+      <div id="loan-sum" style="display:none;font-size:12.5px;font-weight:700;color:var(--text);margin:0 2px 8px"></div>
+      <div id="cash-loan-list"></div></div></div>
+    <div class="card" id="cash-bankpay-wrap" style="display:none;margin-bottom:8px"><div class="card-body" style="padding:10px 12px;cursor:pointer" onclick="_loanSecToggle('fee')"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b id="lsec-fee-t" style="font-size:14px;color:#0369a1;min-width:0">▸ 🏦 Phí và lãi ngân hàng</b><span id="lsec-fee-s" style="font-size:12.5px;font-weight:800;white-space:nowrap;text-align:right"></span></div></div><div id="lsec-fee-b" style="display:none;padding:0 8px 8px"><div style="font-size:11.5px;color:var(--text-sub);margin:0 2px 6px">Phí, lãi ngân hàng và trả gốc khoản vay cũ không nhập sổ — trừ thẳng tài khoản.</div><div id="bankpay-sum" style="font-size:12.5px;font-weight:700;color:var(--text);margin:0 2px 8px"></div><div id="cash-bankpay-list"></div></div></div>
+    <div class="card" id="cash-oldloan-wrap" style="display:none;margin-bottom:8px"><div class="card-body" style="padding:10px 12px;cursor:pointer" onclick="_loanSecToggle('old')"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b id="lsec-old-t" style="font-size:14px;color:#9a3412;min-width:0">▸ 📜 Khoản cũ (cá nhân + ngân hàng, trước sổ mới)</b><span id="lsec-old-s" style="font-size:12.5px;font-weight:800;white-space:nowrap;text-align:right"></span></div></div><div id="lsec-old-b" style="display:none;padding:0 8px 8px"><div id="oldloan-sum" style="font-size:12.5px;font-weight:700;color:var(--text);margin:0 2px 8px"></div><div id="cash-oldloan-list"></div></div></div>
   </div>
 
   <!-- Tab con: TẠM ỨNG (v43) -->
@@ -2101,7 +2103,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261201-v100';
+const APP_VERSION = '20261201-v101';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -16102,6 +16104,12 @@ async function saveBankBalance(a){
 
 
 // ══ v41: VAY / TRẢ NỢ / CHUYỂN NỘI BỘ (D chốt 25/09/2026) ══
+// v101 (D 01/12 "ở phần vay thống kê thành các mục: khoản vay, phí và lãi ngân hàng, khoản cũ; bấm vào mới xổ ra; mỗi mục có tổng; tìm kiếm vẫn như cũ")
+const _loanOpen = new Set();
+function _loanSecToggle(k){ if(_loanOpen.has(k)) _loanOpen.delete(k); else _loanOpen.add(k); renderLoanList(); }
+function _loanSecSet(k, title, sumHtml, hasMatch){ const q=((document.getElementById('loan-search')||{}).value||'').trim(); const open=_loanOpen.has(k) || (q && hasMatch);
+  const t=document.getElementById('lsec-'+k+'-t'), sm=document.getElementById('lsec-'+k+'-s'), b=document.getElementById('lsec-'+k+'-b');
+  if(t) t.textContent=(open?'▾ ':'▸ ')+title; if(sm) sm.innerHTML=sumHtml||''; if(b) b.style.display=open?'block':'none'; }
 function renderLoanList(){
   const el = document.getElementById('cash-loan-list'); if(!el) return;
   // v35 (D 27/11): khoản CHƯA trả xong lên trước (mới → cũ), khoản đã trả hết gốc xuống dưới — cho dễ tìm
@@ -16132,6 +16140,7 @@ function renderLoanList(){
       sumEl.style.display='block'; }
     else sumEl.style.display='none';
   }
+  { const owe=loans.reduce((t,l)=>t+Math.max(0,loanLeft(l)),0); _loanSecSet('new', '💰 Khoản vay (cá nhân + ngân hàng)', allLoans.length ? `${loans.length} khoản · <span style="color:#b91c1c">còn nợ ${fmtVND(owe)}</span>` : '<span style="color:var(--text-sub)">chưa có</span>', loans.length>0); }   // v101
   if(!allLoans.length){ el.innerHTML = '<div class="card"><div class="card-body" style="padding:20px;text-align:center;color:var(--text-sub);font-size:13px">Chưa có khoản vay nào trong sổ mới</div></div>'; return; }
   if(!loans.length){ el.innerHTML = '<div class="card"><div class="card-body" style="padding:20px;text-align:center;color:var(--text-sub);font-size:13px">Không có khoản vay nào khớp — thử bỏ bớt chữ tìm hoặc chọn "Tất cả"</div></div>'; return; }
   el.innerHTML = loans.map(_loanCardHtml).join('');
@@ -16183,6 +16192,7 @@ function renderOldLoans(olds){
   });
   const ids=new Set(shown.map(l=>l.id)), owe=shown.reduce((t,l)=>t+Math.max(0,loanLeft(l)),0), no=shown.reduce((t,l)=>t+(parseFloat(l.amount)||0),0), goc=shown.reduce((t,l)=>t+loanRepaid(l).g,0);
   const pend=cashflow.filter(r=>repayPending(r) && ids.has(r.loanId)).reduce((t,r)=>t+(parseFloat(r.principal)||0),0);
+  _loanSecSet('old', '📜 Khoản cũ (cá nhân + ngân hàng, trước sổ mới)', `${shown.length} khoản · <span style="color:#9a3412">còn nợ ${fmtVND(owe)}</span>`, shown.length>0);   // v101
   if(sumEl) sumEl.innerHTML=`<div>${shown.length} khoản · nợ cũ ghi nhận ${fmtVND(no)} · đã trả gốc ${fmtVND(goc)}</div><div style="font-size:15px;font-weight:900;color:#9a3412;margin-top:2px">Còn nợ cũ ${fmtVND(owe)}</div>`+(pend>0?`<div style="font-size:11.5px;font-weight:700;color:#b45309;margin-top:2px">⏳ ${fmtVND(pend)} trả nợ đang chờ GĐ duyệt</div>`:'');
   el.innerHTML = shown.length ? shown.map(_loanCardHtml).join('') : '<div class="card"><div class="card-body" style="padding:14px;text-align:center;color:var(--text-sub);font-size:13px">Không có khoản nợ cũ nào khớp bộ lọc</div></div>';
 }
@@ -16449,9 +16459,14 @@ async function submitBankPay(){
 }
 function renderBankPays(){
   const wrap=document.getElementById('cash-bankpay-wrap'), el=document.getElementById('cash-bankpay-list'), sumEl=document.getElementById('bankpay-sum'); if(!wrap||!el) return;
-  const arr = cashflow.filter(r=>r.type==='bankpay').sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.ts||0)-(a.ts||0));
-  if(!arr.length){ wrap.style.display='none'; return; }
+  const all = cashflow.filter(r=>r.type==='bankpay').sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.ts||0)-(a.ts||0));
+  if(!all.length){ wrap.style.display='none'; return; }
   wrap.style.display='block';
+  const _q=_mnNorm((document.getElementById('loan-search')||{}).value||'').trim();   // v101: ô tìm lọc cả mục này
+  const arr = _q ? all.filter(r=>_mnNorm([r.bank,r.desc,r.byName].join(' ')).indexOf(_q)>=0) : all;
+  { const N0=v=>parseFloat(v)||0, g0=arr.filter(r=>r.kind!=='laiphi').reduce((a,r)=>a+N0(r.amount),0), l0=arr.filter(r=>r.kind==='laiphi').reduce((a,r)=>a+N0(r.amount),0);
+    _loanSecSet('fee', '🏦 Phí và lãi ngân hàng', `<span style="color:#b45309">phí + lãi ${fmtVND(l0)}</span>${g0?`<div style="font-size:11px;color:#0369a1">trả gốc ${fmtVND(g0)}</div>`:''}`, arr.length>0); }
+  if(!arr.length){ el.innerHTML='<div class="card"><div class="card-body" style="padding:14px;text-align:center;color:var(--text-sub);font-size:13px">Không có khoản nào khớp chữ tìm</div></div>'; if(sumEl) sumEl.innerHTML=''; return; }
   const N=v=>parseFloat(v)||0, goc=arr.filter(r=>r.kind!=='laiphi').reduce((a,r)=>a+N(r.amount),0), lai=arr.filter(r=>r.kind==='laiphi').reduce((a,r)=>a+N(r.amount),0);
   const byBank={}; arr.forEach(r=>{ const k=r.bank||'(chưa ghi NH)'; const o=byBank[k]||(byBank[k]={goc:0,lai:0}); if(r.kind==='laiphi') o.lai+=N(r.amount); else o.goc+=N(r.amount); });
   if(sumEl) sumEl.innerHTML = `<div>${arr.length} lần · <span style="color:#0369a1">gốc ${fmtVND(goc)}</span> · <span style="color:#b45309">phí + lãi ${fmtVND(lai)}</span></div>`
