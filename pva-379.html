@@ -2105,7 +2105,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261202-v103';
+const APP_VERSION = '20261202-v104';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -2974,7 +2974,8 @@ async function cancelOtp(){
 
 // ── ONLINE PRESENCE ──
 function trackOnline(uid, name, role){
-  if(trackOnline._uid===uid) return; trackOnline._uid = uid;   // v62: chỉ chạy 1 lần / tài khoản (trước đây 2-3 setInterval + listener trùng)
+  if(trackOnline._uid===uid){ if(name && name!=='undefined' && name!==trackOnline._name){ trackOnline._name=name; try{ db.ref('pva379/online/'+uid+'/name').set(name).catch(()=>{}); }catch(e){} } return; }   // v104: tên đổi (vd CT sửa tên) → cập nhật danh sách đang online
+  trackOnline._uid = uid; trackOnline._name = name;   // v62: chỉ chạy 1 lần / tài khoản (trước đây 2-3 setInterval + listener trùng)
   const ref = db.ref('pva379/online/'+uid);
   const ROLE_LABEL = {dung:'CT',hien:'GĐ',thuquy:'Thủ quỹ',vattu:'Vật tư',ketoan:'Kế toán',other:'Khác'};
   const displayName = (name && name !== 'undefined') ? name : (ROLE_LABEL[role] || role || 'Ẩn danh');
@@ -8779,11 +8780,17 @@ function _nameSyncBuild(uid, oldList, newName, up, cnt){
     if(p.costType==='tamung' && ((p.advUid===uid && p.advPerson && _nmT(p.advPerson)!==nn) || (!p.advUid && olds.size && olds.has(_nmT(p.advPerson))))){ up[base+'/advPerson']=nn; ch=true; }
     if(ch) cnt.p++; });
   if((ktDir||{})[uid] && _nmT(ktDir[uid])!==nn){ up['pva379/ktDir/'+uid]=nn; cnt.k++; }
+  // v104 (D 02/12 "đổi tên Trang nhưng một số chỗ vẫn chưa đổi"): tên NGƯỜI GHI gắn theo mã tài khoản — khoản sổ quỹ, bảo lãnh, máy / thiết bị
+  (cashflow||[]).forEach(r=>{ if(r && r.id && r.by===uid && r.byName!=null && _nmT(r.byName)!==nn){ up['pva379/cashflow/'+r.id+'/byName']=nn; cnt.c=(cnt.c||0)+1; } });
+  Object.keys(baoLanh||{}).forEach(k=>{ const b=baoLanh[k]; if(b && b.by===uid && b.byName!=null && _nmT(b.byName)!==nn){ up['pva379/baoLanh/'+k+'/byName']=nn; cnt.c=(cnt.c||0)+1; } });
+  Object.keys(tbItems||{}).forEach(k=>{ const x=tbItems[k]; if(x && x.by===uid && x.byName!=null && _nmT(x.byName)!==nn){ up['pva379/tb/items/'+k+'/byName']=nn; cnt.c=(cnt.c||0)+1; } });
   return olds;
 }
 // jobs: [{uid, olds:[...], name}] — quiet: gọi từ đổi tên một người (hỏi một câu gọn)
+async function _tbReadyWait(){ try{ _tbListen(); }catch(e){} for(let i=0;i<20 && !_tbLoaded;i++) await new Promise(r=>setTimeout(r,200)); }   // v104: cần danh sách máy để đổi tên người ghi
 async function _nameSyncRun(jobs, quiet){
   if(currentRole!=='dung' || _chuaTaiXong()) return false;
+  await _tbReadyWait();
   const up={}, cnt={p:0, k:0, l:0}, allOld=new Map();
   jobs.forEach(j=>{ const o=_nameSyncBuild(j.uid, j.olds, j.name, up, cnt); o.forEach(x=>allOld.set(x, _nmT(j.name))); });
   // danh sách người đề xuất
@@ -8792,19 +8799,23 @@ async function _nameSyncRun(jobs, quiet){
   jobs.forEach(j=>{ if(!nl.some(y=>_nmT(y)===_nmT(j.name)) && pl.some(n=>allOld.get(_nmT(n))===_nmT(j.name))) nl.push(_nmT(j.name)); });
   if(chg){ up['pva379/meta/persons']=nl; cnt.l=1; }
   if(!Object.keys(up).length){ if(!quiet) showToast('Không có gì cần đồng bộ'); return false; }
-  const msg=[cnt.p?cnt.p+' phiếu':'', cnt.k?cnt.k+' sổ thu chi':'', cnt.l?'danh sách người đề xuất':''].filter(Boolean).join(', ');
+  const msg=[cnt.p?cnt.p+' phiếu':'', cnt.c?cnt.c+' khoản sổ quỹ / bảo lãnh / thiết bị (tên người ghi)':'', cnt.k?cnt.k+' sổ thu chi':'', cnt.l?'danh sách người đề xuất':''].filter(Boolean).join(', ');
   if(!confirm((quiet?'Đổi luôn tên cũ trên ':'Đồng bộ tên trên ')+msg+'?\n\nChỉ đổi TÊN — số tiền, dấu duyệt giữ nguyên.')) return false;
   try{ await db.ref().update(up); }catch(e){ showToast('❌ Không đồng bộ được: '+(e.code||e.message||'')+' — chưa có gì bị đổi'); return false; }
   // cập nhật bản trên máy
   Object.keys(up).forEach(k=>{ const m=k.match(/^pva379\/(?:khProposals|proposals)\/([^/]+)\/(person|createdBy|advPerson|contentSnapshot\/person)$/); if(!m) return; const p=(proposals||[]).find(x=>String(x.id)===m[1]); if(!p) return;
     if(m[2]==='contentSnapshot/person'){ if(p.contentSnapshot) p.contentSnapshot.person=up[k]; } else p[m[2]]=up[k]; try{ _cardCache.delete(p.id); }catch(e){} });
   Object.keys(up).forEach(k=>{ const m=k.match(/^pva379\/ktDir\/(.+)$/); if(m) ktDir[m[1]]=up[k]; });
+  Object.keys(up).forEach(k=>{ let m=k.match(/^pva379\/cashflow\/([^/]+)\/byName$/); if(m){ const r=(cashflow||[]).find(x=>x.id===m[1]); if(r) r.byName=up[k]; return; }
+    m=k.match(/^pva379\/baoLanh\/([^/]+)\/byName$/); if(m && baoLanh[m[1]]){ baoLanh[m[1]].byName=up[k]; return; }
+    m=k.match(/^pva379\/tb\/items\/([^/]+)\/byName$/); if(m && tbItems[m[1]]) tbItems[m[1]].byName=up[k]; });
   if(up['pva379/meta/persons']) persons=up['pva379/meta/persons'];
   try{ save(); }catch(e){} try{ renderAll(); }catch(e){}
   showToast('✅ Đã đồng bộ tên: '+msg); return true;
 }
 async function openNameSync(){
   if(currentRole!=='dung' || _chuaTaiXong()) return;
+  await _tbReadyWait();
   let R={}; try{ R=(await db.ref('pva379/userRoles').get()).val()||{}; }catch(e){ showToast('❌ Không đọc được danh sách tài khoản'); return; }
   const cur={}; Object.keys(R).forEach(u=>{ const n=_nmT((R[u]||{}).name); if(n) cur[u]=n; });
   const taken=new Set(Object.values(cur).map(x=>_cuFold(x)));
@@ -8812,6 +8823,7 @@ async function openNameSync(){
   Object.keys(cur).forEach(u=>{ const nn=cur[u], C=new Map(); const add=n=>{ n=_nmT(n); if(!n || n===nn || taken.has(_cuFold(n))) return; C.set(n,(C.get(n)||0)+1); };
     (proposals||[]).forEach(p=>{ if(!p) return; if(p.createdByUid===u){ if(p.kind!=='salary') add(p.person); add(p.createdBy); } if(p.costType==='tamung' && p.advUid===u) add(p.advPerson); });
     if((ktDir||{})[u]) add(ktDir[u]);
+    (cashflow||[]).forEach(r=>{ if(r && r.by===u) add(r.byName); }); Object.values(baoLanh||{}).forEach(b=>{ if(b && b.by===u) add(b.byName); }); Object.values(tbItems||{}).forEach(x=>{ if(x && x.by===u) add(x.byName); });   // v104
     if(C.size) rows.push({u, nn, C}); });
   const old=document.getElementById('ns-ov'); if(old) old.remove();
   const ov=document.createElement('div'); ov.id='ns-ov'; ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto';
