@@ -55,6 +55,17 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v106 (D 02/12/2026 "làm google sheets app này cho tôi")
+- Hạ tầng Sheet đã có từ trước (mẫu Apps Script nhúng trong `copyScript()`, gửi JSONP / fetch có xác nhận v87, đối chiếu hằng ngày máy CT / thủ quỹ). v106 bổ sung cho khớp dữ liệu hiện tại:
+  - Bảng "Tổng hợp đề xuất": thêm cột 19 **Loại chi phí** (`_sheetCtype` = nhãn `COST_TYPES`, trống loại → Công trường) + cột 20 **Người nhận tiền** (`payee`). `upsertFull` ghi 20 cột, `edit` ghi kèm nếu có tham số (mã cũ bỏ qua tham số lạ — không hỏng).
+  - "Tổng hợp Lương": cột 15 **Mục** (`muc` = Lương / Nhân công - khoán theo `_salIsNc`), cột 6 đổi tiêu đề "Nhóm / Công trình"; Sheet cũ tự thêm tiêu đề cột 15.
+  - "Chi Kế hoạch": cột 16 **Loại chi phí** (Chi phí P.KH / "Tạm ứng → sổ thu chi của <advPerson>"), cột 17 **Người nhận tiền**; Sheet cũ tự thêm tiêu đề.
+  - Đối chiếu hằng ngày (`_sheetDailyReconcile`) trước đây BỎ phiếu P.KH → nay gửi cả `syncKhToSheet` (phiếu hoạt động 60 ngày).
+  - Cài đặt (chỉ CT, khung `#admin-luongsheet-section` trong thẻ Tài khoản): nút to **"🔄 Đẩy TẤT CẢ lên Google Sheet"** (`syncAllToSheet`: phiếu chi + tạm ứng, P.KH, lương / NC, sổ quỹ, luân chuyển → đối chiếu → dựng báo cáo; 1,2 s / lệnh, hỏi xác nhận, chặn bấm 2 lần) + 4 nút lẻ (Phiếu chi / Phiếu P.KH / Lương và NC / Sổ quỹ).
+  - Thẻ "Kết nối Google Sheets": viết lại hướng dẫn tiếng Việt (Tiện ích mở rộng → Apps Script → Triển khai → Ứng dụng web · Tôi · Bất kỳ ai; đổi mã sau: Quản lý triển khai → Phiên bản mới giữ URL). Nút "Mở app" trong menu Sheet màu cam đỏ.
+- Thử: `smoke71.js` (12/12) + Apps Script chạy trên bảng giả (ghi đúng cột, gửi lại không trùng dòng).
+- Việc của D: tạo Sheet mới bằng tài khoản Google của D, dán mã, triển khai, dán URL `/exec` vào Cài đặt, bấm Đẩy TẤT CẢ, dán link xem Sheet.
+
 ## v105 (D 02/12/2026 "tab ghi lương và nhân công tách ra 2 mục, lương và nhân công riêng; lương có thể không gắn công trình, nhân công / thuê khoán bắt buộc gắn công trình để hạch toán")
 - Tab Lương và NC: mục con **💵 Lương** (`data-tab adv`) và **👷 Nhân công / khoán** (`data-tab nc`) dùng chung khung danh sách, lọc theo `_salKind` (`_salKindOk`).
 - Phiếu Nhân công = `kind:'salary'` + `salKind:'nc'` + `site` công trình BẮT BUỘC (không có Văn phòng, `_salSiteList`), `person` = nhân viên hoặc tên tổ đội gõ tay (gợi ý từ DS nhân viên + phiếu NC cũ), nội dung (hạng mục / khối lượng); có `empId` nếu tên trùng nhân viên. Form dùng chung hộp đề xuất (`openNcModal` / `saveNcFromModal`). Nhập Excel chỉ ở mục Lương.
@@ -641,7 +652,7 @@ Nguyên văn D: "ở tất cả các mục chi có thêm tên đơn vị nhận 
 - Báo cáo: ô lọc **🏢 Tất cả đơn vị nhận** (`#filter-payee`, `getFilteredProposals`) áp cho Tóm tắt / Danh sách / Đã chuyển / Chưa chuyển / Từ chối / Excel; tab con mới **🏢 Người nhận** (`renderReportPayee`): gộp theo đơn vị — số phiếu, đề xuất, đã duyệt, đã chuyển, dòng TỔNG, chạm dòng → lọc danh sách (`_payeeJump`). Chỉ phiếu chi; ứng lương / P.KH / chi riêng không gộp vào.
 - Excel: Excel tháng thêm cột cuối "Đơn vị nhận" (không đụng cột I công thức); CSV tổng hợp thêm cột sau Công trình.
 - Luật: `payee` ở `proposals/$id`, `khProposals/$id` (cùng điều kiện `site`), `cashflow/$id` (đóng băng như `desc`).
-- Chưa làm: Google Sheet chưa có cột đơn vị nhận (mẫu Apps Script cố định cột) — làm khi D nối Sheet.
+- Google Sheet cột đơn vị nhận: ĐÃ làm ở v106 (cột "Người nhận tiền").
 - Thử: luật 73/73 (+5), Chromium `smoke9` (form lưu payee, chip, tìm kiếm, bảng Người nhận, lọc, modal sửa).
 
 ## v17 (D 26/11/2026 "Cho H đủ các quyền như thủ quỹ")
