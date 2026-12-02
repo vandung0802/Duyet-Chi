@@ -55,6 +55,15 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v102 + TC CT tc12 (D 02/12/2026 "ok cả 2": trạng thái phiếu sửa chữa trên thiết bị + đồng bộ tên)
+- **Trạng thái phiếu sửa chữa**: thẻ máy hiện phiếu sửa chữa gần nhất (`_tbRepLast`: phiếu có `tbId`, không `tbPay`) — ⏳ chờ duyệt / 🟡 CT đã duyệt, chờ GĐ / ✅ đã duyệt, chờ thủ quỹ chuyển / 💸 đã chuyển một phần / 💸 đã chuyển tiền / ✖ bị từ chối (`_tbRepSt`), kèm "xem phiếu" (`jumpToProposal`).
+  - Máy kế toán / thủ quỹ / GĐ / CT tự ghi trạng thái (KHÔNG tiền) sang `pva379/tb/rep/<tbId>` = {st, t (ts phiếu), ts} (`_tbRepSync`, chạy chậm 2,5 giây sau mỗi lần dữ liệu đổi); app TC CT tc12 + người không đọc được phiếu (P.KH) hiện theo `tb/rep`. Luật `tb/rep`: kế toán (role / role2) / thủ quỹ / GĐ / CT ghi; `st` chỉ 6 giá trị.
+- **Đồng bộ tên** (`_nameSyncBuild` / `_nameSyncRun`): đổi tên cũ → tên tài khoản trên phiếu DO CHÍNH NGƯỜI ĐÓ LẬP (`person` trừ phiếu lương + `createdBy` + `contentSnapshot/person`), người nhận tạm ứng (`advUid` = người đó, hoặc phiếu tạm ứng không gắn sổ ghi đúng tên cũ), `ktDir`, danh sách người đề xuất (`meta/persons`). Phiếu đã duyệt cũng đổi tên — tiền, dấu duyệt giữ nguyên. Không đụng người nhận tiền, nhân viên lương, ghi chú.
+  - `editUserName`: sửa tên xong tự hỏi đổi luôn tên cũ trên phiếu.
+  - Cài đặt nút "🪪 Đồng bộ tên lên phiếu" (`openNameSync` / `saveNameSync`): liệt kê tên cũ còn trên phiếu của từng tài khoản (bỏ tên trùng tên tài khoản khác), đánh dấu sẵn tên là một phần của tên mới (vd "Hằng" ↔ "Phan Thị Hằng"); tên khác (phiếu lập hộ người ngoài) để trống cho CT tự chọn.
+  - Luật: `proposals.person` (CT, kèm `contentSnapshot/person` khớp), `proposals.advPerson`, `khProposals.person` / `advPerson` — CT đổi được cả khi đã duyệt.
+- Thử: smoke67 (16 mục); test-pva-rules 223/223.
+
 ## v101 (D 01/12/2026 "ở phần vay, khi thống kê các khoản làm thành các mục: khoản vay (cá nhân + ngân hàng mới), phí và lãi ngân hàng, khoản cũ (cá nhân + ngân hàng); bấm vào mới xổ ra; mỗi mục có tổng; tìm kiếm vẫn như cũ")
 - Tab Vay: dưới ô tìm có 3 thẻ mục (đóng sẵn, bấm để xổ / thu — `_loanOpen`, `_loanSecToggle`, `_loanSecSet`): 💰 Khoản vay (khoản vay mới, tổng: số khoản · còn nợ) · 🏦 Phí và lãi ngân hàng (`bankpay`: phí + lãi, trả gốc khoản vay cũ không nhập sổ) · 📜 Khoản cũ (`old:true`, số khoản · còn nợ). Khung cảnh báo trả nợ mồ côi đưa lên trên các mục.
 - Ô tìm + lọc như cũ; có chữ tìm thì mục nào có kết quả tự mở; ô tìm lọc thêm mục Phí và lãi (theo ngân hàng / nội dung / người ghi).

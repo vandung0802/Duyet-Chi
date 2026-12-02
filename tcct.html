@@ -113,7 +113,7 @@ const firebaseConfig = {
   messagingSenderId: "366275914302",
   appId: "1:366275914302:web:c9d7aefd880fa0985c7f6f"
 };
-const APP_VERSION = '20261201-tc11';
+const APP_VERSION = '20261202-tc12';
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const $ = id => document.getElementById(id);
@@ -179,6 +179,7 @@ firebase.auth().onAuthStateChanged(async user=>{
   db.ref('pva379/tb/items').on('value', s=>{ tbItems=s.val()||{}; tbLoaded=true; renderTb(); }, ()=>{});
   db.ref('pva379/tb/req').on('value', s=>{ tbReq=s.val()||{}; renderTb(); }, ()=>{});
   db.ref('pva379/tb/act').on('value', s=>{ tbAct=s.val()||{}; renderTb(); }, ()=>{});   // v3: bấm hai bên
+  db.ref('pva379/tb/rep').on('value', s=>{ tbRep=s.val()||{}; renderTb(); }, ()=>{});   // tc12: trạng thái phiếu sửa chữa (không có tiền)
   db.ref('pva379/kt/'+user.uid).on('value', s=>{ book=s.val()||{}; render(); }, e=>{ $('list').innerHTML='<div class="cb" style="color:var(--red)">⛔ Không đọc được sổ: '+esc(e.code||e.message)+'</div>'; });
 });
 
@@ -309,10 +310,15 @@ const condOf = x => TB_COND[x.cond] ? x.cond : 'run';
 function setTbTab(t){ tbTab=t; if(t!=='loc' && tbCond==='closed') tbCond='all'; renderTb(); }
 function setTbCond(c){ tbCond=c; renderTb(); }
 function toggleGrp(k){ if(tbOpen.has(k)) tbOpen.delete(k); else tbOpen.add(k); renderTb(); }
+// tc12 (D 01/12): trạng thái phiếu sửa chữa gần nhất — máy kế toán / thủ quỹ / GĐ / CT ghi vào pva379/tb/rep, ở đây chỉ đọc, không hiện tiền
+let tbRep={};
+const REP_LBL={ cho:'⏳ Phiếu sửa chữa — chờ duyệt', ctduyet:'🟡 Phiếu sửa chữa — CT đã duyệt, chờ GĐ', duyet:'✅ Phiếu sửa chữa — đã duyệt, chờ chuyển tiền', motphan:'💸 Phiếu sửa chữa — đã chuyển một phần', chuyen:'💸 Phiếu sửa chữa — đã chuyển tiền', tuchoi:'✖ Phiếu sửa chữa — bị từ chối' };
+function repLine(x){ const r=(tbRep||{})[x.id]; if(!r || !REP_LBL[r.st]) return ''; const c=r.st==='chuyen'?'#047857':r.st==='tuchoi'?'#b91c1c':(r.st==='duyet'||r.st==='motphan')?'#1d4ed8':'#b45309'; return `<div style="font-size:12px;font-weight:700;color:${c};margin-top:2px">${REP_LBL[r.st]}</div>`; }
 function tbCard(x){ const a=actOf(x.id), closed=x.status==='closed';
   return `<div class="item" onclick="openTb('${sid(x.id)}')" style="cursor:pointer">
     <div style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0;font-weight:700;font-size:14px;word-break:break-word">${x.code?'<span style="color:var(--text-sub)">'+esc(x.code)+'</span> ':''}${esc(x.name||'')}</div><div style="white-space:nowrap;font-weight:800">${x.qty!=null&&x.qty!==''?esc(fq(x.qty))+' '+esc(x.unit||''):''}</div></div>
     <div style="font-size:12px;color:var(--text-sub);margin-top:2px">${closed?'⚫ '+esc((TB_END[(x.end||{}).type]||'Đã kết thúc')):TB_COND[condOf(x)]}${tbTab!=='loc'||closed?' · '+esc(tbLoc(x.loc,x)):''}${x.grp==='vp'?' · '+(x.vpCat==='xe'?'🚗 xe văn phòng':'💻 TB văn phòng'):''}${x.kind==='thue'?' · 📥 thuê của '+esc(x.from||'?'):''}${x.keeper?' · 👤 '+esc(x.keeper):''}</div>
+    ${repLine(x)}
     ${a?`<div style="font-size:12px;font-weight:800;margin-top:4px;color:${a.rej?'#64748b':a.ok2?'var(--green)':'var(--red)'}">${a.rej?'✖ bị từ chối':a.ok2?'✅ đủ 2 bên — đang cập nhật':a.side==='kt'?'🔴 Kế toán đã bấm — chờ bạn xác nhận':'🔴 Đã bấm — chờ kế toán'}</div>`:''}</div>`; }
 function renderTb(){
   if($('app').hidden || tab!=='tb') return;
@@ -358,6 +364,7 @@ function openTb(id){
   if(solo && !closed && !a) act+='<div style="font-size:12px;color:var(--text-sub);margin-top:10px">'+(x.loc==='__chothue'?'Máy đang cho thuê — kế toán xử lý.':'Máy, TB khối văn phòng — kế toán xử lý.')+'</div>';
   openModal(X(esc(x.name||'Máy, thiết bị'))+`<div style="margin-top:8px">
     ${row('Mã / biển số', esc(x.code||''))}${row('Số lượng', x.qty!=null&&x.qty!==''?esc(fq(x.qty))+' '+esc(x.unit||''):'')}${row('Đang ở', esc(tbLoc(x.loc,x)))}${row('Tình trạng', closed?'⚫ Đã kết thúc':(TB_COND[x.cond]||TB_COND.run))}
+    ${repLine(x)}
     ${row('Loại', x.kind==='thue'?'📥 Máy đi thuê':x.grp==='vp'?(x.vpCat==='xe'?'🚗 Xe văn phòng':'💻 Máy, TB văn phòng'):'🏗 Máy, TB công ty')}${x.kind==='thue'?row('Bên cho thuê', esc(x.from||''))+row('Bắt đầu thuê', esc(String(x.start||'').split('-').reverse().join('/'))):''}
     ${row('Người phụ trách', esc(x.keeper||''))}${row('Ghi chú', esc(x.note||''))}
     ${mv.length?`<div style="font-size:12.5px;font-weight:800;margin-top:8px">🚚 Lịch sử điều chuyển (${mv.length})</div>${mv.slice().reverse().map(m=>`<div style="font-size:12px;color:var(--text-sub);padding:2px 0">• ${esc(String(m.date||'').split('-').reverse().join('/'))}: ${esc(tbLoc(m.from))} → ${esc(tbLoc(m.to))}${m.note?' — '+esc(m.note):''}${m.by?' ('+esc(m.by)+')':''}</div>`).join('')}`:''}
