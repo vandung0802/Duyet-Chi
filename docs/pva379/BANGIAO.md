@@ -55,6 +55,15 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v105 (D 02/12/2026 "tab ghi lương và nhân công tách ra 2 mục, lương và nhân công riêng; lương có thể không gắn công trình, nhân công / thuê khoán bắt buộc gắn công trình để hạch toán")
+- Tab Lương và NC: mục con **💵 Lương** (`data-tab adv`) và **👷 Nhân công / khoán** (`data-tab nc`) dùng chung khung danh sách, lọc theo `_salKind` (`_salKindOk`).
+- Phiếu Nhân công = `kind:'salary'` + `salKind:'nc'` + `site` công trình BẮT BUỘC (không có Văn phòng, `_salSiteList`), `person` = nhân viên hoặc tên tổ đội gõ tay (gợi ý từ DS nhân viên + phiếu NC cũ), nội dung (hạng mục / khối lượng); có `empId` nếu tên trùng nhân viên. Form dùng chung hộp đề xuất (`openNcModal` / `saveNcFromModal`). Nhập Excel chỉ ở mục Lương.
+- Phiếu Lương như cũ (công trình theo nhóm NV, được Văn phòng). Phiếu cũ (không `salKind`) = Lương.
+- CT / GĐ: dưới mỗi thẻ có "🔁 Chuyển sang mục Nhân công / Lương" (`salMoveKind` / `saveSalMoveKind`; sang Nhân công phải chọn công trình, đổi `site` kèm `contentSnapshot/site`).
+- TK nhóm + TK theo tên thêm ô lọc Lương + NC / Lương / Nhân công (`sal-stats-kind`, `sal-sn-kind`).
+- Luật `proposals/$id/salKind`: chỉ 'nc'; đổi sau khi duyệt chỉ CT / GĐ.
+- Thử: smoke70 (12 mục); test-pva-rules 223/223; smoke26 / 28 / 29 / 50 đạt.
+
 ## v104 (D 02/12/2026 "đã đổi tên Trang thành Phan Thu Trang nhưng có 1 số chỗ vẫn chưa đổi")
 - Đồng bộ tên (`_nameSyncBuild`) thêm tên NGƯỜI GHI gắn theo mã tài khoản (`by` = uid): khoản sổ quỹ (`cashflow/*/byName`), bảo lãnh (`baoLanh/*/byName`), máy / thiết bị (`tb/items/*/byName`); hộp "🪪 Đồng bộ tên lên phiếu" lấy cả các tên cũ này làm gợi ý. Chờ tải danh sách máy (`_tbReadyWait`) trước khi đồng bộ.
 - Danh sách "Đang online": `trackOnline` trước chỉ chạy 1 lần / phiên với tên nhớ trên máy → nay khi đọc được tên mới thì cập nhật `online/<uid>/name` (người đó mở lại app là thấy tên mới).
