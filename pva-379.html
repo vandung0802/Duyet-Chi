@@ -1532,7 +1532,8 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
     <div class="tab-desc" style="padding-top:8px">Đề xuất <b>Lương và NC</b> cho nhân viên theo từng tháng. Duyệt và chuyển tiền <b>y như phiếu chi</b> (CT → GĐ → Thủ quỹ). Tiền lương đã chuyển được tính vào "Đã chi ra" ở tab Cân đối.</div>
     <div class="card-body" style="padding:0">
       <div class="report-subtabs" style="padding:0 12px 10px">
-        <button class="report-subtab active" data-tab="adv" onclick="setLuongTab('adv',this)">💵 Lương và NC</button>
+        <button class="report-subtab active" data-tab="adv" onclick="setLuongTab('adv',this)">💵 Lương</button>
+        <button class="report-subtab" data-tab="nc" onclick="setLuongTab('nc',this)">👷 Nhân công / khoán</button>
         <button class="report-subtab" data-tab="emp" onclick="setLuongTab('emp',this)">👥 DS nhân viên</button>
         <button class="report-subtab" data-tab="stats" onclick="setLuongTab('stats',this)">📊 TK nhóm</button>
         <button class="report-subtab" data-tab="statsName" onclick="setLuongTab('statsName',this)">👤 TK theo tên</button>
@@ -1570,8 +1571,8 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
           <button id="sal-view-card" onclick="salSetView('card')" style="padding:7px 14px;font-size:12px;font-weight:700;border-radius:16px;border:none;background:var(--blue);color:#fff;cursor:pointer">🗂 Thẻ</button>
           <button id="sal-view-table" onclick="salSetView('table')" style="padding:7px 14px;font-size:12px;font-weight:700;border-radius:16px;border:1.5px solid var(--gray-border);background:#fff;color:var(--text-sub);cursor:pointer">📊 Bảng</button>
         </div>
-        <button class="btn-sm btn-primary-full" onclick="openAdvModal()">➕ Đề xuất Lương và NC</button>
-        <button class="btn-sm" onclick="openLuongExcelPick()" style="margin-left:6px;background:#0f766e;color:#fff;border:none;font-weight:800">📥 Nhập nhiều từ Excel</button>
+        <button class="btn-sm btn-primary-full" id="sal-add-btn" onclick="openAdvModal()">➕ Đề xuất Lương</button>
+        <button class="btn-sm" id="sal-xl-btn" onclick="openLuongExcelPick()" style="margin-left:6px;background:#0f766e;color:#fff;border:none;font-weight:800">📥 Nhập nhiều từ Excel</button>
         <input id="luong-excel-file" type="file" accept=".xlsx,.xls" style="display:none" onchange="onLuongExcelFile(event)">
       </div>
     </div>
@@ -1601,6 +1602,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
       <div class="card-body" style="padding:10px 12px">
         <div style="display:flex;gap:8px">
           <select id="sal-stats-period" onchange="renderSalaryStats()" style="flex:1;padding:8px 10px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;font-weight:600;color:var(--text);background:#fff"></select>
+          <select id="sal-stats-kind" onchange="renderSalaryStats()" style="flex:0 0 auto;padding:8px 6px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;font-weight:600;color:var(--text);background:#fff"><option value="">Lương + NC</option><option value="luong">💵 Lương</option><option value="nc">👷 Nhân công</option></select>
           <select id="sal-stats-site" onchange="renderSalaryStats()" style="flex:1;padding:8px 10px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;font-weight:600;color:var(--text);background:#fff"><option value="">🏗 Tất cả nhóm</option></select>
         </div>
       </div>
@@ -1614,6 +1616,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
       <div class="card-body" style="padding:10px 12px">
         <input id="sal-sn-search" type="text" name="dc-sn-search-noauto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="🔍 Tìm theo tên nhân viên..." oninput="renderSalaryStatsByName()" style="width:100%;padding:8px 12px;border:1.5px solid var(--gray-border);border-radius:10px;font-size:13px;color:var(--text);background:#fff;outline:none;font-family:inherit;margin-bottom:8px">
         <div style="display:flex;gap:8px">
+          <select id="sal-sn-kind" onchange="renderSalaryStatsByName()" style="flex:0 0 auto;padding:8px 6px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;font-weight:600;color:var(--text);background:#fff"><option value="">Lương + NC</option><option value="luong">💵 Lương</option><option value="nc">👷 Nhân công</option></select>
           <select id="sal-sn-period" onchange="renderSalaryStatsByName()" style="flex:1;padding:8px 10px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;font-weight:600;color:var(--text);background:#fff"></select>
           <select id="sal-sn-sort" onchange="renderSalaryStatsByName()" style="flex:1;padding:8px 10px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;font-weight:600;color:var(--text);background:#fff">
             <option value="sum">💰 Ứng nhiều → ít</option>
@@ -1675,10 +1678,19 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
       <input type="file" id="adv-file-input" accept="image/*,application/pdf,.pdf" multiple style="display:none" onchange="handleAdvImg(this)">
       <div id="adv-img-preview" class="img-preview-grid" style="display:none;margin-top:8px"></div>
     </div>
-    <div class="form-group">
+    <div class="form-group" id="adv-emp-wrap">
       <label class="form-label">Nhân viên <span class="req">*</span></label>
       <select class="form-input form-select" id="adv-inp-emp"><option value="">— Chọn nhân viên —</option></select>
       <div style="font-size:11px;color:var(--text-sub);margin-top:4px">Chưa có tên? Thêm ở tab <b>👥 Nhân viên</b>.</div>
+    </div>
+    <div id="adv-nc-wrap" style="display:none"><!-- v105: phiếu Nhân công / thuê khoán -->
+      <div class="form-group"><label class="form-label">Người nhận / tổ đội nhận khoán <span class="req">*</span></label>
+        <input class="form-input" id="adv-inp-ncname" list="adv-nc-names" autocomplete="off" placeholder="Chọn nhân viên hoặc gõ tên tổ đội"><datalist id="adv-nc-names"></datalist></div>
+      <div class="form-group"><label class="form-label">Công trình <span class="req">*</span></label>
+        <select class="form-input form-select" id="adv-inp-ncsite"></select>
+        <div style="font-size:11px;color:var(--text-sub);margin-top:4px">Nhân công / thuê khoán bắt buộc gắn công trình để hạch toán chi phí.</div></div>
+      <div class="form-group"><label class="form-label">Nội dung (hạng mục, khối lượng)</label>
+        <input class="form-input" id="adv-inp-ncdesc" placeholder="VD: Khoán đổ bê tông bản mặt cầu nhịp 2"></div>
     </div>
     <div class="form-group">
       <label class="form-label">Số tiền đề xuất ứng (đồng) <span class="req">*</span></label>
@@ -2105,7 +2117,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261202-v104';
+const APP_VERSION = '20261202-v105';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -13569,11 +13581,42 @@ async function autoAddDepositFromProposal(p, amount){
 }
 
 // ── ĐIỀU HƯỚNG TAB CON ──
+// ══ v105 (D 02/12 "tab Lương và NC tách 2 mục: lương và nhân công riêng; lương có thể không gắn công trình, nhân công / thuê khoán bắt buộc gắn công trình") ══
+//  Phiếu lương: kind 'salary' như cũ. Phiếu nhân công: kind 'salary' + salKind 'nc' + site = công trình (bắt buộc), person = nhân viên hoặc tên tổ đội gõ tay.
+//  Phiếu cũ (không salKind) = Lương. CT / GĐ chuyển một phiếu giữa 2 mục (sang Nhân công phải chọn công trình).
+let _salKind = 'luong';
+function _salIsNc(p){ return !!p && p.salKind==='nc'; }
+function _salKindOk(p){ return _salIsNc(p) === (_salKind==='nc'); }
+function _salKindPick(p, v){ return !v || (v==='nc' ? _salIsNc(p) : !_salIsNc(p)); }
+function _salSiteList(){ return (sites||[]).map(x=>typeof x==='string'?x:(x&&x.name)||'').filter(n=>n && n!=='Văn phòng'); }
+function salMoveKind(id){
+  if(!_isApprover()) return; const p=proposals.find(x=>x.id===id); if(!p || p.kind!=='salary') return;
+  const toNc=!_salIsNc(p), old=document.getElementById('salk-ov'); if(old) old.remove();
+  const ov=document.createElement('div'); ov.id='salk-ov'; ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:12px';
+  const L=_salSiteList();
+  ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:14px;width:100%;max-width:400px;margin-top:10vh">
+    <div style="font-size:15px;font-weight:800;margin-bottom:6px">🔁 Chuyển sang mục ${toNc?'Nhân công / khoán':'Lương'}</div>
+    <div style="font-size:12.5px;color:var(--text-sub);margin-bottom:8px">${esc(p.person||'')} · ${fmtVND(+p.amount||0)}</div>
+    ${toNc?`<div class="form-group"><label class="form-label">Công trình *</label><select id="salk-site" class="form-input form-select"><option value="">— Chọn công trình —</option>${L.map(n=>`<option value="${esc(n)}"${n===p.site?' selected':''}>${esc(n)}</option>`).join('')}</select></div>`:'<div style="font-size:12.5px;margin-bottom:8px">Công trình / nhóm giữ nguyên: <b>'+esc(p.site||'')+'</b></div>'}
+    <div style="display:flex;gap:8px"><button type="button" onclick="document.getElementById('salk-ov').remove()" style="flex:1;padding:10px;border:1px solid #d1d5db;background:#fff;border-radius:10px;cursor:pointer">Huỷ</button>
+    <button type="button" onclick="saveSalMoveKind('${sid(id)}')" style="flex:2;padding:10px;border:none;background:var(--blue);color:#fff;border-radius:10px;font-weight:800;cursor:pointer">Chuyển</button></div></div>`;
+  document.body.appendChild(ov);
+}
+async function saveSalMoveKind(id){
+  if(!_isApprover()) return; const p=proposals.find(x=>x.id===id); if(!p) return; const toNc=!_salIsNc(p), base=_propNodeFor(p.id)+p.id, up={};
+  if(toNc){ const st=(document.getElementById('salk-site')||{}).value||''; if(!st || _salSiteList().indexOf(st)<0){ showToast('⚠️ Chọn công trình'); return; }
+    up[base+'/salKind']='nc'; if(st!==p.site){ up[base+'/site']=st; if(p.contentSnapshot) up[base+'/contentSnapshot/site']=st; } }
+  else up[base+'/salKind']=null;
+  try{ await db.ref().update(up); if(toNc){ p.salKind='nc'; const st=up[base+'/site']; if(st){ p.site=st; if(p.contentSnapshot) p.contentSnapshot.site=st; } } else delete p.salKind;
+    try{ _cardCache.delete(p.id); }catch(e){} try{ save(); }catch(e){} const o=document.getElementById('salk-ov'); if(o) o.remove(); renderSalaryAdvances(); showToast('✅ Đã chuyển sang mục '+(toNc?'Nhân công':'Lương')); }
+  catch(e){ showToast('❌ Không chuyển được: '+(e.code||e.message||'')); }
+}
 function setLuongTab(tab, btn){
   document.querySelectorAll('#page-luong .report-subtab').forEach(t=>t.classList.remove('active'));
   if(btn) btn.classList.add('active');
   else { const b=document.querySelector('#page-luong .report-subtab[data-tab="'+tab+'"]'); if(b) b.classList.add('active'); }
-  document.getElementById('luong-tab-adv').style.display        = tab==='adv'       ? 'block':'none';
+  if(tab==='adv' || tab==='nc') _salKind = tab==='nc' ? 'nc' : 'luong';   // v105: 2 mục Lương / Nhân công dùng chung khung danh sách
+  document.getElementById('luong-tab-adv').style.display        = (tab==='adv'||tab==='nc') ? 'block':'none';
   document.getElementById('luong-tab-emp').style.display        = tab==='emp'       ? 'block':'none';
   document.getElementById('luong-tab-stats').style.display      = tab==='stats'     ? 'block':'none';
   document.getElementById('luong-tab-stats-name').style.display = tab==='statsName' ? 'block':'none';
@@ -13582,7 +13625,7 @@ function setLuongTab(tab, btn){
 function renderLuongActive(tab){
   ensureSalaryMonth();
   if(!tab) tab = document.querySelector('#page-luong .report-subtab.active')?.dataset.tab || 'adv';
-  if(tab==='adv') renderSalaryAdvances();
+  if(tab==='adv' || tab==='nc') renderSalaryAdvances();
   else if(tab==='emp') renderEmployees();
   else if(tab==='statsName') renderSalaryStatsByName();
   else renderSalaryStats();
@@ -13800,6 +13843,8 @@ function _advClearImages(){ uploadedImages=[]; renderAdvImgPreview(); const fi=d
 
 function openAdvModal(){
   ensureSalaryMonth();
+  if(_salKind==='nc') return openNcModal();   // v105
+  { const w=document.getElementById('adv-emp-wrap'), n=document.getElementById('adv-nc-wrap'); if(w) w.style.display=''; if(n) n.style.display='none'; document.getElementById('adv-modal-overlay').dataset.kind=''; }
   if(!employees.length){ showToast('Chưa có nhân viên — thêm ở tab 👥 Nhân viên trước'); setLuongTab('emp', document.querySelector('#page-luong .report-subtab[data-tab="emp"]')); return; }
   _advClearImages();
   const monthUsed = salaryMonth;
@@ -14075,7 +14120,39 @@ function createLuongFromExcel(){
   sendPushNotif('💵 '+made+' đề xuất Lương và NC mới', 'Nhập từ Excel tháng '+monthLabel(_lxMonth), ['dung','hien','thuquy']);
 }
 
+function openNcModal(){
+  _advClearImages();
+  const ov=document.getElementById('adv-modal-overlay'), monthUsed=salaryMonth;
+  document.getElementById('adv-modal-title').textContent='Đề xuất Nhân công / thuê khoán';
+  document.getElementById('adv-month-label').textContent=monthLabel(monthUsed);
+  document.getElementById('adv-emp-wrap').style.display='none'; document.getElementById('adv-nc-wrap').style.display='';
+  const names=[...new Set(employees.map(e=>e.name).concat(proposals.filter(p=>p.kind==='salary' && _salIsNc(p)).map(p=>p.person)).filter(Boolean))].sort(_cmpTen);
+  document.getElementById('adv-nc-names').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('');
+  const L=_salSiteList(); document.getElementById('adv-inp-ncsite').innerHTML='<option value="">— Chọn công trình —</option>'+L.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  ['adv-inp-ncname','adv-inp-ncdesc','adv-inp-amount','adv-inp-note'].forEach(i=>{ const e=document.getElementById(i); if(e) e.value=''; });
+  ov.dataset.month=monthUsed; ov.dataset.kind='nc'; ov.style.display='flex';
+}
+function saveNcFromModal(){
+  const ov=document.getElementById('adv-modal-overlay'), month=ov.dataset.month||salaryMonth;
+  const name=_nmT((document.getElementById('adv-inp-ncname')||{}).value), site=(document.getElementById('adv-inp-ncsite')||{}).value||'', d=((document.getElementById('adv-inp-ncdesc')||{}).value||'').trim();
+  const amount=parseAmountInput(document.getElementById('adv-inp-amount')), note=document.getElementById('adv-inp-note').value.trim();
+  if(!name){ showToast('Nhập người nhận / tổ đội'); return; }
+  if(!site || _salSiteList().indexOf(site)<0){ showToast('⚠️ Nhân công phải chọn công trình'); return; }
+  if(!amount||amount<=0){ showToast('Nhập số tiền hợp lệ'); return; }
+  const emp=employees.find(e=>_nmT(e.name)===name);
+  const p={ id: Date.now().toString(), kind:'salary', salKind:'nc', month, ...(emp?{empId:emp.id, position:emp.position||''}:{}),
+    desc: (d || ('Nhân công ' + monthLabel(month))).slice(0,500), person:name.slice(0,200), site,
+    amount, amountUnit:'dong', note, priority:'normal', status:'pending', ts: Date.now(),
+    createdByUid:(currentUser&&currentUser.uid)||'', imgB64: uploadedImages[0]||null, imgImages: uploadedImages.slice(), proofImages: [],
+    approvedD:null, approvedH:null, approvedDAmount:null, approvedHAmount:null, approvedDHistory:[], approvedHHistory:[], transfers:[] };
+  proposals.unshift(p); save(); try{ syncToSheet(p); }catch(e){}
+  _advClearImages(); closeAdvModal(); salaryMonth=month;
+  setLuongTab('nc', document.querySelector('#page-luong .report-subtab[data-tab="nc"]'));
+  showToast('✅ Đã gửi đề xuất Nhân công / khoán');
+  sendPushNotif('👷 Đề xuất Nhân công / khoán mới', name+' · '+site+': '+fmtVND(amount), ['dung','hien','thuquy']);
+}
 function saveAdvFromModal(){
+  if(document.getElementById('adv-modal-overlay').dataset.kind==='nc') return saveNcFromModal();   // v105
   const empId=document.getElementById('adv-inp-emp').value;
   const amount=parseAmountInput(document.getElementById('adv-inp-amount'));
   const note=document.getElementById('adv-inp-note').value.trim();
@@ -14114,7 +14191,8 @@ function renderSalaryAdvances(){
   if(label) label.textContent=monthLabel(salaryMonth);
   const list=document.getElementById('sal-adv-list');
   if(!list) return;
-  const items=proposals.filter(p=>p.kind==='salary' && p.month===salaryMonth && _canSeeP(p));
+  const items=proposals.filter(p=>p.kind==='salary' && p.month===salaryMonth && _canSeeP(p) && _salKindOk(p));   // v105: theo mục Lương / Nhân công
+  { const ab=document.getElementById('sal-add-btn'); if(ab) ab.textContent = _salKind==='nc' ? '➕ Đề xuất Nhân công / khoán' : '➕ Đề xuất Lương'; const xb=document.getElementById('sal-xl-btn'); if(xb) xb.style.display = _salKind==='nc' ? 'none' : ''; }
   try{ renderExpenseStatBar('lg-stats-bar', items, _lgStatFilter, 'lgStatPick'); }catch(e){} // v140: dải 7 ô bấm lọc (theo THÁNG đang xem)
   const tDX=items.reduce((s,p)=>s+(parseFloat(p.amount)||0),0);
   const tDuyet=items.reduce((s,p)=>s+(getOfficialApprovedAmount(p)||0),0);
@@ -14124,10 +14202,10 @@ function renderSalaryAdvances(){
   if(!items.length){
     // v169: tháng trống (đầu tháng mới) → gợi ý nhảy về tháng gần nhất CÓ dữ liệu, khỏi giật mình "mất hết"
     let hint='';
-    const prevMonths=[...new Set(proposals.filter(p=>p.kind==='salary'&&p.month&&p.month<salaryMonth&&_canSeeP(p)).map(p=>p.month))].sort();
+    const prevMonths=[...new Set(proposals.filter(p=>p.kind==='salary'&&p.month&&p.month<salaryMonth&&_canSeeP(p)&&_salKindOk(p)).map(p=>p.month))].sort();
     if(prevMonths.length){
       const pm=prevMonths[prevMonths.length-1];
-      const n=proposals.filter(p=>p.kind==='salary'&&p.month===pm&&_canSeeP(p)).length;
+      const n=proposals.filter(p=>p.kind==='salary'&&p.month===pm&&_canSeeP(p)&&_salKindOk(p)).length;
       hint=`<div style="margin-top:14px"><button onclick="salaryMonth='${ejs(pm)}';renderSalaryAdvances()" style="padding:10px 16px;font-size:13px;font-weight:700;background:var(--blue-light);color:var(--blue-dark);border:1.5px solid var(--blue);border-radius:10px;cursor:pointer">‹ Xem ${esc(monthLabel(pm))} (${n} khoản)</button></div>`;
     }
     list.innerHTML='<div style="text-align:center;padding:40px 20px;color:var(--text-sub);font-size:13px">Tháng mới chưa có khoản ứng nào<br><small>Nhấn "➕ Đề xuất Lương và NC" để tạo</small>'+hint+'</div>';
@@ -14159,7 +14237,7 @@ function renderSalaryAdvances(){
   else shown.sort((a,b)=> Math.max(b.ts||0,b.lastRemindAt||0)-Math.max(a.ts||0,a.lastRemindAt||0)); // v102: mới nhất trên cùng
   if(!shown.length){ list.innerHTML='<div style="text-align:center;padding:30px 20px;color:var(--text-sub);font-size:13px">Không có khoản ứng nào khớp tìm kiếm</div>'; return; }
   if(salViewMode==='table'){ _renderSalaryTable(list, shown); return; }
-  list.innerHTML=shown.map(p=>renderCard(p)).join('');
+  list.innerHTML=shown.map(p=>renderCard(p) + (_isApprover() ? `<div style="text-align:right;margin:-6px 4px 10px"><a href="#" onclick="salMoveKind('${sid(p.id)}');return false" style="font-size:11.5px;font-weight:700;color:#0369a1;text-decoration:none">🔁 Chuyển sang mục ${_salIsNc(p)?'Lương':'Nhân công'}</a></div>` : '')).join('');   // v105
   attachThumbLongPress(list);
   try{ if(typeof _observeImageCards==='function') _observeImageCards(); }catch(e){} // ảnh lazy-load cho card ứng lương
 }
@@ -14248,7 +14326,8 @@ function attachSalaryStatsDoubleTap(container){
 function renderSalaryStats(){
   const el=document.getElementById('sal-stats-content');
   if(!el) return;
-  const all=proposals.filter(p=>p.kind==='salary' && _canSeeP(p));
+  const _sk=(document.getElementById('sal-stats-kind')||{}).value||'';   // v105
+  const all=proposals.filter(p=>p.kind==='salary' && _canSeeP(p) && _salKindPick(p,_sk));
   const per=document.getElementById('sal-stats-period');
   const months=Array.from(new Set(all.map(p=>p.month).filter(Boolean))).sort().reverse();
   const years=Array.from(new Set(months.map(m=>m.split('-')[0]))).sort().reverse();
@@ -14365,7 +14444,8 @@ function attachRowDoubleTap(container, selector){
 function renderSalaryStatsByName(){
   const el=document.getElementById('sal-sn-content');
   if(!el) return;
-  const all=proposals.filter(p=>p.kind==='salary' && p.status!=='rejected' && _canSeeP(p));
+  const _sk=(document.getElementById('sal-sn-kind')||{}).value||'';   // v105
+  const all=proposals.filter(p=>p.kind==='salary' && p.status!=='rejected' && _canSeeP(p) && _salKindPick(p,_sk));
   const per=document.getElementById('sal-sn-period');
   const months=Array.from(new Set(all.map(p=>p.month).filter(Boolean))).sort().reverse();
   const years=Array.from(new Set(months.map(m=>m.split('-')[0]))).sort().reverse();
