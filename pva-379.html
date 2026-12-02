@@ -1198,7 +1198,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
         <div class="step-num">3</div>
         <div class="step-body">
           <div class="step-title">Dán URL vào đây → Lưu</div>
-          <div class="step-desc">Xong bấm "🔄 Đẩy TẤT CẢ lên Google Sheet" ở thẻ Tài khoản phía trên để nạp dữ liệu cũ. Link bảng tính (thanh địa chỉ khi mở Sheet) dán vào ô dưới cùng.</div>
+          <div class="step-desc">Bấm Lưu là xong: app tự lấy link bảng tính và tự đẩy toàn bộ dữ liệu cũ lên (giữ app mở vài phút).</div>
         </div>
       </div>
       <input class="form-input" id="inp-sheet-url" type="url" placeholder="https://script.google.com/macros/s/..." style="font-size:12px;margin-bottom:8px">
@@ -2121,7 +2121,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261202-v106';
+const APP_VERSION = '20261202-v107';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -11589,21 +11589,38 @@ function sheetNoteOf(p){
 // ── GOOGLE SHEETS ──
 function saveSheet(){
   const _raw = document.getElementById('inp-sheet-url').value.trim();
+  const _prevSheet = sheetUrl;
   sheetUrl = sanitizeSheetUrl(_raw); // v78: chỉ nhận URL Google Apps Script hợp lệ
   if(_raw && !sheetUrl){ showToast('❌ URL không hợp lệ — phải là link Google Apps Script (https://script.google.com/macros/s/.../exec)'); return; }
   localStorage.setItem('pv_sheetUrl',sheetUrl);
   pushToFirebase(); // đồng bộ URL Sheets này tới mọi thiết bị khác
   if(!sheetUrl){ showToast('❌ URL không hợp lệ'); return; }
-  // Dùng no-cors để tránh bị chặn, chỉ cần gọi được là OK
+  // v107: hỏi Apps Script link bảng tính → tự lưu link xem Sheet + lần đầu nối tự đẩy TẤT CẢ (D 02/12 "làm tự động")
   showToast('⏳ Đang kiểm tra kết nối...');
-  fetch(sheetUrl, {method:'GET', mode:'no-cors'})
-    .then(()=>{
+  const _first = _prevSheet !== sheetUrl;
+  fetch(sheetUrl+'?action=info&id=_', {cache:'no-store'})
+    .then(r=>r.text())
+    .then(async t=>{
+      t = String(t||'').trim();
+      const m = t.match(/^ok\|(https:\/\/docs\.google\.com\/spreadsheets\/\S+)$/);
+      if(!m){
+        if(/^(ok|busy)/i.test(t)){ updateSheetBadge(true); showToast('⚠️ Nối được nhưng mã Apps Script là bản CŨ — bấm "📋 Copy code Apps Script", dán đè, Triển khai → Quản lý → Phiên bản mới'); }
+        else { updateSheetBadge(false); showToast('❌ Link không trả lời đúng — kiểm tra lúc Triển khai đã chọn "Bất kỳ ai" chưa'); }
+        return;
+      }
       updateSheetBadge(true);
-      showToast('✅ Đã lưu URL! Kết nối sẵn sàng — mọi thiết bị sẽ tự đồng bộ Sheets này.');
+      const v = sanitizeViewUrl(m[1]);
+      if(v && v !== sheetViewUrl){
+        try{ await db.ref('pva379/meta/sheetViewUrl').set(v); sheetViewUrl = v; const iv=document.getElementById('inp-sheet-view'); if(iv) iv.value = v; }catch(e){}
+      }
+      if(_first){ showToast('✅ Đã nối Google Sheet — bắt đầu đẩy toàn bộ dữ liệu, giữ app mở'); setTimeout(()=>syncAllToSheet(true), 1500); }
+      else showToast('✅ Kết nối Google Sheet tốt');
     })
     .catch(()=>{
-      updateSheetBadge(false);
-      showToast('❌ Không kết nối được. Kiểm tra URL.');
+      // trình duyệt chặn đọc câu trả lời → kiểm kiểu cũ (chỉ cần gọi được)
+      fetch(sheetUrl, {method:'GET', mode:'no-cors'})
+        .then(()=>{ updateSheetBadge(true); showToast('✅ Đã lưu URL. Bấm "🔄 Đẩy TẤT CẢ lên Google Sheet" ở thẻ Tài khoản để nạp dữ liệu.'); })
+        .catch(()=>{ updateSheetBadge(false); showToast('❌ Không kết nối được. Kiểm tra URL.'); });
     });
 }
 
@@ -11747,7 +11764,7 @@ function syncAllExpenseToSheet(){
 // ══ PVA-379 v106: ĐẨY TẤT CẢ lên Google Sheet (lần đầu nối Sheet) ══ ghi-hoặc-cập-nhật theo mã → không trùng dòng.
 // Gửi lần lượt cách 1,2 s (Apps Script khoá 1 lệnh / lần); lệnh rớt vào hộp chờ v87, tự gửi lại.
 let _sheetAllTimer = null;
-function syncAllToSheet(){
+function syncAllToSheet(auto){
   if(!sheetUrl){ showToast('⚠️ Chưa nối Google Sheet — dán link Apps Script ở thẻ "Kết nối Google Sheets" trước'); return; }
   if(currentRole!=='dung'){ showToast('🔒 Chỉ CT'); return; }
   if(_sheetAllTimer){ showToast('⏳ Đang đẩy dở — đợi xong đã'); return; }
@@ -11764,7 +11781,7 @@ function syncAllToSheet(){
   jobs.push(()=>_sheetFetch(sheetUrl+'?action=resyncReport&id=_', null));
   if((proposals||[]).some(p=>p.kind==='salary')) jobs.push(()=>_sheetFetch(sheetUrl+'?action=luongReport&id=_', null));
   const mins = Math.max(1, Math.ceil(jobs.length*1.2/60));
-  if(!confirm('Đẩy '+jobs.length+' mục (phiếu chi, P.KH, lương / nhân công, sổ quỹ, tạm ứng) lên Google Sheet?\n\nMất khoảng '+mins+' phút — GIỮ APP MỞ tới khi báo xong. Gửi lại không sinh dòng trùng.')) return;
+  if(!auto && !confirm('Đẩy '+jobs.length+' mục (phiếu chi, P.KH, lương / nhân công, sổ quỹ, tạm ứng) lên Google Sheet?\n\nMất khoảng '+mins+' phút — GIỮ APP MỞ tới khi báo xong. Gửi lại không sinh dòng trùng.')) return;
   let i = 0;
   showToast('⏳ Bắt đầu đẩy '+jobs.length+' mục…');
   _sheetAllTimer = setInterval(()=>{
@@ -12043,6 +12060,7 @@ function dep_(sh, ncol, vien){
 }
 function doGet(e){
   // v107: KHOÁ XẾP HÀNG — 2 lệnh chạy cùng lúc (2 máy đối chiếu, gửi lại) đọc vị trí dòng cũ trong khi lệnh kia sắp xếp bảng → ghi đè nhầm dòng, sinh dòng TRÙNG mã (D20, khoan giếng 22/10). Chưa lấy được khoá → trả busy, app tự gửi lại.
+  if(e && e.parameter && e.parameter.action==='info') return ContentService.createTextOutput('ok|'+SpreadsheetApp.getActiveSpreadsheet().getUrl());   // PVA-379 v107: app tự lấy link bảng tính
   var lock=LockService.getScriptLock(); if(!lock.tryLock(60000)) return ContentService.createTextOutput('busy');
   var ss=SpreadsheetApp.getActiveSpreadsheet();
   var sh=getMainSheet(ss);
