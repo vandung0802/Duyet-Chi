@@ -55,6 +55,9 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v109 (D 02/12/2026 "giao diện P.KH hơi thừa, làm giống phần đề xuất, không cần 2 nút trên cùng")
+- Tab P.KH: ẩn thẻ "📐 Phòng Kế hoạch" có 2 nút 📋 Đề xuất KH / 📊 Thống kê (vẫn để trong DOM, `display:none` — `setKhTab` + nút quay lại dùng class active của nó). Trang giờ như Đề xuất: dải ô trạng thái → nút ➕ Đề xuất chi phí Kế hoạch → 2 ô lọc Người / CT + nút nhỏ 📊 (`#kh-stats-btn`, sang thống kê tháng); trong thống kê có nút "← Danh sách đề xuất".
+
 ## v108 (02/12/2026 — kiểm Sheet thật sau khi D nối)
 - D đã nối Sheet "PVA-379 — Duyệt chi & Sổ quỹ công ty" (12:11 02/12). Lần đẩy đầu lên đủ: Tổng hợp đề xuất 92 phiếu, Chi Kế hoạch, Tổng hợp Lương + 2 báo cáo lương, Cân đối 79 khoản, Tạm ứng + số dư, báo cáo Đã chuyển / Chưa chuyển / Từ chối / Chờ duyệt; STT đánh số, tiền có định dạng.
 - Sửa: cột "Người ĐX" tab Lương trống vì phiếu lương chỉ lưu `createdByUid` → `_uidNames` (uid → tên, nạp trong `_loadAcctNames`, chỉ máy CT) + tên chính mình. Phiếu cũ cập nhật lại ở lần đối chiếu ngày / bấm Đẩy TẤT CẢ.
