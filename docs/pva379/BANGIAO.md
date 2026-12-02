@@ -55,6 +55,11 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v108 (02/12/2026 — kiểm Sheet thật sau khi D nối)
+- D đã nối Sheet "PVA-379 — Duyệt chi & Sổ quỹ công ty" (12:11 02/12). Lần đẩy đầu lên đủ: Tổng hợp đề xuất 92 phiếu, Chi Kế hoạch, Tổng hợp Lương + 2 báo cáo lương, Cân đối 79 khoản, Tạm ứng + số dư, báo cáo Đã chuyển / Chưa chuyển / Từ chối / Chờ duyệt; STT đánh số, tiền có định dạng.
+- Sửa: cột "Người ĐX" tab Lương trống vì phiếu lương chỉ lưu `createdByUid` → `_uidNames` (uid → tên, nạp trong `_loadAcctNames`, chỉ máy CT) + tên chính mình. Phiếu cũ cập nhật lại ở lần đối chiếu ngày / bấm Đẩy TẤT CẢ.
+- Tab trống "Trang tính1" do Google tạo sẵn — D tự xoá được, không ảnh hưởng.
+
 ## v107 (D 02/12/2026 "làm tự động cho tôi, không cần hỏi lại")
 - Apps Script mẫu: lệnh `action=info` (chạy trước khoá) trả `ok|<link bảng tính>` (`ss.getUrl()`).
 - `saveSheet()`: gọi `?action=info` (đọc được câu trả lời) → link khớp `docs.google.com/spreadsheets` thì tự ghi `pva379/meta/sheetViewUrl` + điền ô; nếu link Apps Script MỚI khác link trước (`_prevSheet`) → tự chạy `syncAllToSheet(true)` (bỏ hỏi xác nhận). Mã cũ trả "ok" trơn → báo dán mã mới; không đọc được câu trả lời → kiểm kiểu cũ no-cors.
