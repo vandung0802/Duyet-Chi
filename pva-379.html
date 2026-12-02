@@ -2121,7 +2121,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261202-v107';
+const APP_VERSION = '20261202-v108';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -7514,11 +7514,12 @@ function submitProposal(){
 // ── POPULATES ──
 // v95 (D 14/10): tên mọi tài khoản đã được Cho xem — CHỈ Dũng nạp, để ô "Người đề xuất" của Dũng hiện đủ người
 // (khai báo _acctNames ở gần "let persons" phía trên — tránh lỗi gọi trước khi khai báo)
+const _uidNames = {};   // v108: uid → tên (chỉ máy CT nạp)
 function _loadAcctNames(){
   if(currentRole!=='dung' || typeof db==='undefined' || !db) return;
   db.ref('pva379/userRoles').get().then(s=>{
     const a=[];
-    if(s.exists()) Object.values(s.val()||{}).forEach(u=>{ const n = u && String(u.name||'').trim(); if(n && n!=='undefined' && (u.approved===true || u.role==='dung') && a.indexOf(n)<0) a.push(n); });
+    if(s.exists()) Object.entries(s.val()||{}).forEach(([uid,u])=>{ const n = u && String(u.name||'').trim(); if(n && n!=='undefined') _uidNames[uid]=n; if(n && n!=='undefined' && (u.approved===true || u.role==='dung') && a.indexOf(n)<0) a.push(n); });   // v108: _uidNames cho cột Người ĐX trên Sheet
     a.sort((x,y)=>x.localeCompare(y,'vi'));
     if(a.join('|')===_acctNames.join('|')) return;
     _acctNames = a;
@@ -11643,7 +11644,7 @@ function syncLuongToSheet(p){
     action:'luong', id:p.id,
     month: monthLabel(p.month), emp: p.person||'', pos: pos, grp: p.site||'',
     amount: p.amount||0, d: d||0, h: h>0 ? (hlNames(p)+': '+fmtVND(h)) : '', ck: ck||0, conlai: Math.max(0, (off>0?off:(parseFloat(p.amount)||0)) - ck),
-    st: _salStatusLabel(p).label.replace(/[✅❌💸⏳ ]+/g,' ').trim()||'cho duyet', by: p.createdBy||'',
+    st: _salStatusLabel(p).label.replace(/[✅❌💸⏳ ]+/g,' ').trim()||'cho duyet', by: p.createdBy || _uidNames[p.createdByUid] || (currentUser && p.createdByUid===currentUser.uid ? (currentUserName||'') : ''),   // v108: phiếu lương chỉ có createdByUid
     muc: _salIsNc(p) ? 'Nhân công - khoán' : 'Lương'   // v106: cột Mục
   });
   _sheetSend(sheetUrl+'?'+params.toString());   // v87: gửi có xác nhận
