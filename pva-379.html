@@ -1067,6 +1067,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
         <div style="font-size:12px;color:var(--text-sub);margin-bottom:8px">Danh sách MỌI tài khoản từng đăng nhập (tên · email · lần vào gần nhất). Soi email lạ để phát hiện tài khoản không phải người nhà. Tài khoản mới KHÔNG xem được dữ liệu tới khi bạn bấm "Cho xem".</div>
         <div style="display:flex;gap:6px;margin-bottom:8px">
           <button onclick="renderApproveList()" style="padding:5px 10px;font-size:11px;font-weight:700;background:#e8f0fe;color:var(--blue-dark);border:none;border-radius:8px;cursor:pointer">🔄 Tải lại danh sách</button>
+          <button onclick="openNameSync()" style="padding:5px 10px;font-size:11px;font-weight:800;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:8px;cursor:pointer">🪪 Đồng bộ tên lên phiếu</button>
         </div>
         <div id="approve-list" style="font-size:13px;color:var(--text)">Đang tải...</div>
       </div>
@@ -2103,7 +2104,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261201-v101';
+const APP_VERSION = '20261202-v102';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -3829,6 +3830,7 @@ function initFirebaseSync(){
         if(p.imgStamp && p.imgStamp > (_imagesStamps[p.id]||0)) _refetchImagesFor(p.id, p.imgStamp);
       });
     }
+    try{ _tbRepSyncSoon(); }catch(e){}   // v102: trạng thái phiếu sửa chữa → app TC CT
   }
 
   // ═══ v95: GOM 4 KÊNH DỮ LIỆU CÓ GÁC QUYỀN vào 1 hàm NỐI LẠI được ═══
@@ -8763,6 +8765,69 @@ async function setUserDept(uid, dept){
 }
 // v124: sửa TÊN ĐẦY ĐỦ của tài khoản (Chỉ CT) — dành cho người MỚI để tránh trùng tên.
 // Sửa tên người Kế toán cũ sẽ CẢNH BÁO: tên đang dùng để khớp phiếu cũ (nhắc Zalo, bảng nhắc ý kiến).
+// ══ v102 (D 01/12 "trên máy quản trị đã sửa tên mọi người cho đầy đủ, các mục có tên trong app đồng bộ theo hết") ══
+//  Đổi tên cũ → tên mới trên: phiếu DO CHÍNH NGƯỜI ĐÓ LẬP (createdByUid) ở ô người đề xuất (không đụng phiếu lương — người = nhân viên) + createdBy,
+//  người nhận tạm ứng (advUid = người đó; hoặc phiếu tạm ứng không gắn sổ mà ghi đúng tên cũ), danh bạ sổ thu chi (ktDir), danh sách người đề xuất.
+//  Phiếu đã duyệt cũng đổi tên (kèm contentSnapshot/person) — số tiền, dấu duyệt giữ nguyên. Không đụng tên gõ tay: người nhận tiền, nhân viên lương, ghi chú.
+function _nmT(x){ return String(x||'').normalize('NFC').trim().replace(/\s+/g,' '); }
+function _nameSyncBuild(uid, oldList, newName, up, cnt){
+  const nn=_nmT(newName), olds=new Set((oldList||[]).map(_nmT).filter(x=>x && x!==nn));
+  (proposals||[]).forEach(p=>{ if(!p || !p.id) return; const base=_propNodeFor(p.id)+p.id, mine=p.createdByUid===uid; let ch=false;
+    if(olds.size && mine && p.kind!=='salary' && olds.has(_nmT(p.person))){ up[base+'/person']=nn; if(p.contentSnapshot && p.contentSnapshot.person!=null) up[base+'/contentSnapshot/person']=nn; ch=true; }
+    if(olds.size && mine && p.createdBy && olds.has(_nmT(p.createdBy))){ up[base+'/createdBy']=nn; ch=true; }
+    if(p.costType==='tamung' && ((p.advUid===uid && p.advPerson && _nmT(p.advPerson)!==nn) || (!p.advUid && olds.size && olds.has(_nmT(p.advPerson))))){ up[base+'/advPerson']=nn; ch=true; }
+    if(ch) cnt.p++; });
+  if((ktDir||{})[uid] && _nmT(ktDir[uid])!==nn){ up['pva379/ktDir/'+uid]=nn; cnt.k++; }
+  return olds;
+}
+// jobs: [{uid, olds:[...], name}] — quiet: gọi từ đổi tên một người (hỏi một câu gọn)
+async function _nameSyncRun(jobs, quiet){
+  if(currentRole!=='dung' || _chuaTaiXong()) return false;
+  const up={}, cnt={p:0, k:0, l:0}, allOld=new Map();
+  jobs.forEach(j=>{ const o=_nameSyncBuild(j.uid, j.olds, j.name, up, cnt); o.forEach(x=>allOld.set(x, _nmT(j.name))); });
+  // danh sách người đề xuất
+  const pl=(persons||[]).map(x=>typeof x==='string'?x:(x&&x.name)||'').filter(Boolean); let chg=false; const nl=[];
+  pl.forEach(n=>{ const t=allOld.get(_nmT(n)) || n; if(t!==n) chg=true; if(!nl.some(y=>_nmT(y)===_nmT(t))) nl.push(t); });
+  jobs.forEach(j=>{ if(!nl.some(y=>_nmT(y)===_nmT(j.name)) && pl.some(n=>allOld.get(_nmT(n))===_nmT(j.name))) nl.push(_nmT(j.name)); });
+  if(chg){ up['pva379/meta/persons']=nl; cnt.l=1; }
+  if(!Object.keys(up).length){ if(!quiet) showToast('Không có gì cần đồng bộ'); return false; }
+  const msg=[cnt.p?cnt.p+' phiếu':'', cnt.k?cnt.k+' sổ thu chi':'', cnt.l?'danh sách người đề xuất':''].filter(Boolean).join(', ');
+  if(!confirm((quiet?'Đổi luôn tên cũ trên ':'Đồng bộ tên trên ')+msg+'?\n\nChỉ đổi TÊN — số tiền, dấu duyệt giữ nguyên.')) return false;
+  try{ await db.ref().update(up); }catch(e){ showToast('❌ Không đồng bộ được: '+(e.code||e.message||'')+' — chưa có gì bị đổi'); return false; }
+  // cập nhật bản trên máy
+  Object.keys(up).forEach(k=>{ const m=k.match(/^pva379\/(?:khProposals|proposals)\/([^/]+)\/(person|createdBy|advPerson|contentSnapshot\/person)$/); if(!m) return; const p=(proposals||[]).find(x=>String(x.id)===m[1]); if(!p) return;
+    if(m[2]==='contentSnapshot/person'){ if(p.contentSnapshot) p.contentSnapshot.person=up[k]; } else p[m[2]]=up[k]; try{ _cardCache.delete(p.id); }catch(e){} });
+  Object.keys(up).forEach(k=>{ const m=k.match(/^pva379\/ktDir\/(.+)$/); if(m) ktDir[m[1]]=up[k]; });
+  if(up['pva379/meta/persons']) persons=up['pva379/meta/persons'];
+  try{ save(); }catch(e){} try{ renderAll(); }catch(e){}
+  showToast('✅ Đã đồng bộ tên: '+msg); return true;
+}
+async function openNameSync(){
+  if(currentRole!=='dung' || _chuaTaiXong()) return;
+  let R={}; try{ R=(await db.ref('pva379/userRoles').get()).val()||{}; }catch(e){ showToast('❌ Không đọc được danh sách tài khoản'); return; }
+  const cur={}; Object.keys(R).forEach(u=>{ const n=_nmT((R[u]||{}).name); if(n) cur[u]=n; });
+  const taken=new Set(Object.values(cur).map(x=>_cuFold(x)));
+  const rows=[];
+  Object.keys(cur).forEach(u=>{ const nn=cur[u], C=new Map(); const add=n=>{ n=_nmT(n); if(!n || n===nn || taken.has(_cuFold(n))) return; C.set(n,(C.get(n)||0)+1); };
+    (proposals||[]).forEach(p=>{ if(!p) return; if(p.createdByUid===u){ if(p.kind!=='salary') add(p.person); add(p.createdBy); } if(p.costType==='tamung' && p.advUid===u) add(p.advPerson); });
+    if((ktDir||{})[u]) add(ktDir[u]);
+    if(C.size) rows.push({u, nn, C}); });
+  const old=document.getElementById('ns-ov'); if(old) old.remove();
+  const ov=document.createElement('div'); ov.id='ns-ov'; ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto';
+  const fz=_cuFold;
+  ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:14px;width:100%;max-width:460px;margin-top:4vh">
+    <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:15px;font-weight:800">🪪 Đồng bộ tên lên phiếu</div><button type="button" onclick="document.getElementById('ns-ov').remove()" style="border:none;background:#f1f5f9;border-radius:8px;padding:4px 10px;font-size:15px;cursor:pointer">✕</button></div>
+    <div style="font-size:12px;color:var(--text-sub);margin:4px 0 10px">Tên cũ còn nằm trên phiếu do chính người đó lập, sổ thu chi, người nhận tạm ứng. Đánh dấu tên cũ nào là của người đó rồi bấm Đồng bộ. Chỉ đổi tên — tiền, dấu duyệt giữ nguyên.</div>
+    ${rows.length ? rows.map((r,i)=>`<div style="border:1px solid var(--gray-border);border-radius:10px;padding:8px 10px;margin-bottom:8px"><div style="font-size:13px;font-weight:800">→ ${esc(r.nn)}</div>
+      ${[...r.C.entries()].map(([n,c])=>{ const on = fz(r.nn).includes(fz(n)) || fz(n).includes(fz(r.nn)); return `<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:4px;cursor:pointer"><input type="checkbox" class="ns-cb" data-u="${esc(r.u)}" data-o="${esc(n)}" ${on?'checked':''}> "${esc(n)}" <span style="color:var(--text-sub)">(${c} chỗ)</span></label>`; }).join('')}</div>`).join('')
+      : '<div style="font-size:13px;color:#047857;padding:10px 0">✅ Tên trên phiếu đã khớp với tên tài khoản — không có gì cần đồng bộ.</div>'}
+    ${rows.length?'<button type="button" onclick="saveNameSync()" style="width:100%;padding:11px;border:none;border-radius:10px;background:#047857;color:#fff;font-weight:800;font-size:14px;cursor:pointer;margin-top:4px">🪪 Đồng bộ</button>':''}</div>`;
+  document.body.appendChild(ov); window._nsCur=cur;
+}
+async function saveNameSync(){ const cur=window._nsCur||{}, J={};
+  document.querySelectorAll('#ns-ov .ns-cb').forEach(cb=>{ if(!cb.checked) return; const u=cb.dataset.u; (J[u]=J[u]||{uid:u, olds:[], name:cur[u]}).olds.push(cb.dataset.o); });
+  const jobs=Object.values(J).filter(j=>j.name); if(!jobs.length){ showToast('Chưa đánh dấu tên cũ nào'); return; }
+  if(await _nameSyncRun(jobs, false)){ const o=document.getElementById('ns-ov'); if(o) o.remove(); } }
 async function editUserName(uid){
   if(currentRole!=='dung') return;
   let u={};
@@ -8776,7 +8841,8 @@ async function editUserName(uid){
   if((u.dept||'ketoan')!=='kehoach'){
     if(!confirm('⚠️ Đây là người phòng KẾ TOÁN.\nĐổi tên có thể làm các phiếu CŨ mang tên "'+(cur||'(chưa đặt)')+'" không còn khớp (nhắc gửi ảnh Zalo, bảng nhắc ý kiến).\n\nVẫn đổi thành "'+name+'"?')) return;
   }
-  try{ await db.ref('pva379/userRoles/'+uid+'/name').set(name); showToast('✅ Đã đổi tên thành '+name); }
+  try{ await db.ref('pva379/userRoles/'+uid+'/name').set(name); showToast('✅ Đã đổi tên thành '+name);
+    if(cur){ try{ await _nameSyncRun([{uid, olds:[cur], name}], true); }catch(e){ console.warn('name sync', e); } } }   // v102: đổi luôn tên cũ trên phiếu / sổ
   catch(e){ showToast('❌ Không lưu được: '+e.message); }
   renderApproveList();
 }
@@ -9648,7 +9714,8 @@ function _tbListen(){
   db.ref('pva379/tb/act').on('value', snap=>{ tbAct = snap.val() || {}; try{ _tbActAuto(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v83
   db.ref('pva379/tb/editReq').on('value', snap=>{ tbEditReq = snap.val() || {}; try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v82
   db.ref('pva379/tb/thu').on('value', snap=>{ tbThu = snap.val() || {}; try{ renderTbThuAlert(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v74
-  db.ref('pva379/tb/items').on('value', snap=>{ tbItems = snap.val() || {}; _tbLoaded = true; try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, e=>{ console.warn('tb', e && e.code); _tbListening = false; try{ db.ref('pva379/tb/skip').off(); db.ref('pva379/tb/thu').off(); }catch(x){} });   // bị từ chối → lần sau thử lại
+  db.ref('pva379/tb/rep').on('value', snap=>{ tbRep = snap.val() || {}; _tbRepLoaded = true; try{ _tbRepSyncSoon(); }catch(e){} }, ()=>{});   // v102
+  db.ref('pva379/tb/items').on('value', snap=>{ tbItems = snap.val() || {}; _tbLoaded = true; try{ _tbRepSyncSoon(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, e=>{ console.warn('tb', e && e.code); _tbListening = false; try{ db.ref('pva379/tb/skip').off(); db.ref('pva379/tb/thu').off(); }catch(x){} });   // bị từ chối → lần sau thử lại
 }
 function setTbTab(t, btn){ _tbTab = t; document.querySelectorAll('#page-tb .report-subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab===t)); renderTb(); }
 function toggleTbLoc(k){ if(_tbOpen.has(k)) _tbOpen.delete(k); else _tbOpen.add(k); renderTb(); }
@@ -9707,6 +9774,7 @@ function _tbCard(x){
     <div style="font-size:11px;font-weight:700;white-space:nowrap">${closed?esc(TB_END[e.type]||'⚫ Đã kết thúc'):x.cond&&TB_COND[x.cond]?TB_COND[x.cond]:'🟢 Đang dùng'}</div></div>
     <div style="font-size:12px;color:var(--text-sub);margin-top:2px">${esc(tbLocLabel(x.loc, x))}${x.keeper?' · 👤 '+esc(x.keeper):''}${x.kind==='lc'&&x.from?' · 🔁 từ <b>'+esc(x.from)+'</b>':''}</div>
     ${x.kind!=='thue'?(()=>{ const rs=_tbRepairSum(x), ry=_tbRepairSum(x, new Date().getFullYear()); return `<div style="font-size:12.5px;margin-top:3px">Giá trị: <b>${(x.value||rs)?fmtVND((+x.value||0)+rs):'<span style="color:#b45309">chưa nhập</span>'}</b>${rs?` <span style="font-size:11.5px;color:var(--text-sub)">(${x.value?fmtVND(x.value):'chưa nhập giá'} + sửa chữa ${fmtVND(rs)})</span>`:''}</div>${rs?`<div style="font-size:11.5px;color:#be123c">🔧 Sửa chữa năm nay ${fmtVND(ry)} · ${_tbRepairList(x).length} phiếu</div>`:''}`; })():''}
+    ${(()=>{ try{ return _tbRepHtml(x); }catch(e){ return ''; } })()}
     ${x.note?`<div style="font-size:12px;color:var(--text-sub);margin-top:2px;white-space:pre-wrap">${esc(x.note)}</div>`:''}
     ${_tbRentHtml(x)}
     ${closed?`<div style="font-size:12px;margin-top:4px;padding:5px 8px;border-radius:8px;background:#f1f5f9">${esc(TB_END[e.type]||'')} · ${e.date?esc(e.date.split('-').reverse().join('/')):''}${e.type==='thanhly'?' · thu <b>'+fmtVND(+e.amount||0)+'</b>'+(+e.amount>0?(e.cashId?' · ✅ tiền đã về '+esc(acctLabel(e.acct)||''):' · <b style="color:#b45309">⏳ chờ thủ quỹ xác nhận tiền về</b>'):''):''}${e.resp?' · người chịu trách nhiệm: <b>'+esc(e.resp)+'</b>':''}${e.note?'<br>'+esc(e.note):''}${e.byName?'<br><span style="color:var(--text-sub)">'+esc(e.byName)+'</span>':''}</div>`:''}
@@ -9876,6 +9944,26 @@ async function confirmTbCash(id){
 // ══ v73 (D 29/11): 🔧 SỬA CHỮA — phiếu đề xuất gắn máy (tbId), loại "Sửa chữa máy, TB"; GĐ duyệt, thủ quỹ chi → tính vào CT đang giữ
 //   (Kho / VP / Chưa rõ / cho thuê → Chung công ty) và CỘNG vào giá trị máy (tính động = giá trị nhập + Σ đã chuyển của phiếu sửa chữa).
 let _pendingTbLink = null;
+// v102 (D 01/12 "bấm sửa chữa, tạo phiếu, lãnh đạo duyệt và thủ quỹ chuyển thì trạng thái bên thiết bị cũng đổi theo"): trạng thái phiếu sửa chữa gần nhất của máy
+let tbRep = {}, _tbRepLoaded = false, _tbRepT = null;
+const TB_REP_LBL = { cho:'⏳ Phiếu sửa chữa — chờ duyệt', ctduyet:'🟡 Phiếu sửa chữa — CT đã duyệt, chờ GĐ', duyet:'✅ Phiếu sửa chữa — đã duyệt, chờ thủ quỹ chuyển', motphan:'💸 Phiếu sửa chữa — đã chuyển một phần', chuyen:'💸 Phiếu sửa chữa — đã chuyển tiền', tuchoi:'✖ Phiếu sửa chữa — bị từ chối' };
+function _tbRepSt(p){ if(!p) return ''; if(p.status==='rejected') return 'tuchoi'; const ap=+getOfficialApprovedAmount(p)||0, tr=+getTotalTransferred(p)||0;
+  if(tr>0) return (ap>0 && tr>=ap-0.5) ? 'chuyen' : 'motphan';
+  if(p.approvedH || (Array.isArray(p.approvedHHistory) && p.approvedHHistory.length)) return 'duyet';
+  if(p.approvedD || (Array.isArray(p.approvedDHistory) && p.approvedDHistory.length)) return 'ctduyet';
+  return 'cho'; }
+function _tbRepLast(tbId){ let best=null; (proposals||[]).forEach(p=>{ if(p && p.tbId===tbId && !p.tbPay && (!best || (+p.ts||0)>(+best.ts||0))) best=p; }); return best; }
+function _tbRepHtml(x){ const p=_tbRepLast(x.id); if(!p){ const r=(tbRep||{})[x.id]; return (r && TB_REP_LBL[r.st]) ? `<div style="font-size:12px;margin-top:3px;font-weight:700;color:#1d4ed8">${TB_REP_LBL[r.st]}</div>` : ''; } const st=_tbRepSt(p);
+  const col = st==='chuyen'?'#047857':st==='duyet'||st==='motphan'?'#1d4ed8':st==='tuchoi'?'#b91c1c':'#b45309';
+  return `<div style="font-size:12px;margin-top:3px;font-weight:700;color:${col}">${TB_REP_LBL[st]||''} <a href="#" onclick="jumpToProposal('${sid(p.id)}');return false" style="font-weight:600;font-size:11.5px">xem phiếu</a></div>`; }
+function _tbRepSyncSoon(){ clearTimeout(_tbRepT); _tbRepT=setTimeout(()=>{ try{ _tbRepSync(); }catch(e){} }, 2500); }
+async function _tbRepSync(){   // máy kế toán / thủ quỹ / GĐ / CT ghi trạng thái (không có tiền) sang pva379/tb/rep để app TC CT đọc
+  if(!(_tbWriter() || currentRole==='thuquy') || !_tbLoaded || !_tbRepLoaded || !_proposalsLoaded) return; if(typeof _viewAs!=='undefined' && _viewAs) return;
+  const up={}; Object.keys(tbItems||{}).forEach(id=>{ const p=_tbRepLast(id), cur=(tbRep||{})[id];
+    if(!p){ if(cur) up['pva379/tb/rep/'+id]=null; return; }
+    const st=_tbRepSt(p), t=+p.ts||0; if(!cur || cur.st!==st || +cur.t!==t) up['pva379/tb/rep/'+id]={st, t, ts:Date.now()}; });
+  Object.keys(tbRep||{}).forEach(id=>{ if(!(tbItems||{})[id]) up['pva379/tb/rep/'+id]=null; });
+  if(Object.keys(up).length){ try{ await db.ref().update(up); }catch(e){ console.warn('tb/rep', e.code||e.message); } } }
 function _tbRepairList(x){ if(!x || !x.id) return []; return (proposals||[]).filter(p=>p && p.tbId===x.id && !p.tbPay && p.status!=='rejected'); }
 function _tbRepairSum(x, year){ return _tbRepairList(x).reduce((a,p)=>a+(Array.isArray(p.transfers)?p.transfers:[]).filter(t=>t && (!year || new Date(t.ts||0).getFullYear()===year)).reduce((s,t)=>s+(parseFloat(t.amount)||0),0),0); }
 function createProposalFromTb(id){
