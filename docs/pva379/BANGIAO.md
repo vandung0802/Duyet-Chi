@@ -55,6 +55,10 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v103 (D 02/12/2026 "trong mục thu thêm 1 lựa chọn, LĐ ck nữa — là tiền cá nhân chuyển sang")
+- `CASH_SRC` thêm `ld` = "LĐ chuyển khoản" (lãnh đạo chuyển tiền cá nhân vào tài khoản công ty); form Thu ("Tiền từ đâu về") + bộ lọc tab Thu có "LĐ chuyển khoản (tiền cá nhân)". Tính như khoản thu thường (cộng TK, tổng Thu theo nguồn, Excel, sửa / đề nghị sửa). Luật không đổi (`src` không giới hạn giá trị).
+- Thử: smoke68 (6 mục).
+
 ## v102 + TC CT tc12 (D 02/12/2026 "ok cả 2": trạng thái phiếu sửa chữa trên thiết bị + đồng bộ tên)
 - **Trạng thái phiếu sửa chữa**: thẻ máy hiện phiếu sửa chữa gần nhất (`_tbRepLast`: phiếu có `tbId`, không `tbPay`) — ⏳ chờ duyệt / 🟡 CT đã duyệt, chờ GĐ / ✅ đã duyệt, chờ thủ quỹ chuyển / 💸 đã chuyển một phần / 💸 đã chuyển tiền / ✖ bị từ chối (`_tbRepSt`), kèm "xem phiếu" (`jumpToProposal`).
   - Máy kế toán / thủ quỹ / GĐ / CT tự ghi trạng thái (KHÔNG tiền) sang `pva379/tb/rep/<tbId>` = {st, t (ts phiếu), ts} (`_tbRepSync`, chạy chậm 2,5 giây sau mỗi lần dữ liệu đổi); app TC CT tc12 + người không đọc được phiếu (P.KH) hiện theo `tb/rep`. Luật `tb/rep`: kế toán (role / role2) / thủ quỹ / GĐ / CT ghi; `st` chỉ 6 giá trị.
