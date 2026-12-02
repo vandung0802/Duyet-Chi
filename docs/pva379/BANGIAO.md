@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v104 (D 02/12/2026 "đã đổi tên Trang thành Phan Thu Trang nhưng có 1 số chỗ vẫn chưa đổi")
+- Đồng bộ tên (`_nameSyncBuild`) thêm tên NGƯỜI GHI gắn theo mã tài khoản (`by` = uid): khoản sổ quỹ (`cashflow/*/byName`), bảo lãnh (`baoLanh/*/byName`), máy / thiết bị (`tb/items/*/byName`); hộp "🪪 Đồng bộ tên lên phiếu" lấy cả các tên cũ này làm gợi ý. Chờ tải danh sách máy (`_tbReadyWait`) trước khi đồng bộ.
+- Danh sách "Đang online": `trackOnline` trước chỉ chạy 1 lần / phiên với tên nhớ trên máy → nay khi đọc được tên mới thì cập nhật `online/<uid>/name` (người đó mở lại app là thấy tên mới).
+- Không đổi: tên trong lịch sử duyệt / chat / ghi chú, tên "Chi riêng" của thủ quỹ (nhãn cố định).
+- Thử: smoke69 (7 mục).
+
 ## v103 (D 02/12/2026 "trong mục thu thêm 1 lựa chọn, LĐ ck nữa — là tiền cá nhân chuyển sang")
 - `CASH_SRC` thêm `ld` = "LĐ chuyển khoản" (lãnh đạo chuyển tiền cá nhân vào tài khoản công ty); form Thu ("Tiền từ đâu về") + bộ lọc tab Thu có "LĐ chuyển khoản (tiền cá nhân)". Tính như khoản thu thường (cộng TK, tổng Thu theo nguồn, Excel, sửa / đề nghị sửa). Luật không đổi (`src` không giới hạn giá trị).
 - Thử: smoke68 (6 mục).
