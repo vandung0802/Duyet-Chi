@@ -55,6 +55,10 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v110 (D 02/12/2026 "ở mục vay tổng hợp tổng vay, đã trả, còn nợ ngay ở ngoài, tách cá nhân / ngân hàng ở mục vay mới và vay cũ")
+- Tab Vay: đầu mục 💰 Khoản vay và 📜 Khoản cũ (phần luôn thấy, không cần xổ) có bảng nhỏ `_loanSplitHtml(list)` → `#lsec-new-x` / `#lsec-old-x`: dòng 👤 Cá nhân (`lender` canhan) · 🏦 Ngân hàng (khác canhan) · Tổng; cột Tổng vay (`amount`) · Đã trả gốc (`loanRepaid().g`, không tính lần trả đang chờ GĐ duyệt) · Còn nợ (`loanLeft`). Theo ô tìm / lọc như danh sách.
+- Thử: `smoke73.js` 6/6, `smoke66.js`.
+
 ## v109 (D 02/12/2026 "giao diện P.KH hơi thừa, làm giống phần đề xuất, không cần 2 nút trên cùng")
 - Tab P.KH: ẩn thẻ "📐 Phòng Kế hoạch" có 2 nút 📋 Đề xuất KH / 📊 Thống kê (vẫn để trong DOM, `display:none` — `setKhTab` + nút quay lại dùng class active của nó). Trang giờ như Đề xuất: dải ô trạng thái → nút ➕ Đề xuất chi phí Kế hoạch → 2 ô lọc Người / CT + nút nhỏ 📊 (`#kh-stats-btn`, sang thống kê tháng); trong thống kê có nút "← Danh sách đề xuất".
 
