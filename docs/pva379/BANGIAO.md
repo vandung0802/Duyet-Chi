@@ -55,6 +55,10 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v117 (D 03/12/2026 "trong phần thiết bị thuê cũng sắp theo cụm các công trình, khi bấm vào sẽ hiện các ctr")
+- Tab 📥 Đi thuê gom máy theo vị trí (`_tbThueGroups`): công trình theo thứ tự danh sách → Kho → VP công ty → VP Hà Nội → Chưa rõ → ⚫ Đã kết thúc; đầu cụm ghi số máy + tiền thuê còn nợ của cụm; bấm để xổ (mã mở `th|<vị trí>` trong `_tbOpen`, không lẫn tab Máy, TB Công Ty). Đang gõ tìm / lọc người / lọc tình trạng thì mở hết.
+- Thử giả lập: smoke80; smoke79/47/54/56 đạt (smoke79 mở cụm trước khi đọc thẻ).
+
 ## v116 (D 03/12/2026 "KT nhập thuê thiết bị xong là tự trừ TK và tự sang ký quỹ luôn là chưa đúng. Khi kê máy thuê sẽ ra phiếu đề xuất cọc, LĐ duyệt xong, chi thì mới trừ TK và treo sang ký quỹ. Máy thuê cũ thì không ra phiếu đề xuất mà treo sang ký quỹ luôn. Phí thuê cũng thế, bấm vào sẽ ra đề xuất chờ duyệt và chuyển. Phần TK ngân hàng bỏ đi, khi thủ quỹ CK sẽ gắn TK vào")
 - Form máy đi thuê BỎ ô chọn tài khoản (v115). Thay v115 / v74 ở phần cọc:
   - **Thuê mới**: lưu máy → tự lập phiếu đề xuất costType `kyquy`, `tbPay:'datcoc'`, `tbId`, người nhận = bên cho thuê, công trình = nơi máy ở (`_tbProposal`, `_tbPropFlush` — báo GĐ / CT). Máy lưu `depPid`. Duyệt → thủ quỹ chuyển (chọn TK lúc chuyển) → cơ chế sẵn có `autoAddDepositFromProposal` sinh khoản `dep` `p_<phiếu>_<lần>` trừ đúng TK vừa chuyển, nơi giữ = bên cho thuê (sửa holder cho phiếu có `tbId`); không tính Đã chi. `_tbDeps(x)` gom các khoản dep (depId hoặc fromProposal = depPid), `_tbDepLeft`, `_tbRetUp` (trả cọc về chia theo từng khoản). Phiếu cọc bị từ chối / mất → nút "💸 Lập phiếu cọc" (`tbDepPropNow`). Máy thuê mới bản cũ chưa có cọc ghi sổ cũng dùng nút này (không còn vào khung "chờ thủ quỹ ghi cọc").
