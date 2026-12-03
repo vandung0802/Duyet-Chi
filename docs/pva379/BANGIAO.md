@@ -55,6 +55,16 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v118 (D 03/12/2026 "bảo lãnh cũng tương tự như thiết bị: BL cũ duyệt thì ký quỹ treo sang ký quỹ, phí thành phiếu chi; BL mới xuất phiếu chi tiền ký quỹ, duyệt và CK xong mới nhảy vào ký quỹ")
+- **BL MỚI**: lúc có hiệu lực (thủ quỹ / GĐ / CT thêm, hoặc GĐ / CT duyệt) KHÔNG ghi khoản ký quỹ thẳng nữa → tự lập phiếu đề xuất loại **Ký quỹ** (`_blDepProposal`: costType `kyquy`, tax `khongthue`, `blDep` = mã BL, người nhận = ngân hàng phát hành, công trình theo BL); BL giữ `depPid`. GĐ duyệt → thủ quỹ chuyển (chọn TK lúc chuyển) → `autoAddDepositFromProposal` ghi khoản `dep` `p_<phiếu>_<lần>` (nơi giữ = ngân hàng) và **gắn `depId` vào BL** (chỉ khi BL chưa có depId) → giải toả / giảm trừ / chấm dứt chạy như cũ, tiền về TK tại ngân hàng phát hành (`_blBankAcct`).
+- Thẻ BL mới chưa chuyển: "⏳ phiếu ký quỹ chờ GĐ duyệt" / "✅ đã duyệt — chờ thủ quỹ chuyển" / "❌ bị từ chối" (`_blDepPropTxt`); bị từ chối hoặc mất phiếu → nút **💸 Lập phiếu ký quỹ** (`blDepPropNow`, thủ quỹ / GĐ / CT / kế toán; luật `baoLanh/$id/depPid` cho kế toán ghi trên BL đang hiệu lực). Dòng "từ <TK>" lấy theo TK của khoản ký quỹ thật (`_blDepFrom`).
+- Form: BL mới không hỏi TK trích ký quỹ nữa; ô TK chỉ hiện khi chọn "Ngân hàng khác" (TK nhận tiền giải toả) — như BL cũ. Phí ban đầu ghi chú "thành phiếu đề xuất".
+- **BL CŨ**: ký quỹ vẫn treo thẳng sang Ký quỹ (`old:true`, không trừ TK). Ô phí hiện lại với nhãn "Phí bảo lãnh còn phải trả" → có số thì lập phiếu Phí bảo lãnh "(còn phải trả)" như BL mới (trước v118 BL cũ bỏ qua phí ban đầu).
+- Bỏ duyệt (`unapproveBl`): phiếu ký quỹ chưa duyệt → gỡ (thùng rác) + xoá depPid; đã duyệt chưa chuyển → giữ (duyệt lại không lập trùng); **đã chuyển → chặn** (thủ quỹ hoàn tác lần chuyển trước). Khoản `p_…` không bao giờ bị bỏ duyệt gỡ — chỉ gỡ khoản ký quỹ ghi thẳng (BL cũ / BL mới trước v118).
+- Hoàn tác chuyển tiền phiếu ký quỹ BL (`undoTransfer`): gỡ khoản `p_…` như cũ + gỡ `depId` trên BL.
+- Luật: proposals `blDep` (như `blFee`), baoLanh `depPid`. BL mới đã ghi ký quỹ thẳng trước v118 giữ nguyên.
+- Thử: `smoke81.js` (máy giả lập) — 25 mục đạt; smoke74 sửa mục form BL cũ; smoke62 mục "duyệt lại ký quỹ trừ BIDV" nay đúng là ra phiếu (cách cũ).
+
 ## v117 (D 03/12/2026 "trong phần thiết bị thuê cũng sắp theo cụm các công trình, khi bấm vào sẽ hiện các ctr")
 - Tab 📥 Đi thuê gom máy theo vị trí (`_tbThueGroups`): công trình theo thứ tự danh sách → Kho → VP công ty → VP Hà Nội → Chưa rõ → ⚫ Đã kết thúc; đầu cụm ghi số máy + tiền thuê còn nợ của cụm; bấm để xổ (mã mở `th|<vị trí>` trong `_tbOpen`, không lẫn tab Máy, TB Công Ty). Đang gõ tìm / lọc người / lọc tình trạng thì mở hết.
 - Thử giả lập: smoke80; smoke79/47/54/56 đạt (smoke79 mở cụm trước khi đọc thẻ).

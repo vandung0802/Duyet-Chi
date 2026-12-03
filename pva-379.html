@@ -2120,7 +2120,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261203-v117';
+const APP_VERSION = '20261203-v118';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -5412,7 +5412,8 @@ Không hoàn tác được — hãy kiểm tra lại bên Cân đối → Ký qu
     // v25: gỡ khoản ký quỹ SAU KHI đã đẩy phiếu lên. Luật máy chủ chỉ cho Thủ quỹ gỡ khoản p_* khi lần chuyển đó
     // KHÔNG còn trên phiếu (các lệnh ghi đi theo thứ tự: phiếu tới máy chủ trước, khoản ký quỹ gỡ sau).
     db.ref('pva379/cashflow/'+_depId).remove()
-      .then(()=>{ try{ syncCashDeleteToSheet(_depId); }catch(e){} })
+      .then(()=>{ try{ syncCashDeleteToSheet(_depId); }catch(e){}
+        try{ const bk=p.blDep && baoLanh && baoLanh[p.blDep] && baoLanh[p.blDep].depId===_depId ? p.blDep : null; if(bk) db.ref('pva379/baoLanh/'+bk+'/depId').remove(); }catch(e){} })   // v118
       .catch(e=>{ showToast('⚠️ Đã hoàn tác chuyển tiền nhưng CHƯA gỡ được khoản ký quỹ bên Cân đối ('+(e.message||e.code||'')+') — báo Dũng gỡ giúp'); });
   }
   // Vẽ lại thẻ NGAY (không chờ debounce)
@@ -9182,7 +9183,28 @@ function _blFeeProposal(b, blId, amount, label){
     createdByUid: uid, createdByRole: currentRole||'', imgB64:null, imgImages:[], proofImages:[], approvedD:null, approvedH:null, approvedDAmount:null, approvedHAmount:null, approvedDHistory:[], approvedHHistory:[], transfers:[] };
   proposals.unshift(p); return p;
 }
-function _blFeeFlush(ps){ if(!ps.length) return; try{ save(); }catch(e){} ps.forEach(p=>{ try{ syncToSheet(p); }catch(e){} }); try{ sendPushNotif('🛡 Phí bảo lãnh chờ duyệt', ps.map(p=>p.desc+' — '+fmtVND(amtVal(p.amount))).join('; ').slice(0,140), ['hien','dung']); }catch(e){} }
+function _blFeeFlush(ps){ if(!ps.length) return; try{ save(); }catch(e){} ps.forEach(p=>{ try{ syncToSheet(p); }catch(e){} }); try{ sendPushNotif(ps.some(p=>p.blDep)?'🛡 Bảo lãnh — phiếu chờ duyệt':'🛡 Phí bảo lãnh chờ duyệt', ps.map(p=>p.desc+' — '+fmtVND(amtVal(p.amount))).join('; ').slice(0,140), ['hien','dung']); }catch(e){} }
+// v118 (D 03/12 "bảo lãnh mới thì xuất phiếu chi tiền ký quỹ, duyệt và CK xong mới nhảy vào phần ký quỹ"): ký quỹ BL MỚI = phiếu đề xuất
+//  loại Ký quỹ (blDep = mã BL) — GĐ duyệt, thủ quỹ chuyển (chọn TK lúc chuyển) → autoAddDepositFromProposal ghi khoản dep p_<phiếu>_<lần> và gắn depId vào BL.
+function _blDepProposal(b, blId){
+  const p=_blFeeProposal(b, blId, +b.depAmount||0, '');
+  p.desc=('Ký quỹ bảo lãnh: '+(b.name||'')).slice(0,500); delete p.blFee; p.blDep=blId; p.costType='kyquy'; p.tax='khongthue';
+  p.note=('Tự lập từ bảo lãnh '+(BL_KIND[b.kind]||'')+' — thủ quỹ chuyển xong tự vào Cân đối → Ký quỹ').slice(0,500);
+  return p; }
+function _blDepFrom(b){ const r=b && b.depId && (cashflow||[]).find(x=>x.id===b.depId); if(r) return CASH_ACCT[r.acct] ? r.acct : ''; return (b && !b.depPid && CASH_ACCT[b.depAcct]) ? b.depAcct : ''; }   // TK đã trừ ký quỹ
+function _blDepProp(b){ return b && b.depPid ? (proposals||[]).find(q=>String(q.id)===String(b.depPid)) : null; }
+function _blDepPropTxt(b){ const p=_blDepProp(b); if(!p) return '<b style="color:#b91c1c">phiếu ký quỹ không còn</b>';
+  if(p.status==='rejected') return '<b style="color:#b91c1c">❌ phiếu ký quỹ bị từ chối</b>'; const off=getOfficialApprovedAmount(p)||0;
+  return off>0 ? '<b style="color:#1d4ed8">✅ phiếu ký quỹ đã duyệt — chờ thủ quỹ chuyển</b>' : '<b style="color:#b45309">⏳ phiếu ký quỹ chờ GĐ duyệt</b>'; }
+function _blDepNeedProp(b){ if(!b || b.old || b.status!=='active' || !(+b.depAmount>0) || b.depId) return false; const p=_blDepProp(b); return !p || p.status==='rejected'; }
+async function blDepPropNow(id){
+  const b=(baoLanh||{})[id]; if(!b || !_blStaff() || !_blDepNeedProp(b)) return;
+  if(typeof _isKehoachOnly==='function' && _isKehoachOnly()){ showToast('Tài khoản P.KH không lập phiếu chi'); return; }
+  if(!confirm('Lập phiếu đề xuất ký quỹ '+fmtVND(+b.depAmount)+' cho "'+(b.name||'')+'"?')) return;
+  const p=_blDepProposal(b, id);
+  try{ await db.ref('pva379/baoLanh/'+id+'/depPid').set(p.id); _blFeeFlush([p]); showToast('📨 Đã lập phiếu ký quỹ — chờ GĐ duyệt'); renderBaoLanh(); }
+  catch(e){ const i=proposals.indexOf(p); if(i>=0) proposals.splice(i,1); showToast('❌ '+(e.code||e.message||'')); }
+}
 function _blRelPend(b){ return (Array.isArray(b && b.relReqs) ? b.relReqs : (b && b.relReqs ? Object.values(b.relReqs) : [])).map((x,i)=>Object.assign({i}, x)).filter(x=>x && !x.done); }
 async function _blAddRelReq(id, rq){ const b=(baoLanh||{})[id]; const arr=Array.isArray(b.relReqs)?b.relReqs:(b.relReqs?Object.values(b.relReqs):[]);
   await db.ref('pva379/baoLanh/'+id+'/relReqs/'+arr.length).set(Object.assign({ ts:Date.now(), by:(currentUser&&currentUser.uid)||'', byName:getCurrentUserName()||'', date:ymdLocal() }, rq));
@@ -9252,17 +9274,19 @@ async function unapproveBl(id){
   const ret=_blDepRet(b); if(ret>0){ showToast('⚠️ Ký quỹ đã lấy về '+fmtVND(ret)+' — không bỏ duyệt được'); return; }
   const reds=Array.isArray(b.reds)?b.reds:(b.reds?Object.values(b.reds):[]);
   if(reds.length || _blRelPend(b).length){ showToast('⚠️ Bảo lãnh đã có giảm trừ / đang chờ thủ quỹ xác nhận — không bỏ duyệt được'); return; }
+  { const dp=_blDepProp(b); if(dp && Array.isArray(dp.transfers) && dp.transfers.length){ showToast('⚠️ Phiếu ký quỹ đã chuyển tiền — muốn bỏ duyệt thì thủ quỹ hoàn tác lần chuyển trước'); return; } }   // v118
   const P='pva379/baoLanh/'+id+'/', refs=[];
+  if(b.depPid) refs.push(['depPid', b.depPid]);   // v118: phiếu ký quỹ chưa duyệt → gỡ; đã duyệt (chưa chuyển) → giữ
   if(b.feePid) refs.push(['feePid', b.feePid]);
   (Array.isArray(b.ext)?b.ext:[]).forEach((e,i)=>{ if(e && e.pid) refs.push(['ext/'+i+'/pid', e.pid]); });
   _blFees(b).forEach((x,i)=>{ if(x && x.pid) refs.push(['fees/'+i+'/pid', x.pid]); });
   const kill=[], keep=[], up={};
   refs.forEach(([path,pid])=>{ const p=proposals.find(x=>String(x.id)===String(pid)); if(p && !_blPropFree(p)){ keep.push(p); return; } up[P+path]=null; if(p) kill.push(p); });
-  const dep=b.depId && (cashflow||[]).find(x=>x.id===b.depId);
-  if(!confirm('Bỏ duyệt "'+(b.name||'')+'"?\n\n• Bảo lãnh về "chờ duyệt" để sửa, sửa xong GĐ / CT bấm Duyệt & ghi sổ lại.'+(dep?'\n• Gỡ khoản ký quỹ '+fmtVND(dep.amount)+' khỏi sổ quỹ (vào thùng rác).':'')+(kill.length?'\n• Gỡ '+kill.length+' phiếu phí chưa duyệt (vào thùng rác).':'')+(keep.length?'\n• Giữ '+keep.length+' phiếu phí đã duyệt / đã chuyển.':''))) return;
+  const dep=b.depId && !String(b.depId).startsWith('p_') && (cashflow||[]).find(x=>x.id===b.depId);
+  if(!confirm('Bỏ duyệt "'+(b.name||'')+'"?\n\n• Bảo lãnh về "chờ duyệt" để sửa, sửa xong GĐ / CT bấm Duyệt & ghi sổ lại.'+(dep?'\n• Gỡ khoản ký quỹ '+fmtVND(dep.amount)+' khỏi sổ quỹ (vào thùng rác).':'')+(kill.length?'\n• Gỡ '+kill.length+' phiếu ký quỹ / phí chưa duyệt (vào thùng rác).':'')+(keep.length?'\n• Giữ '+keep.length+' phiếu đã duyệt / đã chuyển.':''))) return;
   const uid=(currentUser&&currentUser.uid)||'', nm=getCurrentUserName()||'';
   up[P+'status']='pending'; up[P+'okH']=null; up[P+'unap']={by:uid, name:nm.slice(0,200), ts:Date.now()};
-  if(b.depId){ up['pva379/cashflow/'+b.depId]=null; up[P+'depId']=null; }
+  if(dep){ up['pva379/cashflow/'+b.depId]=null; up[P+'depId']=null; }
   _cashBusySet(true);
   try{
     if(dep){ const {id:_i, ...rest}=dep; await moveToTrash('cashflow', b.depId, rest); }
@@ -9295,6 +9319,7 @@ function renderBaoLanh(){
     if(b.status==='active' && _isApprover() && !closing) btns.push(`<button onclick="unapproveBl('${sid(b.id)}')" style="${B};color:#b45309">↩ Bỏ duyệt</button>`);
     const pendFees = _blFees(b).filter(x=>!x.feeId && !x.pid);   // v89: phí cũ chưa ghi sổ, chưa thành phiếu
     if(_blStaff() && !closing && (b.status==='active' || (b.status==='pending' && _blCanEdit(b)))) btns.push(`<button onclick="addBlFee('${sid(b.id)}')" style="${B};color:#b45309">➕ Phí</button>`);   // v89: phí → phiếu đề xuất   // v61: phí theo kỳ
+    if(_blStaff() && _blDepNeedProp(b) && !(typeof _isKehoachOnly==='function' && _isKehoachOnly())) btns.unshift(`<button onclick="blDepPropNow('${sid(b.id)}')" style="${B};background:#0f766e;color:#fff;border:none">💸 Lập phiếu ký quỹ</button>`);   // v118
     if(b.status==='active' && _cashWriter() && pendFees.length) btns.push(`<button onclick="confirmBlFees('${sid(b.id)}')" style="${B};background:#047857;color:#fff;border:none">📨 Lập phiếu ${pendFees.length} phí</button>`);
     if(b.status==='active' && _blStaff() && !closing){   // v89: kế toán thấy đủ nút — bung ký quỹ / chấm dứt chờ thủ quỹ xác nhận
       if(!b.noExp) btns.push(`<button onclick="extendBl('${sid(b.id)}')" style="${B};color:#1d4ed8">📅 Gia hạn</button>`);
@@ -9314,7 +9339,7 @@ function renderBaoLanh(){
       <div style="font-size:12.5px;margin-top:5px;line-height:1.55">
         ${b.amount?`Số tiền bảo lãnh: <b>${fmtVND(b.amount)}</b>${_blReds(b).length?` · <span style="color:#7c3aed">đã giảm trừ ${_blReds(b).length} lần (${fmtVND(b.amount-_blValLeft(b))}) → còn <b>${fmtVND(_blValLeft(b))}</b></span>`:''}<br>`:''}
         ${_blReds(b).length?`<details style="margin:2px 0"><summary style="cursor:pointer;font-size:11.5px;color:var(--text-sub)">Xem các lần giảm trừ</summary>${_blReds(b).map(x=>`<div style="font-size:11.5px;color:var(--text-sub)">• ${_blDate(x.date)} · giảm ${fmtVND(x.amount)}${x.rel>0?' · ký quỹ bung '+fmtVND(x.rel):''}${x.byName?' · '+esc(x.byName):''}</div>`).join('')}</details>`:''}Phát hành ${_blDate(b.issueDate)||'—'} · ${b.noExp?'<b>♾ Vô thời hạn</b> <span style="color:var(--text-sub)">(đóng khi đạt yêu cầu kỹ thuật)</span>':`${_blIsTC(b)?'Hạn phải trả':'Hết hạn'} <b style="color:${late?'#b91c1c':'inherit'}">${_blDate(b.expDate)}</b>`}${b.status==='active'&&d!==null?` <span style="color:${late?'#b91c1c':'var(--text-sub)'}">(${d<0?'quá '+(-d)+' ngày'+(_blIsTC(b)?' — <b>đang phát sinh phí</b>':''):d===0?'hôm nay':'còn '+d+' ngày'})</span>`:''}<br>
-        Ký quỹ: <b>${b.depAmount?fmtVND(b.depAmount):'0 (tín chấp)'}</b>${b.depPct?' ('+b.depPct+'%)':''}${b.old&&b.depAmount?' <span style="color:#6b7280">(cũ — không trừ TK)</span>':(b.depAmount&&!one&&b.depAcct&&CASH_ACCT[b.depAcct]?' từ '+esc(acctLabel(b.depAcct)):'')}${b.depAmount&&!one?' <span style="color:#047857">· giải toả về '+esc(acctLabel(_blBankAcct(b)))+'</span>':''}${b.status==='active'&&b.depAmount?' · còn treo '+fmtVND(left):''}<br>
+        Ký quỹ: <b>${b.depAmount?fmtVND(b.depAmount):'0 (tín chấp)'}</b>${b.depPct?' ('+b.depPct+'%)':''}${b.old&&b.depAmount?' <span style="color:#6b7280">(cũ — không trừ TK)</span>':(b.depAmount&&!one&&_blDepFrom(b)?' từ '+esc(acctLabel(_blDepFrom(b))):'')}${b.depAmount&&!one?' <span style="color:#047857">· giải toả về '+esc(acctLabel(_blBankAcct(b)))+'</span>':''}${b.status==='active'&&b.depAmount&&(b.old||b.depId)?' · còn treo '+fmtVND(left):''}${b.status==='active'&&!b.old&&b.depAmount&&!b.depId?' · '+(b.depPid?_blDepPropTxt(b):'<b style="color:#b91c1c">chưa có phiếu ký quỹ</b>'):''}<br>
         Phí: <b>${fmtVND(_blFeeTotal(b))}</b>${b.fee?' (ban đầu '+fmtVND(b.fee)+')':''}${_blFees(b).length?' · '+_blFees(b).length+' kỳ phí':''}${ext.length?' · gia hạn '+ext.length+' lần (phí '+fmtVND(ext.reduce((a,x)=>a+(+x.fee||0),0))+')':''}${pendFees.length?' <b style="color:#b45309">· ⏳ '+pendFees.length+' phí chờ ghi sổ</b>':''}
         ${_blFees(b).length?`<details style="margin-top:2px"><summary style="cursor:pointer;font-size:11.5px;color:var(--text-sub)">Xem các kỳ phí</summary>${_blFees(b).map(x=>`<div style="font-size:11.5px;color:var(--text-sub)">• ${_blDate(x.date)} · ${fmtVND(x.amount)}${!one&&x.acct&&CASH_ACCT[x.acct]?' · '+esc(acctLabel(x.acct)):''}${x.feeId?'':' · ⏳ chờ ghi sổ'}${x.byName?' · '+esc(x.byName):''}</div>`).join('')}</details>`:''}
         ${b.note?`<br><span style="color:var(--text-sub)">${esc(b.note)}</span>`:''}
@@ -9369,11 +9394,11 @@ function openBlModal(id, approve, isOld){
         <input id="bl-dep" class="form-input" type="text" inputmode="numeric" placeholder="0" value="${fmt(v('depAmount'))}" oninput="fmtAmountInput(this)" ${depLock?'disabled':''} style="margin:0;flex:1;${v('depPct')?'display:none':''}">
         <input id="bl-dep-pct" class="form-input" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="% giá trị BL" value="${v('depPct')||''}" ${depLock?'disabled':''} style="margin:0;flex:1;${v('depPct')?'':'display:none'}"></div>
       <div style="font-size:11px;color:var(--text-sub);margin-top:3px">Nhập % → ký quỹ = % × số tiền bảo lãnh, giảm trừ thì bung theo %; nhập số → giảm bao nhiêu bung bấy nhiêu. Tiền bung / giải toả về tài khoản tại ngân hàng phát hành.</div>
-      ${oldMode?'<div style="font-size:11px;color:#6b7280;margin-top:4px">Bảo lãnh cũ: ký quỹ vẫn vào mục Ký quỹ nhưng <b>không trừ tài khoản nào</b>.</div>':''}
-      ${showAcct?`<div id="bl-depacct-wrap" data-old="${oldMode?1:0}"><div style="font-size:11px;color:var(--text-sub);margin:5px 0 3px">${oldMode?'Ngân hàng khác (không có TK công ty): khi giải toả, tiền về tài khoản':'Trích từ tài khoản (tiền sang mục Ký quỹ, nằm ở ngân hàng phát hành)'}</div>${acctSel('bl-depacct')}</div>`:''}</div>
-    <div class="form-group" style="${oldMode?'display:none':''}"><label class="form-label">Phí bảo lãnh (ban đầu)</label>
-      <input id="bl-fee" class="form-input" type="text" inputmode="numeric" placeholder="0" value="${fmt(oldMode?0:v('fee'))}" oninput="fmtAmountInput(this)" ${lock?'disabled':''}>
-      ${showAcct?`<div style="font-size:11px;color:var(--text-sub);margin:5px 0 3px">Trích từ tài khoản (vào mục Phí + lãi ngân hàng)</div>${acctSel('bl-feeacct')}`:''}</div>
+      ${oldMode?'<div style="font-size:11px;color:#6b7280;margin-top:4px">Bảo lãnh cũ: duyệt xong ký quỹ treo sang mục Ký quỹ, <b>không trừ tài khoản nào</b>.</div>':'<div style="font-size:11px;color:#0f766e;margin-top:4px">Bảo lãnh mới: duyệt xong ký quỹ thành <b>phiếu đề xuất</b> (loại Ký quỹ) — GĐ duyệt, thủ quỹ chuyển (chọn TK lúc chuyển) mới trừ TK và vào mục Ký quỹ.</div>'}
+      ${showAcct?`<div id="bl-depacct-wrap" data-old="1"><div style="font-size:11px;color:var(--text-sub);margin:5px 0 3px">Ngân hàng khác (không có TK công ty): khi giải toả, tiền về tài khoản</div>${acctSel('bl-depacct')}</div>`:''}</div>
+    <div class="form-group"><label class="form-label">${oldMode?'Phí bảo lãnh còn phải trả <span style="font-weight:400;color:var(--text-sub)">(không có thì để trống)</span>':'Phí bảo lãnh (ban đầu)'}</label>
+      <input id="bl-fee" class="form-input" type="text" inputmode="numeric" placeholder="0" value="${fmt(v('fee'))}" oninput="fmtAmountInput(this)" ${lock?'disabled':''}>
+      <div style="font-size:11px;color:#0f766e;margin-top:4px">Phí thành <b>phiếu đề xuất</b> (loại Phí bảo lãnh) — GĐ duyệt, thủ quỹ chuyển mới trừ TK.</div></div>
     <div class="form-group"><label class="form-label">Phí theo kỳ <span style="font-weight:400;color:var(--text-sub)">${oldMode?'(không có thì để trống — chỉ nhập phí từ nay)':'(ngân hàng thu định kỳ)'}</span></label>
       ${_blFees(b).map((x,i)=>`<div style="font-size:12px;padding:6px 8px;background:#f8fafc;border-radius:8px;margin-bottom:4px">Kỳ ${i+1}: ${_blDate(x.date)} · <b>${fmtVND(x.amount)}</b>${x.feeId?'':' · ⏳ chờ ghi sổ'}${x.byName?' · '+esc(x.byName):''}</div>`).join('')}
       <div id="bl-fees"></div>
@@ -9451,7 +9476,7 @@ async function saveBl(id, approve, oldMode){
   if(!lock){
     if((g('bl-dep-mode')||{}).value==='pct'){ const pc=parseFloat(String(g('bl-dep-pct').value).replace(',','.'))||0; if(pc<0 || pc>100){ showToast('⚠️ Phần trăm ký quỹ 0–100'); return; } if(pc>0 && !(rec.amount>0)){ showToast('⚠️ Ký quỹ theo % cần nhập Số tiền bảo lãnh'); return; } rec.depPct=pc||0; rec.depAmount=Math.round((rec.amount||0)*pc/100); if(!pc) delete rec.depPct; }
     else { rec.depAmount=amtVal(g('bl-dep').value); delete rec.depPct; }
-    rec.fee = isOld ? 0 : amtVal(g('bl-fee').value); }
+    rec.fee = amtVal(g('bl-fee').value); }   // v118: BL cũ còn phí phải trả cũng nhập → phiếu đề xuất
   const newFees = _blFeeRead().filter(x=>x.amount>0 || x.date!==ymdLocal());
   for(const x of newFees){ if(!(x.amount>0)){ showToast('⚠️ Dòng phí: nhập số tiền'); return; } if(!/^\d{4}-\d{2}-\d{2}$/.test(x.date)){ showToast('⚠️ Dòng phí: chọn ngày thu'); return; } if(false && !CASH_ACCT[x.acct]){ showToast('⚠️ Dòng phí: chọn tài khoản trích'); return; } }
   // v60: các lần gia hạn thêm trong form (hiệu lực đến + phí) — xếp theo ngày, mỗi lần phải sau lần trước; ngày hết hạn = lần cuối
@@ -9461,7 +9486,7 @@ async function saveBl(id, approve, oldMode){
   const W=_cashWriter(), up={}, uid=(currentUser&&currentUser.uid)||'', nm=getCurrentUserName()||'';
   if(W && !lock){ const d=g('bl-depacct'), f=g('bl-feeacct'); rec.depAcct = rec.depAmount>0 ? ((d&&CASH_ACCT[d.value])?d.value:'') : ''; rec.feeAcct = rec.fee>0 ? ((f&&CASH_ACCT[f.value])?f.value:'') : '';
     if(isOld && rec.depAmount>0 && _blBankKey(rec.bank)) rec.depAcct=_blBankKey(rec.bank);   // v63: BL cũ — ký quỹ nằm ở TK ngân hàng phát hành
-    if(!isOld && rec.depAmount>0 && _blBankKey(rec.bank)) rec.depAcct=_blBankKey(rec.bank);   // v89 (D 30/11): BL mới — ký quỹ tự trừ TK tại ngân hàng phát hành
+    if(!isOld && rec.depAmount>0 && _blBankKey(rec.bank)) rec.depAcct=_blBankKey(rec.bank);   // v118: BL mới — depAcct chỉ là TK nhận tiền giải toả; TK trừ ký quỹ chọn lúc thủ quỹ chuyển phiếu
     if(rec.depAmount>0 && !rec.depAcct){ showToast('⚠️ Chọn tài khoản trích ký quỹ'); return; } }
   // Có hiệu lực ngay: người ghi sổ (thủ quỹ / GĐ / CT) thêm mới, hoặc bấm "Duyệt & ghi sổ" (GĐ / CT), hoặc tự sửa bảo lãnh chờ của chính mình
   const goLive = !lock && W && (!old || ((old.status==='pending' || old.status==='rejected') && ((approve && _isApprover()) || (old.by===uid && (!old.unap || _isApprover())))));   // v94: BL bị bỏ duyệt → chỉ GĐ / CT duyệt lại
@@ -9471,8 +9496,9 @@ async function saveBl(id, approve, oldMode){
     rec.status='active'; delete rec.unap;
     if(old && old.status==='pending' && old.by!==uid) rec.okH={by:uid, name:nm, ts:Date.now()};
     const base={date:rec.issueDate, ts:Date.now(), by:uid, byName:nm};
-    if(rec.depAmount>0){ const k=db.ref('pva379/cashflow').push().key; rec.depId=k; up['pva379/cashflow/'+k]=Object.assign({type:'dep', amount:rec.depAmount, desc:((isOld?'Ký quỹ BL cũ (không trừ TK): ':'Ký quỹ BL: ')+rec.name).slice(0,300), holder:rec.bank, acct:rec.depAcct, site:rec.site||''}, base, isOld?{old:true, date:ymdLocal()}:{}); }   // v61: BL cũ → old:true, ngày = ngày nhập sổ (ngày phát hành có trước mốc đầu kỳ thì sổ sẽ bỏ qua)   // v61: BL cũ → old:true
-    if(!isOld && rec.fee>0 && !rec.feeId && !rec.feePid){ const p=_blFeeProposal(rec, key, rec.fee, 'ban đầu'); rec.feePid=p.id; feePs.push(p); }   // v89
+    if(rec.depAmount>0 && !isOld && !rec.depId && !rec.depPid){ const p=_blDepProposal(rec, key); rec.depPid=p.id; feePs.push(p); }   // v118: BL mới — ký quỹ = phiếu đề xuất, chuyển xong mới vào Ký quỹ
+    if(rec.depAmount>0 && isOld && !rec.depId){ const k=db.ref('pva379/cashflow').push().key; rec.depId=k; up['pva379/cashflow/'+k]=Object.assign({type:'dep', amount:rec.depAmount, desc:((isOld?'Ký quỹ BL cũ (không trừ TK): ':'Ký quỹ BL: ')+rec.name).slice(0,300), holder:rec.bank, acct:rec.depAcct, site:rec.site||''}, base, isOld?{old:true, date:ymdLocal()}:{}); }   // v61: BL cũ → old:true, ngày = ngày nhập sổ (ngày phát hành có trước mốc đầu kỳ thì sổ sẽ bỏ qua)   // v61: BL cũ → old:true
+    if(rec.fee>0 && !rec.feeId && !rec.feePid){ const p=_blFeeProposal(rec, key, rec.fee, isOld?'còn phải trả':'ban đầu'); rec.feePid=p.id; feePs.push(p); }   // v89; v118: cả BL cũ
   } else if(!old){ rec.status = W ? 'active' : 'pending'; }
   { const ext = Array.isArray(rec.ext) ? rec.ext.slice() : [];
     let prev = ext.length ? ext[ext.length-1].to : rec.expDate;
@@ -9496,7 +9522,7 @@ async function saveBl(id, approve, oldMode){
   _cashBusySet(false); _blFeeFlush(feePs);
   const ov=document.getElementById('bl-ov'); if(ov) ov.remove();
   if(rec.status==='pending'){ showToast('📨 Đã gửi bảo lãnh — chờ GĐ duyệt'); if(!old) sendPushNotif('🛡 Bảo lãnh chờ duyệt', nm+': '+rec.name+' — '+rec.bank, ['hien','dung']); }
-  else showToast(goLive ? '✅ Đã ghi bảo lãnh'+(rec.depAmount>0?' · ký quỹ '+fmtVND(rec.depAmount):'')+(feePs.length?' · '+feePs.length+' phiếu phí chờ GĐ duyệt':'') : '✅ Đã lưu'+(feePs.length?' · '+feePs.length+' phiếu phí chờ GĐ duyệt':''));
+  else showToast(goLive ? '✅ Đã ghi bảo lãnh'+(rec.depAmount>0?(isOld?' · ký quỹ '+fmtVND(rec.depAmount):' · ký quỹ thành phiếu đề xuất'):'')+(feePs.length?' · '+feePs.length+' phiếu chờ GĐ duyệt':'') : '✅ Đã lưu'+(feePs.length?' · '+feePs.length+' phiếu phí chờ GĐ duyệt':''));
   renderBaoLanh();
 }
 // v61: thêm phí theo kỳ nhanh từ thẻ (ai đã duyệt cũng thêm được; người ghi sổ thêm → ghi khoản phí ngay, người khác → chờ ghi sổ)
@@ -13783,7 +13809,7 @@ async function autoAddDepositFromProposal(p, amount){
     type: 'dep', amount: amt,
     acct: acctOf((p.transfers||[])[n-1]),   // v62: trừ đúng tài khoản vừa chuyển (trước đây luôn trừ TK công ty)
     desc: p.desc || 'Ký quỹ / cọc',
-    holder: (p.tbId && p.payee) ? p.payee : (p.person || ''),   // v116: cọc thuê máy — nơi giữ = bên cho thuê
+    holder: ((p.tbId || p.blDep) && p.payee) ? p.payee : (p.person || ''),   // v116: cọc thuê máy — nơi giữ = bên cho thuê; v118: ký quỹ BL — ngân hàng phát hành
     ...(p.site ? {site: p.site} : {}),   // rà soát 22/11: để bảng theo công trình đúng
     date: ymdLocal(),
     fromProposal: p.id,                          // nhớ nguồn gốc để lần ngược lại phiếu
@@ -13795,6 +13821,8 @@ async function autoAddDepositFromProposal(p, amount){
   try{
     await db.ref('pva379/cashflow/' + id).set(rec);
     try{ syncCashToSheet({id, ...rec}); }catch(e){}
+    if(p.blDep){ const b=(typeof baoLanh!=='undefined' && baoLanh) ? baoLanh[p.blDep] : null;   // v118: gắn khoản ký quỹ vào bảo lãnh (giải toả / giảm trừ / chấm dứt dùng depId)
+      if(b && !b.depId){ try{ await db.ref('pva379/baoLanh/'+p.blDep+'/depId').set(id); }catch(e){ showToast('⚠️ Đã vào Ký quỹ nhưng chưa gắn được vào bảo lãnh: '+(e.code||e.message||'')); } } }
     showToast('🔒 Đã ghi ' + fmtVND(amt) + ' vào Cân đối → Ký quỹ');
   }catch(e){ showToast('⚠️ Chuyển tiền xong nhưng chưa ghi được vào Ký quỹ: ' + (e.message||'')); }
 }
