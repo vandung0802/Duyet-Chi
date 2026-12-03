@@ -2120,7 +2120,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261203-v111';
+const APP_VERSION = '20261203-v112';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -3943,9 +3943,9 @@ function initFirebaseSync(){
     // ── assets (v40: VẬT TƯ / THIẾT BỊ LUÂN CHUYỂN — ngăn riêng pva379/assets, không dính tiền) ──
     // ── v41 thùng rác (pva379/trash/<loại>/<id>) — ai đã duyệt cũng xem, CT khôi phục / xoá hẳn ──
     db.ref('pva379/baoLanh').off('value');   // v58: bảo lãnh
-    db.ref('pva379/baoLanh').on('value', snap=>{ baoLanh = snap.val() || {}; try{ renderBlAlert(); }catch(e){} try{ const pg=document.getElementById('page-baolanh'); if(pg && pg.style.display!=='none') renderBaoLanh(); }catch(e){} }, ()=>{ baoLanh = {}; });
+    db.ref('pva379/baoLanh').on('value', snap=>{ baoLanh = snap.val() || {}; _navBadgeSoon(); try{ renderBlAlert(); }catch(e){} try{ const pg=document.getElementById('page-baolanh'); if(pg && pg.style.display!=='none') renderBaoLanh(); }catch(e){} }, ()=>{ baoLanh = {}; });
     db.ref('pva379/delReqs').off('value');   // v43: đề nghị xoá chờ Dũng
-    db.ref('pva379/delReqs').on('value', snap=>{ delReqs = snap.val() || {}; try{ renderDelReqPanel(); }catch(e){} try{ const pg=document.getElementById('page-settings'); if(pg && pg.style.display!=='none') renderSettings(); }catch(e){} }, ()=>{ delReqs = {}; });
+    db.ref('pva379/delReqs').on('value', snap=>{ delReqs = snap.val() || {}; _navBadgeSoon(); try{ renderDelReqPanel(); }catch(e){} try{ const pg=document.getElementById('page-settings'); if(pg && pg.style.display!=='none') renderSettings(); }catch(e){} }, ()=>{ delReqs = {}; });
     db.ref('pva379/trash').off('value');
     db.ref('pva379/trash').on('value', snap=>{
       const raw = snap.val() || {}; trashItems = [];
@@ -4405,6 +4405,7 @@ function moreGo(k){
 function _syncMoreBadges(){
   let total=0;
   /* v57: Lương và NC đã ra thanh dưới, chấm báo hiện ngay trên nút */ ['plan'].forEach(k=>{ const b=document.getElementById('nav-badge-'+k); const n=(b&&b.style.display!=='none')?(parseInt(b.textContent)||0):0; total+=n; const t=document.getElementById('more-badge-'+k); if(t){ t.textContent=n>99?'99+':n; t.style.display=n>0?'block':'none'; } });
+  ['bl','tb'].forEach(k=>{ const t=document.getElementById('more-badge-'+k); total += (t && t.style.display!=='none') ? (parseInt(t.textContent)||0) : 0; });   // v112: Bảo lãnh + Thiết bị
   const m=document.getElementById('nav-badge-more'); if(m){ m.textContent=total>99?'99+':total; m.style.display=total>0?'block':'none'; }
 }
 function showPage(pg, btn){
@@ -9145,7 +9146,7 @@ function renderBlAlert(){
   const pend=(_isApprover()) ? _blList().filter(b=>b.status==='pending' || b.editReq) : [];   // v89: + đề nghị sửa
   const relP=_cashWriter() ? _blList().filter(b=>_blRelPend(b).length) : [];   // v89: bung ký quỹ / chấm dứt chờ thủ quỹ
   const owe=_blList().filter(b=>b.status==='closed' && b.closeReason==='expired' && _blDebt(b)>0);   // v69: hết hạn mà chưa trả NCC xong
-  { const t=document.getElementById('more-badge-bl'); const n=due.length+pend.length+owe.length+relP.length; if(t){ t.textContent=n; t.style.display=n>0?'block':'none'; } }
+  _navBadgeSoon();   // v112: số trên ô Bảo lãnh tính ở updateNavBadges (_todoBl)
   if(!due.length && !pend.length && !owe.length && !relP.length){ el.innerHTML=''; return; }
   el.innerHTML=`<div class="card" onclick="showPage('baolanh', null)" style="cursor:pointer;border-left:4px solid #dc2626;margin-bottom:10px"><div class="card-body" style="padding:10px 12px">
     ${due.length?`<div style="font-size:13px;font-weight:800;color:#b91c1c">🛡 ${due.length} bảo lãnh sắp hết hạn / đã quá hạn</div>`+due.slice(0,6).map(b=>{ const d=_blDays(b.expDate); return `<div style="font-size:12.5px;margin-top:4px">• <b>${esc(b.name||'')}</b> — ${esc(b.bank||'')} · ${_blIsTC(b)?'hạn trả':'hết hạn'} ${_blDate(b.expDate)} <b style="color:${d<0?'#991b1b':'#b45309'}">(${d<0?'quá '+(-d)+' ngày'+(_blIsTC(b)?' — đang phát sinh phí':''):d===0?'hôm nay':'còn '+d+' ngày'})</b></div>`; }).join(''):''}
@@ -9761,12 +9762,12 @@ function _tbLocOpts(cur, opts){ const o=opts||{}; const L=(Array.isArray(sites)?
 function _tbListen(){
   if(_tbListening || typeof db==='undefined' || !db || !currentUser || !currentRole) return; _tbListening = true;   // v74: chỉ nghe sau khi đăng nhập (trước đó máy chủ từ chối → lượt nghe bị huỷ hẳn)
   db.ref('pva379/tb/skip').on('value', snap=>{ tbSkip = snap.val() || {}; }, ()=>{});   // v73
-  db.ref('pva379/tb/req').on('value', snap=>{ tbReq = snap.val() || {}; try{ renderTbReqBox(); }catch(e){} }, ()=>{});   // v80
-  db.ref('pva379/tb/act').on('value', snap=>{ tbAct = snap.val() || {}; try{ _tbActAuto(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v83
-  db.ref('pva379/tb/editReq').on('value', snap=>{ tbEditReq = snap.val() || {}; try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v82
-  db.ref('pva379/tb/thu').on('value', snap=>{ tbThu = snap.val() || {}; try{ renderTbThuAlert(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v74
+  db.ref('pva379/tb/req').on('value', snap=>{ tbReq = snap.val() || {}; _navBadgeSoon(); try{ renderTbReqBox(); }catch(e){} }, ()=>{});   // v80
+  db.ref('pva379/tb/act').on('value', snap=>{ tbAct = snap.val() || {}; _navBadgeSoon(); try{ _tbActAuto(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v83
+  db.ref('pva379/tb/editReq').on('value', snap=>{ tbEditReq = snap.val() || {}; _navBadgeSoon(); try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v82
+  db.ref('pva379/tb/thu').on('value', snap=>{ tbThu = snap.val() || {}; _navBadgeSoon(); try{ renderTbThuAlert(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v74
   db.ref('pva379/tb/rep').on('value', snap=>{ tbRep = snap.val() || {}; _tbRepLoaded = true; try{ _tbRepSyncSoon(); }catch(e){} }, ()=>{});   // v102
-  db.ref('pva379/tb/items').on('value', snap=>{ tbItems = snap.val() || {}; _tbLoaded = true; try{ _tbRepSyncSoon(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, e=>{ console.warn('tb', e && e.code); _tbListening = false; try{ db.ref('pva379/tb/skip').off(); db.ref('pva379/tb/thu').off(); }catch(x){} });   // bị từ chối → lần sau thử lại
+  db.ref('pva379/tb/items').on('value', snap=>{ tbItems = snap.val() || {}; _tbLoaded = true; _navBadgeSoon(); try{ _tbRepSyncSoon(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, e=>{ console.warn('tb', e && e.code); _tbListening = false; try{ db.ref('pva379/tb/skip').off(); db.ref('pva379/tb/thu').off(); }catch(x){} });   // bị từ chối → lần sau thử lại
 }
 function setTbTab(t, btn){ _tbTab = t; document.querySelectorAll('#page-tb .report-subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab===t)); renderTb(); }
 function toggleTbLoc(k){ if(_tbOpen.has(k)) _tbOpen.delete(k); else _tbOpen.add(k); renderTb(); }
@@ -10041,7 +10042,7 @@ function _tbBuyPending(){
 }
 function renderTbBuyBox(){
   const L=_tbWriter() ? _tbBuyPending() : [];
-  { const t=document.getElementById('more-badge-tb'); if(t){ t.textContent=L.length; t.style.display=L.length?'block':'none'; } }
+  _navBadgeSoon();   // v112: số trên ô Thiết bị tính ở updateNavBadges (_todoTb)
   if(!L.length) return '';
   return `<div class="card" style="border-left:4px solid #0e7490;margin-bottom:10px"><div class="card-body" style="padding:10px 12px"><div style="font-size:13px;font-weight:800;color:#0e7490">🛒 ${L.length} phiếu mua máy, TB mới đã chi xong — kế toán xác nhận vào thiết bị</div>
     ${L.map(p=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:6px;font-size:12.5px;flex-wrap:wrap"><span style="min-width:0;flex:1 1 180px">${esc(p.desc||'')} · ${esc(p.site||'Chung')} · <b>${fmtVND(getTotalTransferred(p))}</b></span>
@@ -12877,25 +12878,57 @@ function _applyDeptView(){
   if(only && !window._khLanded){ window._khLanded=true; const home=document.getElementById('page-home'); if(home && home.style.display!=='none'){ try{ showPage('kh', document.getElementById('nav-kh')); }catch(e){} } }   // v87 (D 30/11): P.KH vào thẳng tab P.KH; phiếu kế toán bấm "Đề xuất" mới xem
 }
 
-function updateNavBadges(){
-  const secs=[
-    {sec:'home',  ids:_navPendingIds(false), page:'page-home',  badge:'nav-badge-home'},
-    {sec:'luong', ids:_navPendingIds(true),  page:'page-luong', badge:'nav-badge-luong'},
-    {sec:'kh',    ids:_navPendingIds('kh'),  page:'page-kh',    badge:'nav-badge-kh'}, // v125
-    {sec:'plan',  ids:_navPlanIds(),         page:'page-plan',  badge:'nav-badge-plan'}
-  ];
-  secs.forEach(s=>{
-    const pg=document.getElementById(s.page);
-    if(pg && pg.style.display!=='none'){
-      // Đang mở trang này = đã xem hết các món hiện có → ghi nhớ + tắt chấm
-      _navMarkSeen(s.sec, s.ids);
-      _setNavBadge(s.badge, 0);
-      return;
-    }
-    const seen=_navGetSeen(s.sec);
-    _setNavBadge(s.badge, s.ids.filter(id=>!seen.has(id)).length); // chỉ đếm món CHƯA xem
-  });
+// ══ v112 (D 03/12/2026 "mục nào có đề xuất mới cần duyệt thì hiện số ở mục đó để LĐ biết duyệt… thủ quỹ thấy số khoản được duyệt
+//    chờ chuyển ở từng mục… thiết bị có thay đổi hiện số trên app kế toán và kỹ thuật") ══
+//  Số trên nút = số việc ĐANG CHỜ MÌNH (không còn cơ chế "đã xem" của v97 — làm xong việc thì số mới giảm):
+//   • Đề xuất / P.KH / Lương và NC: CT = phiếu chưa ai duyệt đủ; GĐ = chưa duyệt + đã duyệt chờ chuyển; thủ quỹ = đã duyệt chờ chuyển.
+//   • Cân đối: CT / GĐ = trả nợ chờ duyệt, đề nghị sửa / xoá khoản sổ quỹ, khoản chi tạm ứng chờ duyệt; thủ quỹ / GĐ = tiền tạm ứng
+//     nộp lại chờ xác nhận; (giữ nhắc cũ: vay sắp đến hạn, ký quỹ quá 6 tháng).
+//   • Khác (gộp Vật tư + Bảo lãnh + Thiết bị): Bảo lãnh — CT / GĐ duyệt BL mới / sửa; thủ quỹ / GĐ xác nhận tiền ký quỹ về; (nhắc hết hạn).
+//     Thiết bị — kế toán: kỹ thuật bấm chờ, đề nghị điều chuyển, máy mua mới chờ ghi; kỹ thuật (P.KH): kế toán bấm chờ; CT / GĐ: mọi việc
+//     bấm hai bên chưa xong, đề nghị sửa / xoá máy, phiếu thu tiền thuê; thủ quỹ / GĐ: tiền thanh lý, cọc, tiền thuê chờ xác nhận.
+function _navPayer(){ return currentRole==='thuquy' || currentRole==='hien'; }
+function _todoCash(){
+  if(!currentUser || typeof cashflow==='undefined') return 0;
+  const me=currentUser.uid, A=_isApprover(), P=_navPayer(); let n=0;
+  if(A) (cashflow||[]).forEach(r=>{ if(repayPending(r)) n++; const e=cashEditReq(r); if(e && e.by!==me) n++; const d=cashDelReq(r); if(d && d.by!==me) n++; });
+  if(A || P){ try{ Object.values(advPersons()).forEach(o=>o.entries.forEach(x=>{ if(x.legacy || x.ok || x.rej) return; if(A && x.kind==='chi') n++; if(P && x.kind==='ret') n++; })); }catch(e){} }
+  return n;
 }
+function _todoBl(){
+  if(!currentUser || typeof _blList!=='function') return 0; let n=0;
+  _blList().forEach(b=>{ if(_isApprover() && (b.status==='pending' || b.editReq)) n++; if(_navPayer() && _blRelPend(b).length) n++;
+    if(b.status==='active' && !b.noExp && _blDays(b.expDate)!==null && _blDays(b.expDate)<=5) n++;
+    else if(b.status==='closed' && b.closeReason==='expired' && _blDebt(b)>0) n++; });
+  return n;
+}
+function _todoTb(){
+  if(!currentUser || typeof tbAct==='undefined') return 0;
+  const me=currentUser.uid, A=_isApprover(), KT=_isKT(), KH=_isKhTb(), P=_navPayer(); let n=0;
+  Object.keys(tbAct||{}).forEach(k=>{ const a=tbAct[k]; if(!a) return;
+    if(a.rej){ if(a.by===me) n++; return; }
+    if(A || (KT && a.side==='cb') || (KH && a.side==='kt' && !a.ok2)) n++; });
+  if(KT || A) n += Object.keys(tbReq||{}).filter(k=>tbReq[k] && !tbReq[k].rej).length;
+  if(KT || A){ try{ n += _tbBuyPending().length; }catch(e){} }
+  if(A){ n += Object.keys(tbEditReq||{}).length; n += Object.keys(delReqs||{}).filter(k=>/^t_/.test(k)).length;
+    try{ n += _tbThuList().filter(t=>t.status==='pending').length; }catch(e){} }
+  if(P){ try{ n += _tbThuList().filter(t=>t.status==='approved').length; n += _tbMoneyPending().length;
+    n += _tbList().filter(x=>x.status==='closed' && x.end && x.end.type==='thanhly' && +x.end.amount>0 && !x.end.cashId).length; }catch(e){} }
+  return n;
+}
+function _setMoreBadge(id, n){ const t=document.getElementById(id); if(t){ t.textContent=n>99?'99+':n; t.style.display=n>0?'block':'none'; } }
+function updateNavBadges(){
+  _setNavBadge('nav-badge-home',  _navPendingIds(false).length);
+  _setNavBadge('nav-badge-luong', _navPendingIds(true).length);
+  _setNavBadge('nav-badge-kh',    _navPendingIds('kh').length);
+  _setNavBadge('nav-badge-plan',  _navPlanIds().length);
+  try{ updateCashBadge(); }catch(e){}
+  let bl=0, tb=0; try{ bl=_todoBl(); }catch(e){} try{ tb=_todoTb(); }catch(e){}
+  _setMoreBadge('more-badge-bl', bl); _setMoreBadge('more-badge-tb', tb);
+  _syncMoreBadges();
+}
+let _navBadgeT=null;
+function _navBadgeSoon(){ clearTimeout(_navBadgeT); _navBadgeT=setTimeout(()=>{ try{ updateNavBadges(); }catch(e){} }, 400); }
 
 // ══════════════════════════════════════════════════════════════════════════
 // ── v106 HỎI–ĐÁP TRÊN PHIẾU ── D/H/T và người đề xuất nhắn qua lại ngay trên phiếu; mở app có tin
@@ -17020,8 +17053,8 @@ function updateCashBadge(){
     if(r.type!=='dep' || cashDepOutstanding(r)<=0.0001) return false;
     const ts = r.date ? new Date(r.date).getTime() : (r.ts||0);
     return ts && (Date.now()-ts) > 180*86400000;
-  }).length;
-  el.textContent = n; el.style.display = n ? 'block' : 'none';
+  }).length + (function(){ try{ return _todoCash(); }catch(e){ return 0; } })();   // v112: + việc chờ duyệt / xác nhận ở Cân đối
+  el.textContent = n>99?'99+':n; el.style.display = n ? 'block' : 'none';
 }
 
 </script>
