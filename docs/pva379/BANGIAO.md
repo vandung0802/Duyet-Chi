@@ -55,6 +55,15 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v112 + TC CT tc13 (D 03/12/2026 "mục nào có đề xuất mới cần duyệt thì hiện số ở mục đó để LĐ biết duyệt… thủ quỹ thấy số khoản được duyệt chờ chuyển ở từng mục… thiết bị có thay đổi hiện số trên app kế toán và kỹ thuật")
+- Số đỏ trên nút = số việc ĐANG CHỜ MÌNH; bỏ cơ chế "đã xem" của v97 (vào trang không mất số, làm xong việc số mới giảm). Tính ở `updateNavBadges()` (+ `_navBadgeSoon()` gọi từ các bộ nghe bảo lãnh, thiết bị, đề nghị xoá).
+- Đề xuất / Lương và NC / P.KH: giữ cách đếm `_navPendingIds` (CT: phiếu chưa ai duyệt đủ; GĐ: chưa duyệt + đã duyệt chờ chuyển; thủ quỹ: đã duyệt chờ chuyển).
+- Cân đối (`_todoCash`, cộng vào `updateCashBadge` cùng nhắc vay sắp hạn / ký quỹ quá 6 tháng): CT / GĐ — trả nợ chờ duyệt (`repayPending`), đề nghị sửa / xoá khoản sổ quỹ của người khác, khoản chi tạm ứng chờ duyệt; thủ quỹ / GĐ — tiền tạm ứng nộp lại chờ xác nhận.
+- Khác = Vật tư + Bảo lãnh + Thiết bị (`_syncMoreBadges` cộng cả 3). Bảo lãnh (`_todoBl`): CT / GĐ duyệt BL mới / đề nghị sửa; thủ quỹ / GĐ xác nhận tiền ký quỹ về (`relReqs`); nhắc sắp hết hạn / hết hạn còn nợ NCC. Thiết bị (`_todoTb`): kế toán — việc kỹ thuật bấm (`side:'cb'`), đề nghị điều chuyển, máy mua mới chờ ghi; P.KH thuần — việc kế toán bấm chưa đủ 2 bên; CT / GĐ — mọi việc bấm hai bên chưa xong, đề nghị sửa / xoá máy, phiếu thu tiền thuê chờ duyệt; thủ quỹ / GĐ — phiếu thu đã duyệt, cọc / tiền thanh lý chờ xác nhận; ai bị từ chối việc mình bấm cũng tính (để gỡ).
+- `_navPayer()` = thủ quỹ hoặc GĐ (GĐ làm thủ quỹ trong sổ quỹ từ v16 / v17). CT không bị tính các việc của thủ quỹ.
+- TC CT tc13: tab 🚜 Thiết bị có số đỏ `tbBadge()` = việc kế toán đã bấm chờ mình xác nhận (bên kỹ thuật) + việc mình bấm / đề nghị điều chuyển bị từ chối.
+- Thử: smoke75 (6 vai: CT, GĐ, thủ quỹ, kế toán, P.KH, CB CT trong TC CT).
+
 ## v111 (D 03/12/2026 "GĐ duyệt bảo lãnh, phí nhảy sang đề xuất sao ra số 4?" + "BL cũ vẫn có phí khi gia hạn hoặc đến kỳ, cái nào không nhập phí thì không có")
 - Nguyên nhân số 4: `_blFeeProposal` lưu `amount` dạng CHỮ `"4.000.000"`; app đọc `parseFloat(p.amount)` → 4. Nay lưu SỐ.
 - `_blFeeAmtFix()` chạy sau `migrateAmountsToVND()` khi tải phiếu: phiếu có `blFee` mà `amount` là chữ → đổi thành số. Chưa duyệt: máy người lập hoặc CT đẩy lên máy chủ. Đã duyệt (luật khoá `amount`): không đẩy, mọi máy tự hiểu đúng tại chỗ; số đã duyệt / lịch sử duyệt bằng đúng số đọc sai (< 1.000) cũng được đổi theo tại chỗ.
