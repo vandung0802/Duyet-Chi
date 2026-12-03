@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v114 + TC CT tc14 (D 03/12/2026 "mình muốn hiện cộng lãi" + "số chờ trên màn hình chỉ hiện số chưa đọc thôi, khi đã đọc rồi (bấm xem rồi) thì số chờ mất đi, để mình biết các khoản mới yêu cầu")
+- **Cân đối "Còn nợ vay" = gốc còn nợ + lãi còn nợ** (`cashTotals`: `noVayGoc`, `laiConNo` = Σ `loanLaiLeft` mọi khoản vay; `noVay` = tổng). Ô "Còn nợ vay" trên khung Còn được tiêu ghi thêm "gồm lãi …"; bảng có dòng "Còn nợ vay (gốc + lãi còn nợ)" ghi rõ gốc / lãi; dòng nợ tồn đọng cũ cũng tách gốc + lãi (`noVayCuGoc`, `laiConNoCu`). Còn được tiêu KHÔNG đổi (nợ vay chưa bao giờ trừ vào đó).
+- **Số đỏ chỉ đếm món CHƯA XEM** (thay v112 "đếm mọi việc đang chờ"): mỗi việc chờ có MÃ kèm trạng thái (`_navPendingKeys`, `_todoCashKeys`, `_todoBlKeys`, `_todoTbKeys`, `_cashBadgeKeys`; phiếu: CT theo số tiền, GĐ tách bước duyệt / chuyển, thủ quỹ theo số đã duyệt — đổi bước là món mới với người kế tiếp). Vào mục (`showPage` → `_navSeeNow`) là ghi nhớ hết mã đang có = đã xem (localStorage `pv_seen2_<mục>_<uid>`, theo tài khoản trên từng máy); đang mở đúng mục mà món mới tới thì tính luôn đã xem; quay lại app (visibilitychange) cập nhật lại. Mục: Đề xuất, Lương và NC, P.KH, Kế hoạch, Cân đối, Bảo lãnh, Thiết bị (Khác = tổng Kế hoạch + BL + TB). Máy khác / xoá dữ liệu trình duyệt thì số hiện lại từ đầu.
+- **TC CT tc14**: số trên tab Thiết bị cũng chỉ món chưa xem (`tc_seen_tb_<uid>`), mở tab Thiết bị là về 0.
+- Thử giả lập: smoke77 (5 vai + TC CT: đếm, vào mục về 0, phiếu mới hiện lại, đang mở không hiện, Còn nợ vay 102tr → 92tr sau trả gốc), smoke73/74/76/33/35/59 đạt. smoke75 (cách đếm v112) đã thay bằng smoke77.
+
 ## v113 (D 03/12/2026 "tồn nợ cũ và khoản vay mới có các khoản phải trả lãi hàng tháng — mục trả lãi để nút cộng, đến kỳ vào khoản đó cộng thêm tiền lãi; tổng hợp tồn nợ cũ chưa cộng phần lãi")
 - Thẻ khoản vay / nợ cũ có nút **➕ Lãi kỳ** (thủ quỹ / GĐ / CT): chọn tháng, ngày, tiền lãi (điền sẵn số kỳ trước), ghi chú, và 1 trong 2 cách:
   - **Ghi lãi phải trả** (mặc định): lưu `cashflow/<khoản vay>/lai/<mã>` {ky, date, amount, note, by, byName, ts} — không đụng tài khoản, cộng vào "lãi còn nợ".

@@ -2120,7 +2120,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261203-v113';
+const APP_VERSION = '20261203-v114';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -3150,7 +3150,7 @@ async function logoutRole(){
   // được máy không đọc lại được dữ liệu phiếu hay vai trò cũ. (Giữ app_version/dc_notif_seen — vô hại.)
   try{
     Object.keys(localStorage).forEach(k=>{
-      if(k.startsWith('pv_role_') || k.startsWith('pv_nav_seen_') || k==='pv_proposals' || k==='pv_persons' || k==='pv_sites' || k==='pv_plans' || k==='pv_sheetUrl' || k==='pv_role' || k==='pv_employees' || k==='pv_known_users'){
+      if(k.startsWith('pv_role_') || k.startsWith('pv_nav_seen_') || k.startsWith('pv_seen2_') || k==='pv_proposals' || k==='pv_persons' || k==='pv_sites' || k==='pv_plans' || k==='pv_sheetUrl' || k==='pv_role' || k==='pv_employees' || k==='pv_known_users'){
         localStorage.removeItem(k);
       }
     });
@@ -4418,6 +4418,7 @@ function showPage(pg, btn){
   ['home','add','report','settings','plan','luong','kh','cash','contracts','baolanh','tb','ktso','mykt'].forEach(p=>{ const el=document.getElementById('page-'+p); if(el) el.style.display='none'; });
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
   document.getElementById('page-'+pg).style.display='block';
+  try{ _navSeeNow(pg); }catch(e){}   // v114: vào mục là số chờ của mục đó về 0
   if(btn) btn.classList.add('active');
   { const more=document.getElementById('nav-more'); if(more && ['plan','settings','baolanh','tb','ktso','mykt'].includes(pg)){ document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active')); more.classList.add('active'); } try{ closeMoreSheet(); }catch(e){} }   // v79: trang trong menu → sáng nút Khác
   if(pg==='contracts'){ try{ renderContracts(); }catch(e){} }   // v79
@@ -7040,7 +7041,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
       modalImgEl,
       ()=>modalImages[modalIdx],
       ()=> {
-        if(modalKind==='chat') return null; // v115: ảnh chat xóa bằng nút 🗑 trên tin, không xóa qua modal (tránh gọi nhầm hệ ảnh phiếu)
+        if(modalKind==='chat') return null; // v114: ảnh chat xóa bằng nút 🗑 trên tin, không xóa qua modal (tránh gọi nhầm hệ ảnh phiếu)
         return (()=>{
         const p = proposals.find(x=>x.id===modalProposalId);
         if(modalKind==='proof'){
@@ -12888,46 +12889,85 @@ function _applyDeptView(){
 //     Thiết bị — kế toán: kỹ thuật bấm chờ, đề nghị điều chuyển, máy mua mới chờ ghi; kỹ thuật (P.KH): kế toán bấm chờ; CT / GĐ: mọi việc
 //     bấm hai bên chưa xong, đề nghị sửa / xoá máy, phiếu thu tiền thuê; thủ quỹ / GĐ: tiền thanh lý, cọc, tiền thuê chờ xác nhận.
 function _navPayer(){ return currentRole==='thuquy' || currentRole==='hien'; }
-function _todoCash(){
-  if(!currentUser || typeof cashflow==='undefined') return 0;
-  const me=currentUser.uid, A=_isApprover(), P=_navPayer(); let n=0;
-  if(A) (cashflow||[]).forEach(r=>{ if(repayPending(r)) n++; const e=cashEditReq(r); if(e && e.by!==me) n++; const d=cashDelReq(r); if(d && d.by!==me) n++; });
-  if(A || P){ try{ Object.values(advPersons()).forEach(o=>o.entries.forEach(x=>{ if(x.legacy || x.ok || x.rej) return; if(A && x.kind==='chi') n++; if(P && x.kind==='ret') n++; })); }catch(e){} }
-  return n;
+// v114 (D 03/12 "số chờ chỉ hiện số chưa đọc, bấm xem rồi thì mất, để biết các khoản mới yêu cầu"):
+//   mỗi việc chờ có một MÃ (kèm trạng thái — đổi trạng thái là món mới với mình); vào mục nào thì các mã đang có ghi nhớ
+//   là ĐÃ XEM (theo tài khoản, trên máy này); số đỏ = mã chưa xem. Đang mở đúng mục đó thì món mới tự tính là đã xem.
+function _todoCashKeys(){
+  if(!currentUser || typeof cashflow==='undefined') return [];
+  const me=currentUser.uid, A=_isApprover(), P=_navPayer(), K=[];
+  if(A) (cashflow||[]).forEach(r=>{ if(repayPending(r)) K.push('rp:'+r.id); const e=cashEditReq(r); if(e && e.by!==me) K.push('ed:'+r.id+':'+(e.ts||'')); const d=cashDelReq(r); if(d && d.by!==me) K.push('dl:'+r.id+':'+(d.ts||'')); });
+  if(A || P){ try{ Object.values(advPersons()).forEach(o=>o.entries.forEach(x=>{ if(x.legacy || x.ok || x.rej) return; const k='adv:'+x.pid+':'+x.idx; if(A && x.kind==='chi') K.push(k); if(P && x.kind==='ret') K.push(k); })); }catch(e){} }
+  return K;
 }
-function _todoBl(){
-  if(!currentUser || typeof _blList!=='function') return 0; let n=0;
-  _blList().forEach(b=>{ if(_isApprover() && (b.status==='pending' || b.editReq)) n++; if(_navPayer() && _blRelPend(b).length) n++;
-    if(b.status==='active' && !b.noExp && _blDays(b.expDate)!==null && _blDays(b.expDate)<=5) n++;
-    else if(b.status==='closed' && b.closeReason==='expired' && _blDebt(b)>0) n++; });
-  return n;
+function _todoCash(){ return _todoCashKeys().length; }
+function _todoBlKeys(){
+  if(!currentUser || typeof _blList!=='function') return []; const K=[];
+  _blList().forEach(b=>{ if(_isApprover() && b.status==='pending') K.push('bl:'+b.id+':p'); if(_isApprover() && b.editReq) K.push('bl:'+b.id+':e:'+(b.editReq.ts||''));
+    if(_navPayer() && _blRelPend(b).length) K.push('bl:'+b.id+':r'+_blRelPend(b).length);
+    if(b.status==='active' && !b.noExp && _blDays(b.expDate)!==null && _blDays(b.expDate)<=5) K.push('bl:'+b.id+':x:'+b.expDate);
+    else if(b.status==='closed' && b.closeReason==='expired' && _blDebt(b)>0) K.push('bl:'+b.id+':d'); });
+  return K;
 }
-function _todoTb(){
-  if(!currentUser || typeof tbAct==='undefined') return 0;
-  const me=currentUser.uid, A=_isApprover(), KT=_isKT(), KH=_isKhTb(), P=_navPayer(); let n=0;
+function _todoBl(){ return _todoBlKeys().length; }
+function _todoTbKeys(){
+  if(!currentUser || typeof tbAct==='undefined') return [];
+  const me=currentUser.uid, A=_isApprover(), KT=_isKT(), KH=_isKhTb(), P=_navPayer(), K=[];
   Object.keys(tbAct||{}).forEach(k=>{ const a=tbAct[k]; if(!a) return;
-    if(a.rej){ if(a.by===me) n++; return; }
-    if(A || (KT && a.side==='cb') || (KH && a.side==='kt' && !a.ok2)) n++; });
-  if(KT || A) n += Object.keys(tbReq||{}).filter(k=>tbReq[k] && !tbReq[k].rej).length;
-  if(KT || A){ try{ n += _tbBuyPending().length; }catch(e){} }
-  if(A){ n += Object.keys(tbEditReq||{}).length; n += Object.keys(delReqs||{}).filter(k=>/^t_/.test(k)).length;
-    try{ n += _tbThuList().filter(t=>t.status==='pending').length; }catch(e){} }
-  if(P){ try{ n += _tbThuList().filter(t=>t.status==='approved').length; n += _tbMoneyPending().length;
-    n += _tbList().filter(x=>x.status==='closed' && x.end && x.end.type==='thanhly' && +x.end.amount>0 && !x.end.cashId).length; }catch(e){} }
-  return n;
+    if(a.rej){ if(a.by===me) K.push('act:'+k+':rej'); return; }
+    if(A || (KT && a.side==='cb') || (KH && a.side==='kt' && !a.ok2)) K.push('act:'+k+(a.ok2?':ok2':'')); });
+  if(KT || A) Object.keys(tbReq||{}).forEach(k=>{ if(tbReq[k] && !tbReq[k].rej) K.push('req:'+k); });
+  if(KT || A){ try{ _tbBuyPending().forEach(p=>K.push('buy:'+p.id)); }catch(e){} }
+  if(A){ Object.keys(tbEditReq||{}).forEach(k=>K.push('te:'+k+':'+((tbEditReq[k]||{}).ts||''))); Object.keys(delReqs||{}).filter(k=>/^t_/.test(k)).forEach(k=>K.push('del:'+k));
+    try{ _tbThuList().filter(t=>t.status==='pending').forEach(t=>K.push('thu:'+t.id+':p')); }catch(e){} }
+  if(P){ try{ _tbThuList().filter(t=>t.status==='approved').forEach(t=>K.push('thu:'+t.id+':a')); _tbMoneyPending().forEach(m=>K.push('mon:'+m.x.id+':'+m.what));
+    _tbList().filter(x=>x.status==='closed' && x.end && x.end.type==='thanhly' && +x.end.amount>0 && !x.end.cashId).forEach(x=>K.push('tl:'+x.id)); }catch(e){} }
+  return K;
 }
+function _todoTb(){ return _todoTbKeys().length; }
+// mã phiếu kèm trạng thái theo vai — đổi bước (CT duyệt xong, GĐ duyệt thêm, chuyển dở…) là món mới với người kế tiếp
+function _navPendingKeys(kind){
+  const M={}; (proposals||[]).forEach(p=>{ M[p.id]=p; });
+  return _navPendingIds(kind).map(id=>{ const p=M[id]||{}; const off=getOfficialApprovedAmount(p)||0;
+    if(currentRole==='dung') return id+':'+(parseFloat(p.amount)||0);
+    if(currentRole==='hien') return id+':'+((approvedAmtOf(p,'H') < (parseFloat(p.amount)||0)-0.0001 && _remainOpen(p)) ? 'a'+(parseFloat(p.amount)||0) : 't'+off);
+    return id+':'+off; });
+}
+function _seenKey2(sec){ return 'pv_seen2_'+sec+'_'+((currentUser&&currentUser.uid)||''); }
+function _seenGet2(sec){ try{ return new Set(JSON.parse(localStorage.getItem(_seenKey2(sec))||'[]')); }catch(e){ return new Set(); } }
+function _seenSet2(sec, keys){ try{ localStorage.setItem(_seenKey2(sec), JSON.stringify(keys.slice(0,3000))); }catch(e){} }
+const _NAV_SEC_PAGE = {home:'home', luong:'luong', kh:'kh', plan:'plan', cash:'cash', bl:'baolanh', tb:'tb'};
+function _navSecKeys(sec){
+  try{
+    if(sec==='home') return _navPendingKeys(false);
+    if(sec==='luong') return _navPendingKeys(true);
+    if(sec==='kh') return _navPendingKeys('kh');
+    if(sec==='plan') return _navPlanIds();
+    if(sec==='cash') return _cashBadgeKeys();
+    if(sec==='bl') return _todoBlKeys();
+    if(sec==='tb') return _todoTbKeys();
+  }catch(e){}
+  return [];
+}
+function _navOnPage(sec){ const el=document.getElementById('page-'+_NAV_SEC_PAGE[sec]); return !!(el && el.style.display==='block' && document.visibilityState==='visible'); }
+// số CHƯA XEM của một mục; đang mở mục đó → ghi nhớ hết là đã xem
+function _navUnread(sec){
+  const keys=_navSecKeys(sec);
+  if(_navOnPage(sec)){ _seenSet2(sec, keys); return 0; }
+  const seen=_seenGet2(sec); let n=0; keys.forEach(k=>{ if(!seen.has(k)) n++; }); return n;
+}
+function _navSeeNow(pg){ Object.keys(_NAV_SEC_PAGE).forEach(sec=>{ if(_NAV_SEC_PAGE[sec]===pg) _seenSet2(sec, _navSecKeys(sec)); }); _navBadgeSoon(); }
 function _setMoreBadge(id, n){ const t=document.getElementById(id); if(t){ t.textContent=n>99?'99+':n; t.style.display=n>0?'block':'none'; } }
 function updateNavBadges(){
-  _setNavBadge('nav-badge-home',  _navPendingIds(false).length);
-  _setNavBadge('nav-badge-luong', _navPendingIds(true).length);
-  _setNavBadge('nav-badge-kh',    _navPendingIds('kh').length);
-  _setNavBadge('nav-badge-plan',  _navPlanIds().length);
+  _setNavBadge('nav-badge-home',  _navUnread('home'));
+  _setNavBadge('nav-badge-luong', _navUnread('luong'));
+  _setNavBadge('nav-badge-kh',    _navUnread('kh'));
+  _setNavBadge('nav-badge-plan',  _navUnread('plan'));
   try{ updateCashBadge(); }catch(e){}
-  let bl=0, tb=0; try{ bl=_todoBl(); }catch(e){} try{ tb=_todoTb(); }catch(e){}
-  _setMoreBadge('more-badge-bl', bl); _setMoreBadge('more-badge-tb', tb);
+  _setMoreBadge('more-badge-bl', _navUnread('bl')); _setMoreBadge('more-badge-tb', _navUnread('tb'));
   _syncMoreBadges();
 }
 let _navBadgeT=null;
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible'){ try{ if(currentUser) _navBadgeSoon(); }catch(e){} } });   // v114: quay lại app đang mở mục nào → món mới ở mục đó tính đã xem
 function _navBadgeSoon(){ clearTimeout(_navBadgeT); _navBadgeT=setTimeout(()=>{ try{ updateNavBadges(); }catch(e){} }, 400); }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -13291,7 +13331,7 @@ function renderChatMsgs(){
       </div>
     </div>`;
   }).join('');
-  // v115: nhấn giữ ảnh trong chat → menu copy/tải về (+ xóa nếu là tin của mình hoặc là D) — như mọi ảnh khác
+  // v114: nhấn giữ ảnh trong chat → menu copy/tải về (+ xóa nếu là tin của mình hoặc là D) — như mọi ảnh khác
   box.querySelectorAll('.chat-img-el').forEach(im=>{
     const k=im.dataset.k;
     const mm=_cMsgs().find(x=>x._k===k);
@@ -13409,7 +13449,7 @@ function _chatRenderAttach(){
       <button onclick="clearChatAttach()" style="width:22px;height:22px;padding:0;font-size:11px;border-radius:50%;border:1px solid var(--gray-border);background:#fff;cursor:pointer">✕</button>
     </div>`;
   }
-  // v115: ảnh chờ gửi
+  // v114: ảnh chờ gửi
   if(_chatAttachImg){
     html+=`<div style="display:flex;align-items:center;gap:8px;border:1.5px solid var(--blue);background:#eff6ff;border-radius:8px;padding:5px 8px;margin-bottom:4px">
       <img src="${esc(thumbSrc(_chatAttachImg))}" style="width:52px;height:52px;object-fit:cover;border-radius:6px;flex-shrink:0">
@@ -13423,7 +13463,7 @@ function _chatRenderAttach(){
 }
 function clearChatAttach(){ _chatAttachRef=null; _chatRenderAttach(); }
 function clearChatAttachImg(){ _chatAttachImg=null; _chatRenderAttach(); }
-// v115: chọn ảnh từ máy → nén → tải lên Kho ảnh (Storage) → gắn chờ gửi
+// v114: chọn ảnh từ máy → nén → tải lên Kho ảnh (Storage) → gắn chờ gửi
 function handleChatImg(input){
   const f=(input.files||[])[0];
   input.value='';
@@ -13448,7 +13488,7 @@ function _chatAddImgFile(f){
     showToast('✅ Ảnh sẵn sàng — bấm Gửi');
   }).catch(err=>showToast('❌ Không tải được ảnh: '+(err.message||'lỗi')));
 }
-// v115: chuyển tiếp ảnh đang xem (từ phiếu đề xuất/chứng từ) sang Chat
+// v114: chuyển tiếp ảnh đang xem (từ phiếu đề xuất/chứng từ) sang Chat
 function forwardModalImgToChat(ev){
   if(ev) ev.stopPropagation();
   const src=modalImages[modalIdx]; if(!src) return;
@@ -13464,7 +13504,7 @@ function forwardModalImgToChat(ev){
     showToast('✅ Ảnh sẵn sàng — bấm Gửi');
   }
 }
-// v115: mở ảnh trong chat bằng đúng màn xem ảnh lớn (zoom/copy/tải như mọi nơi)
+// v114: mở ảnh trong chat bằng đúng màn xem ảnh lớn (zoom/copy/tải như mọi nơi)
 function openChatImg(k){
   const m=_cMsgs().find(x=>x._k===k); if(!m||!m.img) return;
   modalProposalId=null; modalKind='chat';
@@ -15042,10 +15082,16 @@ function cashTotals(){
   const laiVay = repays.reduce((a,r)=>a+num(r.interest), 0);
   // Kế toán 24/11: khoản vay có TRƯỚC đầu kỳ vẫn là nợ → nợ vay tính trên MỌI khoản vay / trả nợ (không lọc mốc);
   // riêng tiền vào/ra tài khoản (vay, traGoc, laiVay ở trên) vẫn chỉ từ mốc đầu kỳ, vì số dư đầu kỳ đã gồm tiền vay cũ.
-  const noVay = Math.max(0, cashflow.filter(r=>r.type==='loan').reduce((a,r)=>a+num(r.amount),0) - cashflow.filter(r=>r.type==='repay' && !r.pending).reduce((a,r)=>a+num(r.principal),0));
+  const noVayGoc = Math.max(0, cashflow.filter(r=>r.type==='loan').reduce((a,r)=>a+num(r.amount),0) - cashflow.filter(r=>r.type==='repay' && !r.pending).reduce((a,r)=>a+num(r.principal),0));
+  // v114 (D 03/12 "mình muốn hiện cộng lãi"): "Còn nợ vay" = gốc còn nợ + LÃI CÒN NỢ (lãi kỳ đã ghi − lãi đã trả, từng khoản vay). Không đụng Còn được tiêu.
+  const _laiLeftOf = l => { try{ return loanLaiLeft(l); }catch(e){ return 0; } };
+  const laiConNo = cashflow.filter(r=>r.type==='loan').reduce((a,l)=>a+_laiLeftOf(l),0);
+  const noVay = noVayGoc + laiConNo;
   // v11: phần NỢ TỒN ĐỌNG CŨ (khoản vay có cờ old) trong noVay — tổng hợp riêng cho dễ thấy
   const _oldIds = new Set(cashflow.filter(r=>r.type==='loan' && r.old).map(r=>r.id));
-  const noVayCu = Math.max(0, cashflow.filter(r=>r.type==='loan' && r.old).reduce((a,r)=>a+num(r.amount),0) - cashflow.filter(r=>r.type==='repay' && !r.pending && _oldIds.has(r.loanId)).reduce((a,r)=>a+num(r.principal),0));
+  const noVayCuGoc = Math.max(0, cashflow.filter(r=>r.type==='loan' && r.old).reduce((a,r)=>a+num(r.amount),0) - cashflow.filter(r=>r.type==='repay' && !r.pending && _oldIds.has(r.loanId)).reduce((a,r)=>a+num(r.principal),0));
+  const laiConNoCu = cashflow.filter(r=>r.type==='loan' && r.old).reduce((a,l)=>a+_laiLeftOf(l),0);
+  const noVayCu = noVayCuGoc + laiConNoCu;
   const chiRieng = riengs.reduce((a,r)=>a+num(r.amount),0), chiRiengBy = {dung:0, hien:0, trang:0};
   let bankGoc = 0, bankLaiPhi = 0; bankpays.forEach(r=>{ const v=num(r.amount); if(r.kind==='laiphi'){ bankLaiPhi += v; add(r.acct, -v, 'laiPhiNH'); } else { bankGoc += v; add(r.acct, -v, 'gocNH'); } });
   riengs.forEach(r=>{ chiRiengBy[chiRiengBy[r.who]!==undefined?r.who:'dung'] += num(r.amount); add(r.acct, -num(r.amount), 'chiRieng'); });
@@ -15090,8 +15136,8 @@ function cashTotals(){
   const tienTrongTk = cocNhan - cocTra + dauKy + thu - daChi - kqTruTk - traLai - dangTamUng + noTamUng + vay - traGoc - laiVay - chiRieng - bankGoc - bankLaiPhi;   // v11: trừ chi riêng; v21: trừ trả NH khoản cũ   // v62: phần chi VƯỢT ứng đã nằm trong daChi nhưng tiền CHƯA ra khỏi tài khoản → cộng lại cho khớp ngân hàng (= TK cty + TK quỹ)
   const conDuocTieu = tienTrongTk - daDuyetChuaChuyen - noTamUng;   // còn nợ người tạm ứng = tiền đã hứa chi
   return {thu, thuBySrc, traLai, traLaiBySrc, daChi, dangGuiNgoai, kyQuyDaChi, kyQuyDaVe, dauKy,
-          vay, traGoc, laiVay, noVay, dangTamUng, noTamUng, hoanUngChi, byAcct, byRow,
-          tienTrongTk, daDuyetChuaChuyen, conDuocTieu, camKetCu, camKetCuN, noVayCu, chiRieng, chiRiengBy, bankGoc, bankLaiPhi, chiTuVay, vayThang, cocNhan, cocTra, cocPhaiTra: Math.max(0, cocNhan - cocTra), ktThu};
+          vay, traGoc, laiVay, noVay, noVayGoc, laiConNo, dangTamUng, noTamUng, hoanUngChi, byAcct, byRow,
+          tienTrongTk, daDuyetChuaChuyen, conDuocTieu, camKetCu, camKetCuN, noVayCu, noVayCuGoc, laiConNoCu, chiRieng, chiRiengBy, bankGoc, bankLaiPhi, chiTuVay, vayThang, cocNhan, cocTra, cocPhaiTra: Math.max(0, cocNhan - cocTra), ktThu};
 }
 
 // ── ĐIỀU HƯỚNG TAB CON ──
@@ -15154,7 +15200,7 @@ function renderCashSummary(){
   const hero = cashBox + `<div style="background:linear-gradient(135deg,#9a3412,#ea580c);color:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:var(--shadow)">
     <div style="font-size:12px;opacity:.9;font-weight:600">💰 CÒN ĐƯỢC TIÊU</div>
     <div style="font-size:24px;font-weight:900;letter-spacing:-.5px;margin:2px 0 8px;white-space:nowrap;${neg?'color:#fecaca':''}" title="${fmtVND(t.conDuocTieu)}">${fmtVND(t.conDuocTieu)}</div>
-    <div style="display:flex;gap:8px">${[['Tiền trong TK',t.tienTrongTk],['Đã hứa chi',-t.daDuyetChuaChuyen],['Còn nợ vay',t.noVay]].map(([k,v])=>`<div style="flex:1;background:rgba(255,255,255,.16);border-radius:10px;padding:7px 9px"><div style="font-size:10.5px;opacity:.9">${k}</div><div style="font-size:14px;font-weight:800;white-space:nowrap" title="${fmtVND(v)}">${fmtVND(v)}</div></div>`).join('')}</div>
+    <div style="display:flex;gap:8px">${[['Tiền trong TK',t.tienTrongTk],['Đã hứa chi',-t.daDuyetChuaChuyen],['Còn nợ vay',t.noVay, t.laiConNo>0.5 ? 'gồm lãi '+fmtVND(t.laiConNo) : '']].map(([k,v,sb])=>`<div style="flex:1;background:rgba(255,255,255,.16);border-radius:10px;padding:7px 9px"><div style="font-size:10.5px;opacity:.9">${k}</div><div style="font-size:14px;font-weight:800;white-space:nowrap" title="${fmtVND(v)}">${fmtVND(v)}</div>${sb?`<div style="font-size:9.5px;opacity:.85;white-space:nowrap">${sb}</div>`:''}</div>`).join('')}</div>
     ${neg?'<div style="margin-top:8px;font-size:12px;font-weight:700">⚠️ Quỹ đang âm — đã duyệt chi nhiều hơn tiền có</div>':''}
   </div>`;
   const br = t.byRow || {};
@@ -15197,7 +15243,8 @@ function renderCashSummary(){
     ${t.chiRieng ? row('Chi riêng (thủ quỹ kê, không qua duyệt)', -t.chiRieng, {color:'#dc2626', sub:'Dũng '+fmtVND(t.chiRiengBy.dung)+' · Hiền '+fmtVND(t.chiRiengBy.hien)+(t.chiRiengBy.trang?' · Trang '+fmtVND(t.chiRiengBy.trang):'')+' — đã trừ trong "Tiền trong tài khoản"; tab Chi riêng'}) : ''}
     ${(()=>{ try{ const D=_blDebtBySite(), tt=Object.values(D).reduce((x,y)=>x+y,0)+Object.values(_tbRentDebtBySite()).reduce((x,y)=>x+y,0); return tt>0.5 ? row('Nợ treo: bảo lãnh TT + tiền thuê máy (tham khảo)', -tt, {color:'#4338ca', sub:'KHÔNG trừ vào Còn được tiêu — phiếu trả NCC khi duyệt đã vào "Đã hứa chi"; từng công trình xem bảng Theo công trình'}) : ''; }catch(e){ return ''; } })()}
     ${t.cocPhaiTra>0.5 ? row('Cọc nhận phải trả lại (bên thuê máy)', t.cocPhaiTra, {color:'#9a3412', sub:'đã nằm trong "Tiền trong tài khoản" nhưng KHÔNG phải tiền của mình; trả lại bằng phiếu "Trả cọc bên thuê" — không trừ vào Còn được tiêu'}) : ''}
-    ${t.noVayCu ? row('Trong đó nợ tồn đọng cũ (trước sổ mới)', t.noVayCu, {color:'#9a3412', sub:'đã tính trong "Còn nợ vay" '+fmtVND(t.noVay)+'; tab Vay → Nợ tồn đọng cũ'}) : ''}
+    ${t.noVay ? row('Còn nợ vay (gốc + lãi còn nợ)', t.noVay, {color:'#7c2d12', sub:'gốc '+fmtVND(t.noVayGoc)+' + lãi còn nợ '+fmtVND(t.laiConNo)+' (lãi kỳ đã ghi trừ lãi đã trả) — không trừ vào Còn được tiêu; tab Vay'}) : ''}
+    ${t.noVayCu ? row('Trong đó nợ tồn đọng cũ (trước sổ mới)', t.noVayCu, {color:'#9a3412', sub:'gốc '+fmtVND(t.noVayCuGoc)+' + lãi còn nợ '+fmtVND(t.laiConNoCu)+'; đã tính trong "Còn nợ vay" '+fmtVND(t.noVay)+'; tab Vay → Nợ tồn đọng cũ'}) : ''}
     ${row('Phiếu đã duyệt, chưa chuyển', -t.daDuyetChuaChuyen, {color:'#dc2626', sub:'chỉ phiếu duyệt từ ngày đầu kỳ'})}
     ${t.camKetCuN ? row('Phiếu cũ (duyệt trước đầu kỳ) còn chưa chuyển — KHÔNG tính', -t.camKetCu, {color:'var(--text-sub)', sub:t.camKetCuN+' phiếu chép từ app Duyệt Chi. Cái nào không còn chi nữa thì CT từ chối / xoá cho sạch sổ; cái nào vẫn chi thì lúc chuyển tiền sổ vẫn trừ đúng tài khoản.'}) : ''}
     ${t.noTamUng>0 ? row('Còn nợ người tạm ứng (chi vượt ứng)', -t.noTamUng, {color:'#dc2626', sub:'tab Tạm ứng → "Lập phiếu chi bù"'}) : ''}
@@ -16448,7 +16495,7 @@ function renderLoanList(){
     return fl==='owe' ? !done : fl==='done' ? done : (!done && d!==null && d<=7);
   });
   if(sumEl){
-    // v115: dòng tổng LUÔN hiện — đã vay (không giảm) · đã trả gốc · CÒN NỢ · phần trả nợ đang chờ GĐ duyệt (chưa trừ)
+    // v114: dòng tổng LUÔN hiện — đã vay (không giảm) · đã trả gốc · CÒN NỢ · phần trả nợ đang chờ GĐ duyệt (chưa trừ)
     if(allLoans.length){ const ids=new Set(loans.map(l=>l.id)), owe=loans.reduce((t,l)=>t+Math.max(0,loanLeft(l)),0), vay=loans.reduce((t,l)=>t+(parseFloat(l.amount)||0),0), goc=loans.reduce((t,l)=>t+loanRepaid(l).g,0), thang=loans.filter(l=>l.direct).reduce((t,l)=>t+_allocArr(l).filter(a=>a.kind==='prop').reduce((s,a)=>s+(+a.amount||0),0),0);
       const pend=cashflow.filter(r=>repayPending(r) && ids.has(r.loanId)).reduce((t,r)=>t+(parseFloat(r.principal)||0),0);
       const laiTra=loans.reduce((t,l)=>t+loanRepaid(l).l,0), laiCon=loans.reduce((t,l)=>t+loanLaiLeft(l),0);   // v113
@@ -17119,14 +17166,18 @@ async function cancelCashDelete(id){
 }
 
 // ── Chấm đỏ trên nút Cân đối khi có khoản ký quỹ treo quá 6 tháng ──
-function updateCashBadge(){
-  const el = document.getElementById('nav-badge-cash'); if(!el) return;
-  const n = cashflow.filter(r=>{
+function _cashBadgeKeys(){
+  const K = cashflow.filter(r=>{
     if(r.type==='loan'){ const d = daysTo(r.due); return loanLeft(r) > 0.0001 && d !== null && d <= 7; }   // v41: sắp đến hạn / quá hạn trả nợ
     if(r.type!=='dep' || cashDepOutstanding(r)<=0.0001) return false;
     const ts = r.date ? new Date(r.date).getTime() : (r.ts||0);
     return ts && (Date.now()-ts) > 180*86400000;
-  }).length + (function(){ try{ return _todoCash(); }catch(e){ return 0; } })();   // v112: + việc chờ duyệt / xác nhận ở Cân đối
+  }).map(r=>(r.type==='loan' ? 'due:'+r.id+':'+(r.due||'') : 'dep6:'+r.id));
+  try{ return K.concat(_todoCashKeys()); }catch(e){ return K; }   // v112: + việc chờ duyệt / xác nhận ở Cân đối
+}
+function updateCashBadge(){
+  const el = document.getElementById('nav-badge-cash'); if(!el) return;
+  const n = _navUnread('cash');   // v114: chỉ món chưa xem
   el.textContent = n>99?'99+':n; el.style.display = n ? 'block' : 'none';
 }
 

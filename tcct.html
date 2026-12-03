@@ -114,7 +114,7 @@ const firebaseConfig = {
   messagingSenderId: "366275914302",
   appId: "1:366275914302:web:c9d7aefd880fa0985c7f6f"
 };
-const APP_VERSION = '20261203-tc13';
+const APP_VERSION = '20261203-tc14';
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const $ = id => document.getElementById(id);
@@ -134,7 +134,7 @@ const EMBED = /[?&]embed=1/.test(location.search);   // v4: nhúng trong PVA-379
 let isField=false;
 let me=null, myName='', book={}, sites=[], filter='all', _busy=false, chots=[], srvOff=0, tbItems={}, tbReq={}, tbLoaded=false, tab='so', showOld=false;
 const srvNow = () => Date.now() + (srvOff||0);
-function setTab(t){ tab=t; $('tab-so').hidden = t!=='so'; $('tab-tb').hidden = t!=='tb'; $('fab').hidden = t!=='so'; $('t-so').classList.toggle('on', t==='so'); $('t-tb').classList.toggle('on', t==='tb'); if(t==='tb') renderTb(); else render(); window.scrollTo(0,0); }
+function setTab(t){ tab=t; $('tab-so').hidden = t!=='so'; $('tab-tb').hidden = t!=='tb'; $('fab').hidden = t!=='so'; $('t-so').classList.toggle('on', t==='so'); $('t-tb').classList.toggle('on', t==='tb'); if(t==='tb'){ renderTb(); tbBadge(); } else render(); window.scrollTo(0,0); }
 async function doLogin(){
   const email=$('l-email').value.trim().toLowerCase(), pass=$('l-pass').value, btn=$('l-btn'), err=$('l-err');
   if(btn.disabled) return; if(!email||!pass){ err.textContent='Nhập email và mật khẩu'; return; }
@@ -323,10 +323,17 @@ function tbCard(x){ const a=actOf(x.id), closed=x.status==='closed';
     ${a?`<div style="font-size:12px;font-weight:800;margin-top:4px;color:${a.rej?'#64748b':a.ok2?'var(--green)':'var(--red)'}">${a.rej?'✖ bị từ chối':a.ok2?'✅ đủ 2 bên — đang cập nhật':a.side==='kt'?'🔴 Kế toán đã bấm — chờ bạn xác nhận':'🔴 Đã bấm — chờ kế toán'}</div>`:''}</div>`; }
 // v112 PVA-379 (D 03/12 "thiết bị có thay đổi hiện số trên app kế toán và kỹ thuật"): số đỏ trên tab Thiết bị = việc kế toán đã bấm chờ mình
 //   xác nhận + việc mình bấm bị từ chối (đề nghị điều chuyển cũ bị từ chối cũng tính) — xử lý / gỡ xong thì số giảm.
-function tbBadge(){ const b=$('tb-badge'); if(!b) return; const uid=me&&me.uid; let n=0;
-  Object.keys(tbAct||{}).forEach(k=>{ const a=tbAct[k]; if(!a) return; if(isField && a.side==='kt' && !a.ok2 && !a.rej) n++; else if(uid && a.by===uid && a.rej) n++; });
-  Object.keys(tbReq||{}).forEach(k=>{ const r=tbReq[k]; if(r && uid && r.by===uid && r.rej) n++; });
+// tc14 (D 03/12): số chờ chỉ đếm món CHƯA XEM — mở tab Thiết bị là số về 0, món mới phát sinh mới hiện lại (nhớ theo tài khoản trên máy này)
+function _tbSeenKey(){ return 'tc_seen_tb_'+((me&&me.uid)||''); }
+function tbBadge(){ const b=$('tb-badge'); if(!b) return; const uid=me&&me.uid; const K=[];
+  Object.keys(tbAct||{}).forEach(k=>{ const a=tbAct[k]; if(!a) return; if(isField && a.side==='kt' && !a.ok2 && !a.rej) K.push('act:'+k); else if(uid && a.by===uid && a.rej) K.push('act:'+k+':rej'); });
+  Object.keys(tbReq||{}).forEach(k=>{ const r=tbReq[k]; if(r && uid && r.by===uid && r.rej) K.push('req:'+k+':rej'); });
+  let seen; try{ seen=new Set(JSON.parse(localStorage.getItem(_tbSeenKey())||'[]')); }catch(e){ seen=new Set(); }
+  let n=0;
+  if(tab==='tb' && !$('app').hidden && document.visibilityState==='visible'){ try{ localStorage.setItem(_tbSeenKey(), JSON.stringify(K)); }catch(e){} }
+  else K.forEach(k=>{ if(!seen.has(k)) n++; });
   b.textContent = n>99?'99+':n; b.hidden = !n; }
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible'){ try{ tbBadge(); }catch(e){} } });
 function renderTb(){
   if($('app').hidden || tab!=='tb') return;
   const wait=Object.keys(tbAct||{}).map(k=>Object.assign({id:k}, tbAct[k])).filter(a=>a.side==='kt' && !a.ok2 && !a.rej).sort((a,b)=>(a.ts||0)-(b.ts||0));
