@@ -55,6 +55,17 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v113 (D 03/12/2026 "tồn nợ cũ và khoản vay mới có các khoản phải trả lãi hàng tháng — mục trả lãi để nút cộng, đến kỳ vào khoản đó cộng thêm tiền lãi; tổng hợp tồn nợ cũ chưa cộng phần lãi")
+- Thẻ khoản vay / nợ cũ có nút **➕ Lãi kỳ** (thủ quỹ / GĐ / CT): chọn tháng, ngày, tiền lãi (điền sẵn số kỳ trước), ghi chú, và 1 trong 2 cách:
+  - **Ghi lãi phải trả** (mặc định): lưu `cashflow/<khoản vay>/lai/<mã>` {ky, date, amount, note, by, byName, ts} — không đụng tài khoản, cộng vào "lãi còn nợ".
+  - **Đã trả luôn**: lưu kỳ lãi (có `paid` = mã khoản trả) + tạo khoản `repay` gốc 0, lãi = số tiền, `pending:true` — GĐ duyệt như trả nợ mới trừ tài khoản.
+- Lãi phát sinh = Σ `lai`; lãi đã trả = phần lãi các lần trả nợ đã duyệt (`loanRepaid().l`); lãi còn nợ = phát sinh − đã trả (không âm). Hàm `loanLaiList / loanLaiAcc / loanLaiLeft`.
+- Thẻ có khối 💹 Lãi (phát sinh / đã trả / còn nợ + từng kỳ; GĐ / CT xoá kỳ nhập nhầm — `delLaiKy`, không xoá khoản trả đi kèm). Nút 💸 Trả nợ vẫn hiện khi hết gốc mà còn nợ lãi; hộp trả nợ ghi "lãi còn nợ".
+- Bảng tổng đầu mục Khoản vay / Khoản cũ (`_loanSplitHtml`) thêm 3 cột Lãi phát sinh · Đã trả lãi · Lãi còn nợ (chỉ khi có lãi); dòng tổng thêm "đã trả lãi" và "+ lãi còn nợ".
+- "Còn nợ vay" trong bảng Cân đối vẫn chỉ tính GỐC (chưa cộng lãi còn nợ).
+- Luật: thêm `lai/$k` trong `pva379/cashflow/$id` (dòng đã có chỉ GĐ / CT sửa; kiểu dữ liệu chặt, trường lạ bị chặn).
+- Thử: smoke76 (mới) + smoke64 / 66 / 73 / 75.
+
 ## v112 + TC CT tc13 (D 03/12/2026 "mục nào có đề xuất mới cần duyệt thì hiện số ở mục đó để LĐ biết duyệt… thủ quỹ thấy số khoản được duyệt chờ chuyển ở từng mục… thiết bị có thay đổi hiện số trên app kế toán và kỹ thuật")
 - Số đỏ trên nút = số việc ĐANG CHỜ MÌNH; bỏ cơ chế "đã xem" của v97 (vào trang không mất số, làm xong việc số mới giảm). Tính ở `updateNavBadges()` (+ `_navBadgeSoon()` gọi từ các bộ nghe bảo lãnh, thiết bị, đề nghị xoá).
 - Đề xuất / Lương và NC / P.KH: giữ cách đếm `_navPendingIds` (CT: phiếu chưa ai duyệt đủ; GĐ: chưa duyệt + đã duyệt chờ chuyển; thủ quỹ: đã duyệt chờ chuyển).
