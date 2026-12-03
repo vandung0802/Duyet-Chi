@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v111 (D 03/12/2026 "GĐ duyệt bảo lãnh, phí nhảy sang đề xuất sao ra số 4?" + "BL cũ vẫn có phí khi gia hạn hoặc đến kỳ, cái nào không nhập phí thì không có")
+- Nguyên nhân số 4: `_blFeeProposal` lưu `amount` dạng CHỮ `"4.000.000"`; app đọc `parseFloat(p.amount)` → 4. Nay lưu SỐ.
+- `_blFeeAmtFix()` chạy sau `migrateAmountsToVND()` khi tải phiếu: phiếu có `blFee` mà `amount` là chữ → đổi thành số. Chưa duyệt: máy người lập hoặc CT đẩy lên máy chủ. Đã duyệt (luật khoá `amount`): không đẩy, mọi máy tự hiểu đúng tại chỗ; số đã duyệt / lịch sử duyệt bằng đúng số đọc sai (< 1.000) cũng được đổi theo tại chỗ.
+- BL cũ: giữ như cũ — phí ban đầu không khai; phí kỳ / gia hạn vẫn thành phiếu; không nhập phí thì không có phiếu (đã đúng từ trước). Chữ hướng dẫn trong form sửa lại cho rõ.
+- Thử: smoke74 (mới) + smoke33 / 35 / 59 / 62 đổi so sánh số tiền sang kiểu số.
+
 ## v110 (D 02/12/2026 "ở mục vay tổng hợp tổng vay, đã trả, còn nợ ngay ở ngoài, tách cá nhân / ngân hàng ở mục vay mới và vay cũ")
 - Tab Vay: đầu mục 💰 Khoản vay và 📜 Khoản cũ (phần luôn thấy, không cần xổ) có bảng nhỏ `_loanSplitHtml(list)` → `#lsec-new-x` / `#lsec-old-x`: dòng 👤 Cá nhân (`lender` canhan) · 🏦 Ngân hàng (khác canhan) · Tổng; cột Tổng vay (`amount`) · Đã trả gốc (`loanRepaid().g`, không tính lần trả đang chờ GĐ duyệt) · Còn nợ (`loanLeft`). Theo ô tìm / lọc như danh sách.
 - Thử: `smoke73.js` 6/6, `smoke66.js`.
