@@ -2131,7 +2131,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261204-v124';
+const APP_VERSION = '20261204-v125';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -9428,7 +9428,7 @@ function openBlModal(id, approve, isOld){
       <div class="form-group" style="flex:1"><label class="form-label">Công trình</label><select id="bl-site" class="form-input form-select">${sitesOpt}</select></div></div>
     <div class="form-group"><label class="form-label">Đơn vị nhận bảo lãnh</label><input id="bl-benef" class="form-input" list="bl-benef-list" autocomplete="off" value="${esc(v('benef'))}" placeholder="VD: CT CP thép và TM HN"><datalist id="bl-benef-list">${[...new Set(_blList().map(x=>String(x.benef||'').trim()).filter(Boolean))].sort().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
     <div class="form-group"><label class="form-label">Ngân hàng phát hành *</label>
-      <select id="bl-bank-sel" class="form-input form-select" onchange="_blBankUi()" style="margin:0"><option value="">— Chọn ngân hàng của công ty —</option>${_loanBankOpts()}</select>
+      <select id="bl-bank-sel" class="form-input form-select" data-other="bl-bank" onchange="_blBankUi()" style="margin:0"><option value="">— Chọn ngân hàng của công ty —</option>${_loanBankOpts()}</select>
       <input id="bl-bank" class="form-input" autocomplete="off" placeholder="Gõ tên ngân hàng khác" style="display:none;margin-top:6px"></div>
     <div class="form-group"><label class="form-label">Số tiền bảo lãnh</label><input id="bl-amount" class="form-input" type="text" inputmode="numeric" placeholder="VD: 2.500.000.000" value="${fmt(v('amount'))}" oninput="fmtAmountInput(this)"></div>
     <div style="display:flex;gap:6px"><div class="form-group" style="flex:1"><label class="form-label">Ngày phát hành</label><input id="bl-issue" type="date" class="form-input" value="${esc(v('issueDate', ymdLocal()))}"></div>
@@ -15563,20 +15563,26 @@ function _cbxOpen(sel){
     <div id="cbx-list" style="overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 6px 8px;flex:1"></div></div>`;
   document.body.appendChild(ov);
   const q=ov.querySelector('#cbx-q'), list=ov.querySelector('#cbx-list');
+  const kItem=items.find(it=>it.v==='__khac' && !it.dis) || null, other=(sel.dataset.other && document.getElementById(sel.dataset.other)) || null;
   let shown=[];
   const draw=()=>{
     const words=_cbxFold(q.value).split(' ').filter(Boolean);
     shown=items.filter(it=>!words.length || words.every(w=>it.k.indexOf(w)>=0));
     if(words.length) shown=shown.filter(it=>it.v!=='' || it.k.indexOf(words[0])>=0);
+    // v125 (D 04/12): ô có mục "khác (gõ tên)" (value __khac) — mục đó LUÔN hiện; ô có data-other (ô chữ đi kèm) mà người dùng đã gõ
+    // thì hiện "➕ Dùng tên “…”": chọn = chọn __khac + điền luôn chữ vừa gõ vào ô chữ (trước đây gõ tên NH mới → "Không thấy", bí đường)
+    if(kItem){ shown=shown.filter(it=>it!==kItem); const tx=q.value.trim();
+      shown.push((words.length && other) ? Object.assign({}, kItem, {t:'➕ Dùng tên “'+tx+'” (ngân hàng khác)', fill:tx}) : kItem); }
     let lastG=null;
     list.innerHTML = shown.length ? shown.map((it,n)=>{ let h=''; if(it.g && it.g!==lastG){ lastG=it.g; h=`<div style="font-size:11px;font-weight:800;color:var(--text-sub);padding:8px 8px 2px;text-transform:uppercase">${esc(it.g)}</div>`; }
-      const cur = it.i===sel.selectedIndex;
+      const cur = it.i===sel.selectedIndex && it.fill==null;
       return h+`<div class="cbx-it" data-n="${n}" style="padding:11px 10px;border-radius:9px;font-size:14.5px;cursor:${it.dis?'default':'pointer'};${it.dis?'color:#9ca3af;':''}${cur?'background:var(--blue-light);font-weight:800;':''}${n===0&&words.length&&!it.dis?'outline:2px solid var(--blue);outline-offset:-2px;':''}">${esc(it.t)}${cur?' ✓':''}</div>`; }).join('')
       : '<div style="padding:16px;text-align:center;color:var(--text-sub);font-size:13px">Không thấy — gõ ít chữ hơn</div>';
   };
   const close=()=>{ ov.remove(); };
   const pick=it=>{ if(!it || it.dis) return; close();
     if(sel.selectedIndex!==it.i){ sel.selectedIndex=it.i; sel.dispatchEvent(new Event('input',{bubbles:true})); sel.dispatchEvent(new Event('change',{bubbles:true})); }
+    if(it.fill!=null && other){ other.value=it.fill.slice(0,200); other.dispatchEvent(new Event('input',{bubbles:true})); try{ other.focus({preventScroll:true}); }catch(e){} return; }
     try{ sel.focus({preventScroll:true}); }catch(e){} };
   q.addEventListener('input', draw);
   q.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); pick(shown.find(it=>!it.dis)); } else if(e.key==='Escape'){ e.preventDefault(); close(); } });
@@ -16934,10 +16940,11 @@ function _loanLenderUi(){
   if(!(nh && !old && _isTreasurer())){ const c=document.getElementById('loan-inp-direct'); if(c) c.checked=false; }
   _loanBankUi(); _loanDirectUi();
 }
-function _loanBankUi(){
+function _loanBankUi(focus){
   const ls=document.getElementById('loan-inp-lender'); if(!ls) return;
   const nh = ls.value!=='canhan', b=(document.getElementById('loan-inp-bank')||{}).value||'';
   const nw=document.getElementById('loan-name-wrap'); if(nw) nw.style.display = (!nh || b==='__khac') ? '' : 'none';
+  if(focus && nh && b==='__khac'){ const i=document.getElementById('loan-inp-name'); if(i && !i.value) try{ i.focus(); }catch(e){} }   // v125: chọn "Ngân hàng khác" → con trỏ vào ô gõ tên
 }
 function _loanIsDirect(){ const c=document.getElementById('loan-inp-direct'), ls=document.getElementById('loan-inp-lender'); return !!(c && c.checked) && !!ls && ls.value!=='canhan' && !(document.getElementById('loan-inp-old')||{}).checked; }
 function _loanDirectUi(){
@@ -18040,7 +18047,7 @@ function updateCashBadge(){
     <div class="form-group" id="loan-lender-wrap"><label class="form-label">Vay của <span class="req">*</span></label>
       <select class="form-input form-select" id="loan-inp-lender" onchange="_loanLenderUi()"><option value="nh">🏦 Ngân hàng</option><option value="canhan">👤 Cá nhân</option></select></div>
     <div class="form-group" id="loan-bank-wrap"><label class="form-label">Ngân hàng cho vay (theo từng công ty)</label>
-      <select class="form-input form-select" id="loan-inp-bank" onchange="_loanBankUi()"></select></div>
+      <select class="form-input form-select" id="loan-inp-bank" data-other="loan-inp-name" onchange="_loanBankUi(1)"></select></div>
     <div class="form-group" id="loan-name-wrap"><label class="form-label" id="loan-name-label">Tên ngân hàng / người cho vay</label><input class="form-input" id="loan-inp-name" type="text" placeholder="VD: Vietcombank / anh Nam"></div>
     <label id="loan-old-wrap" style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin:0 0 10px;padding:8px 10px;background:#fff7ed;border:1px solid #fdba74;border-radius:8px;cursor:pointer"><input type="checkbox" id="loan-inp-old" onchange="_loanOldUi()" style="margin-top:2px"><span><b>Nợ tồn đọng cũ</b> — có từ trước sổ mới, tiền đã nhận rồi nên <b>không cộng vào tài khoản</b>; chỉ ghi số còn nợ để theo dõi trả.</span></label>
     <label id="loan-direct-wrap" style="display:none;gap:8px;align-items:flex-start;font-size:12.5px;margin:0 0 10px;padding:8px 10px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;cursor:pointer"><input type="checkbox" id="loan-inp-direct" onchange="_loanDirectUi()" style="margin-top:2px"><span><b>Giải ngân thẳng</b> — ngân hàng trả cho đơn vị nhận theo phiếu đã duyệt, phần còn lại (nếu có) về tài khoản. Kê từng phần bên dưới, tổng phải bằng đúng số vay.</span></label>
