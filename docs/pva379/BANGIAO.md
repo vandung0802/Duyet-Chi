@@ -55,7 +55,13 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
-## v124 (D 04/12/2026 "trên mục bảo lãnh, khi chưa duyệt thì bảo lãnh được sửa, nhưng chỗ phí không sửa được, như vậy phải làm lại rất mất công")
+## v125 (D 04/12/2026 "Mục ngân hàng cho vay có thể gõ thêm ngân hàng khác nhé? Hiện đang ko gõ được")
+- Nguyên nhân: ô "Ngân hàng cho vay" từ 8 dòng trở lên mở hộp gõ tìm (v52 `_cbxOpen`); gõ tên NH chưa có → "Không thấy", mục "Ngân hàng khác (gõ tên)…" bị lọc mất nên không tới được ô gõ tên.
+- Sửa `_cbxOpen`: ô có mục `__khac` thì mục đó LUÔN hiện cuối danh sách; ô có `data-other="<id ô chữ>"` mà người dùng đã gõ → dòng "➕ Dùng tên “…” (ngân hàng khác)": chọn = chọn `__khac` + điền chữ vừa gõ vào ô chữ + đặt con trỏ ở đó (Enter khi không khớp NH nào cũng chọn dòng này).
+- Gắn `data-other`: `#loan-inp-bank` → `#loan-inp-name` (form vay / đề nghị NH của kế toán NH), `#bl-bank-sel` → `#bl-bank` (Bảo lãnh). `_loanBankUi(1)` khi đổi ô: chọn NH khác thì con trỏ vào ô tên.
+- Thử: `smoke88.js` (máy giả lập) 10 mục đúng.
+
+ "trên mục bảo lãnh, khi chưa duyệt thì bảo lãnh được sửa, nhưng chỗ phí không sửa được, như vậy phải làm lại rất mất công")
 
 - Hộp Sửa BL chưa duyệt (`openBlModal`, từ v94 BL đã duyệt không mở được nên hộp luôn ở chế độ chưa duyệt): các dòng **phí theo kỳ** (`fees[]`) và **gia hạn** (`ext[]`) đã nhập hiện thành ô sửa được (`_blFeeAdd(pre)` / `_blExtAdd(pre)` điền sẵn ngày, số tiền, TK; giữ `ts` / `by` / `byName` qua `data-*`), sửa số / ngày hoặc ✕ bỏ dòng. Dòng đã thành phiếu (`pid` / `feeId` — phiếu đã duyệt được giữ khi "↩ Bỏ duyệt") hiện 🔒, không sửa.
 - Ô Ngày hết hạn hiện ngày GỐC (`ext[0].from`) khi BL có gia hạn, để gia hạn sửa lại không bị chặn "phải sau ngày hết hạn"; lưu xong ngày hết hạn = lần gia hạn cuối như cũ. Bỏ hết gia hạn → `ext` xoá, hết hạn về ngày gốc.
