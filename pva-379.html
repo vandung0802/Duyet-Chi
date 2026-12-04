@@ -2131,7 +2131,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261204-v122';
+const APP_VERSION = '20261204-v123';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -16721,6 +16721,7 @@ function renderLoanList(){
   const allLoans = allLoansEvery.filter(l=>!l.old);   // v11: nợ cũ tách riêng (renderOldLoans)
   try{ renderOldLoans(allLoansEvery.filter(l=>l.old)); }catch(e){ console.warn(e); }
   try{ _orphanRepayHtml(); }catch(e){ console.warn(e); }   // v20
+  try{ _bankNameFix(); }catch(e){}   // v123
   try{ renderBankPays(); }catch(e){ console.warn(e); }   // v21
   try{ renderBlFeeSec(); renderNhKhacSec(); }catch(e){ console.warn(e); }   // v119
   try{ renderBankKtPanel(); }catch(e){ console.warn(e); }   // v120
@@ -17645,6 +17646,19 @@ function renderBankPays(){
   if(sumEl) sumEl.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px;color:var(--text-sub);font-weight:600">${it('Số lần',arr.length)}${it('Phí + lãi',fmtVND(lai),'#b45309')}${goc?it('Trả gốc',fmtVND(goc),'#0369a1'):''}${laiNh>0.5?it('Lãi theo khế ước',fmtVND(laiNh),'#9a3412'):''}</div>`
     + `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--text-sub)">Theo ngân hàng (${bk.length})</summary><div style="margin-top:4px">${bk.map(o=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 2px;border-bottom:1px dashed #eef0f3"><span style="min-width:0;word-break:break-word">${esc(o.nm)} <span style="color:var(--text-sub);font-weight:400">(${o.n})</span></span><span style="white-space:nowrap;font-weight:700;color:#b45309">${fmtVND(o.lai)}${o.goc?` <span style="color:#0369a1">· gốc ${fmtVND(o.goc)}</span>`:''}</span></div>`).join('')}</div></details>`;
   el.innerHTML = arr.map(r=>_cfCardHtml(r, '🏦 '+esc(r.bank||'')+(r.desc?' — '+esc(r.desc):''), _cfSub(r, r.kind==='laiphi'?'Phí + lãi':'Trả gốc'), '−'+fmtVND(N(r.amount)))).join('');
+}
+// v123 (D 04/12 "sửa chữ viettin sai chính tả và gộp cho mình"): tên ngân hàng gõ sai trên khoản phí / lãi NH → sửa về tên đúng.
+//  Chạy trên máy CT / GĐ (được sửa ô bank) khi mở tab Vay; không còn khoản sai thì không làm gì. Muốn thêm cặp sửa thì thêm vào _BANK_NAME_FIX.
+const _BANK_NAME_FIX = { viettin:'Vietin' };
+let _bankNameFixBusy = false;
+function _bankNameFix(){
+  if(_bankNameFixBusy || !_isApprover() || !db) return;
+  const up={}, chg=[];
+  (cashflow||[]).forEach(r=>{ if(!r || r.type!=='bankpay' || !r.id) return; const k=_mnNorm(r.bank).replace(/\s+/g,''), to=_BANK_NAME_FIX[k]; if(to && r.bank!==to){ up['pva379/cashflow/'+r.id+'/bank']=to; chg.push(Object.assign({}, r, {bank:to})); } });
+  if(!chg.length) return;
+  _bankNameFixBusy = true;
+  db.ref().update(up).then(()=>{ chg.forEach(r=>{ try{ syncCashToSheet(r); }catch(e){} }); showToast('✏️ Đã sửa tên ngân hàng cho '+chg.length+' khoản (viettin → Vietin)'); })
+    .catch(e=>console.warn('bankNameFix', e)).finally(()=>{ setTimeout(()=>{ _bankNameFixBusy=false; }, 5000); });
 }
 function _riengCanWrite(){ return currentRole==='thuquy' || currentRole==='hien' || currentRole==='dung'; }   // D 26/11: Hiền cũng ghi được, cùng thủ quỹ
 function openRiengModal(){

@@ -55,6 +55,11 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v123 (D 04/12/2026 "sửa chữ viettin sai chính tả và gộp cho mình")
+
+- `_bankNameFix()` (gọi đầu `renderLoanList`): máy CT / GĐ (`_isApprover()`, luật cho sửa ô `bank`) mở tab Vay → mọi khoản `cashflow` type `bankpay` có tên ngân hàng (bỏ dấu, bỏ khoảng trắng, chữ thường) khớp khoá trong `_BANK_NAME_FIX` (`{viettin:'Vietin'}`) được ghi lại tên đúng trong một lần `update`, đẩy lại Google Sheet (`syncCashToSheet`), báo toast. Không còn khoản sai thì không làm gì (không cần cờ). Thêm cặp sửa khác thì thêm vào `_BANK_NAME_FIX`.
+- Thủ quỹ / kế toán mở không làm gì. Thử: `smoke86.js` 4 OK.
+
 ## v122 (D 04/12/2026 "giao diện hiện trên đth khi màn hình nhỏ đang rối quá… có đưa nút xoá, Phan Thu Trang không cần hiện, cho gọn" + "khi đã bấm vào vay thì toàn bộ phần trên (tổng quan…) không hiện ra nữa, muốn quay ra thì bấm nút back" + "chỗ này [Phí và lãi NH] nhìn khiếp quá")
 
 - Chỉ đổi hiển thị, không đổi luật / dữ liệu.
