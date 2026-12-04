@@ -2131,7 +2131,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261204-v125';
+const APP_VERSION = '20261204-v126';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -16936,8 +16936,10 @@ function _loanLenderUi(){
   const nh = ls.value!=='canhan', old = !!(document.getElementById('loan-inp-old')||{}).checked;
   const bw=document.getElementById('loan-bank-wrap'); if(bw) bw.style.display = nh ? '' : 'none';
   const nl=document.getElementById('loan-name-label'); if(nl) nl.textContent = nh ? 'Tên ngân hàng khác' : 'Tên người cho vay';
-  const dw=document.getElementById('loan-direct-wrap'); if(dw) dw.style.display = (nh && !old && _isTreasurer()) ? 'flex' : 'none';   // Dũng không chuyển tiền theo phiếu → không ghi giải ngân thẳng
-  if(!(nh && !old && _isTreasurer())){ const c=document.getElementById('loan-inp-direct'); if(c) c.checked=false; }
+  // Dũng không chuyển tiền theo phiếu → không ghi giải ngân thẳng; v126 (D 04/12): kế toán NH khai được (GĐ duyệt mới ghi vào phiếu)
+  const dOk = nh && !old && (_isTreasurer() || _isBankKT());
+  const dw=document.getElementById('loan-direct-wrap'); if(dw) dw.style.display = dOk ? 'flex' : 'none';
+  if(!dOk){ const c=document.getElementById('loan-inp-direct'); if(c) c.checked=false; }
   _loanBankUi(); _loanDirectUi();
 }
 function _loanBankUi(focus){
@@ -16952,6 +16954,8 @@ function _loanDirectUi(){
   const aw=document.getElementById('loan-acct-wrap'); if(aw) aw.style.display = (d||old) ? 'none' : '';
   const w=document.getElementById('loan-alloc-wrap'); if(w) w.style.display = d ? 'block' : 'none';
   if(d && !document.querySelector('#loan-alloc-rows .alloc-row')) loanAllocAdd('prop');
+  // v126: kế toán NH giữ ô phí giải ngân riêng của mình (loan-ktfee-wrap), ẩn ô phí trong khung phân bổ
+  { const df=document.getElementById('loan-dfee-wrap'); if(df) df.style.display = _isBankKT() ? 'none' : ''; }
   _loanAllocSum();
 }
 function _allocArr(l){ const a=l&&l.alloc; return Array.isArray(a) ? a.filter(Boolean) : Object.values(a||{}).filter(Boolean); }
@@ -17251,6 +17255,9 @@ function _loanShort(l){ return l ? ((l.old?'[cũ] ':'')+(l.lenderName?l.lenderNa
 function _loanOptsHtml(sel, all){ const L=_nhLoans(all); if(sel && !L.some(l=>l.id===sel)){ const x=(cashflow||[]).find(r=>r.id===sel); if(x) L.push(x); }
   return L.map(l=>`<option value="${esc(l.id)}"${l.id===sel?' selected':''}>${esc(_loanShort(l))} — còn ${fmtVND(loanLeft(l))}</option>`).join(''); }
 function _bkLines(q){ const o=(q&&q.lines)||{}; return Object.keys(o).sort((a,b)=>(+a)-(+b)).map(i=>Object.assign({i}, o[i])); }
+// v126: dòng phân bổ giải ngân thẳng trên thẻ đề nghị vay của kế toán NH
+function _bkAllocTxt(x){ return '<div style="margin-top:3px">🔀 Giải ngân thẳng:'+_allocArr(x).map(a=>{ if(a.kind==='acct') return '<div>↳ Về TK <b>'+esc(CASH_ACCT[a.acct]?CASH_ACCT[a.acct].label:String(a.acct||''))+'</b> · '+fmtVND(+a.amount||0)+'</div>';
+  const p=(proposals||[]).find(y=>y.id===a.pid); return '<div>↳ Trả phiếu '+(p?'<b>'+esc(p.desc||'')+'</b>'+(p.site?' ('+esc(p.site)+')':'')+(p.createdBy?' · '+esc(p.createdBy):''):'<span style="color:#b91c1c">(phiếu không còn)</span>')+' · '+fmtVND(+a.amount||0)+'</div>'; }).join('')+'</div>'; }
 function _bkTotal(q){ return q.kind==='loan' ? (+(q.loan||{}).amount||0) : _bkLines(q).reduce((t,x)=>t+(+x.amount||0),0); }
 function _bkPendList(){ return Object.keys(bankReq||{}).map(id=>Object.assign({id}, bankReq[id])).filter(q=>q && !q.ok && (!q.rej || q.by===_uidMe())).sort((a,b)=>(a.ts||0)-(b.ts||0)); }
 // lãi kỳ này của khế ước đã có (đã trả / đang chờ) chưa — để cảnh báo khai trùng
@@ -17290,7 +17297,7 @@ function _bkPendHtml(){
     <div style="font-size:13.5px;font-weight:900;color:#b45309">⏳ ${L.length} đề nghị ngân hàng chờ GĐ duyệt</div>
     ${L.map(q=>{ const own=q.by===me && _isBankKT();
       const head = q.kind==='loan' ? `${(q.loan||{}).old?'📜 Khai vay cũ':'💰 Khai vay mới'} · ${esc((q.loan||{}).lenderName||'')} · ${esc((q.loan||{}).desc||'')}` : `🧾 Bảng kê ${_bkLines(q).length} dòng`;
-      const sub = q.kind==='loan' ? (()=>{ const x=q.loan||{}; return `${esc(x.date||'')}${x.due?' · hạn '+esc(x.due):''}${x.rate?' · '+esc(String(x.rate))+'%/năm':''}${(!x.old && x.acct && CASH_ACCT[x.acct])?' · về '+esc(CASH_ACCT[x.acct].label):''}${+x.fee>0?' · phí GN '+fmtVND(+x.fee):''}`; })()
+      const sub = q.kind==='loan' ? (()=>{ const x=q.loan||{}; return `${esc(x.date||'')}${x.due?' · hạn '+esc(x.due):''}${x.rate?' · '+esc(String(x.rate))+'%/năm':''}${(!x.old && x.acct && CASH_ACCT[x.acct])?' · về '+esc(CASH_ACCT[x.acct].label):''}${+x.fee>0?' · phí GN '+fmtVND(+x.fee):''}${x.direct?_bkAllocTxt(x):''}`; })()
         : _bkLines(q).map(x=>{ const l=x.loanId?(cashflow||[]).find(r=>r.id===x.loanId):null; return `<div>• ${esc(x.date||'')} · <b>${esc(BK_KIND[x.kind]||x.kind)}</b>${x.ky?' tháng '+esc(x.ky.slice(5)+'/'+x.ky.slice(0,4)):''}${l?' · '+esc(_loanShort(l)):''} · ${esc((CASH_ACCT[x.acct]||{}).label||x.acct||'')} · <b>${fmtVND(+x.amount||0)}</b>${x.note?' · '+esc(x.note):''}</div>`; }).join('');
       let btn='';
       if(A && !q.rej) btn+=`<button onclick="${q.kind==='loan'?`bkApproveLoan('${sid(q.id)}')`:`openBkApprove('${sid(q.id)}')`}" style="${_CASH_BTN}background:#047857;color:#fff;border:none">✅ Duyệt…</button><button onclick="bkReject('${sid(q.id)}')" style="${_CASH_BTN}background:#fef2f2;color:var(--red);border:1px solid #fecaca">✖ Từ chối</button>`;
@@ -17367,6 +17374,12 @@ async function submitLoanReq(){
   if(!due && !confirm('Chưa nhập HẠN TRẢ gốc — app sẽ không nhắc đến hạn. Vẫn gửi?')) return;
   const loan={ amount, desc, date, due, lenderName, rate: parseFloat(String(g('loan-inp-rate').value).replace(',', '.'))||0 };
   if(old) loan.old=true;
+  else if(_loanIsDirect()){   // v126 (D 04/12): kế toán NH khai GIẢI NGÂN THẲNG — kê phiếu đã duyệt + phần về TK, GĐ duyệt mới ghi vào phiếu
+    const rd=_loanAllocRead(); if(rd.errs.length){ showToast('⚠️ '+rd.errs[0]); return; }
+    if(!rd.rows.length){ showToast('⚠️ Kê ít nhất một dòng phân bổ'); return; }
+    const got=rd.rows.reduce((t,x)=>t+x.amount,0); if(Math.abs(got-amount)>=1){ showToast('⚠️ Tổng phân bổ '+fmtVND(got)+' phải bằng số vay '+fmtVND(amount)); return; }
+    loan.direct=true; loan.alloc=rd.rows.map(x=>x.kind==='acct' ? {kind:'acct', acct:x.acct, amount:x.amount} : {kind:'prop', pid:x.pid, amount:x.amount});
+    const fee=parseAmountInput(g('loan-inp-ktfee')); if(fee>0){ const fa=(g('loan-inp-ktfeeacct')||{}).value||''; if(!CASH_ACCT[fa]){ showToast('⚠️ Chọn TK trừ phí giải ngân'); return; } loan.fee=fee; loan.feeAcct=fa; } }
   else { const a=g('loan-inp-acct').value; if(!CASH_ACCT[a]){ showToast('⚠️ Chọn TK nhận tiền giải ngân'); return; } loan.acct=a;
     const fee=parseAmountInput(g('loan-inp-ktfee')); if(fee>0){ const fa=(g('loan-inp-ktfeeacct')||{}).value||a; if(!CASH_ACCT[fa]){ showToast('⚠️ Chọn TK trừ phí giải ngân'); return; } loan.fee=fee; loan.feeAcct=fa; } }
   const id=_loanReqEdit || db.ref('pva379/bankReq').push().key, prev=_loanReqEdit ? (bankReq[_loanReqEdit]||{}) : null;
@@ -17374,24 +17387,36 @@ async function submitLoanReq(){
   _cashBusySet(true);
   try{ await db.ref('pva379/bankReq/'+id).set(q); closeLoanModal(); _loanReqEdit='';
     showToast('📨 Đã gửi GĐ duyệt — duyệt xong mới vào sổ');
-    try{ sendPushNotif('🏦 '+(q.byName||'Kế toán NH')+(prev?' sửa':'')+' khai '+(old?'vay cũ':'vay mới')+' '+fmtVND(amount), lenderName+' · '+desc+' — chờ GĐ duyệt', ['dung','hien']); }catch(e){} }
+    try{ sendPushNotif('🏦 '+(q.byName||'Kế toán NH')+(prev?' sửa':'')+' khai '+(old?'vay cũ':loan.direct?'vay giải ngân thẳng':'vay mới')+' '+fmtVND(amount), lenderName+' · '+desc+' — chờ GĐ duyệt', ['dung','hien']); }catch(e){} }
   catch(e){ showToast('❌ Không gửi được: '+(e.code||e.message||'')); }
   finally{ _cashBusySet(false); }
 }
 async function bkApproveLoan(id){
   if(!_isApprover()) return; const q=bankReq[id]; if(!q || q.ok || q.kind!=='loan') return; const L=q.loan||{};
-  if(!L.old && !CASH_ACCT[L.acct]){ showToast('⚠️ TK nhận tiền không còn — từ chối để kế toán khai lại'); return; }
-  if(!confirm('Duyệt '+(L.old?'VAY CŨ (không cộng TK)':'VAY MỚI')+' '+fmtVND(+L.amount||0)+'\n'+(L.lenderName||'')+' · '+(L.desc||'')+(L.due?'\nHạn trả gốc: '+L.due:'')+(!L.old?'\nTiền về: '+acctLabel(L.acct):'')+(+L.fee>0?'\nPhí giải ngân '+fmtVND(+L.fee)+' trừ '+acctLabel(L.feeAcct||L.acct):'')+'\n\nDuyệt xong ghi vào sổ ngay.')) return;
+  const LA = L.direct ? _allocArr(L) : [];
+  if(L.direct){   // v126: giải ngân thẳng — kiểm lại từng dòng theo phiếu HIỆN TẠI (có thể đã chuyển thêm từ lúc kế toán khai)
+    if(!_isTreasurer()){ showToast('🔒 Giải ngân thẳng do GĐ duyệt (máy GĐ ghi vào phiếu)'); return; }
+    for(const a of LA){
+      if(a.kind==='acct'){ if(!CASH_ACCT[a.acct]){ showToast('⚠️ TK "'+String(a.acct||'')+'" không còn — từ chối để kế toán khai lại'); return; } continue; }
+      const p=(proposals||[]).find(x=>x.id===a.pid); if(!p){ showToast('⚠️ Có phiếu không còn — từ chối để kế toán khai lại'); return; }
+      const remain=(getOfficialApprovedAmount(p)||0)-getTotalTransferred(p);
+      if((+a.amount||0) > remain+0.5){ showToast('⚠️ Phiếu "'+(p.desc||'')+'" chỉ còn phải chuyển '+fmtVND(Math.max(0,remain))+' — từ chối để kế toán khai lại'); return; } }
+    if(+L.fee>0 && !CASH_ACCT[L.feeAcct]){ showToast('⚠️ TK trừ phí giải ngân không còn — từ chối để kế toán khai lại'); return; }
+  } else if(!L.old && !CASH_ACCT[L.acct]){ showToast('⚠️ TK nhận tiền không còn — từ chối để kế toán khai lại'); return; }
+  const dTxt = L.direct ? '\nGIẢI NGÂN THẲNG:\n'+LA.map(a=>{ if(a.kind==='acct') return '• Về '+acctLabel(a.acct)+' '+fmtVND(+a.amount||0); const p=(proposals||[]).find(x=>x.id===a.pid); return '• Trả phiếu "'+(p&&p.desc||'')+'"'+(p&&p.site?' ('+p.site+')':'')+' '+fmtVND(+a.amount||0); }).join('\n') : '';
+  if(!confirm('Duyệt '+(L.old?'VAY CŨ (không cộng TK)':'VAY MỚI')+' '+fmtVND(+L.amount||0)+'\n'+(L.lenderName||'')+' · '+(L.desc||'')+(L.due?'\nHạn trả gốc: '+L.due:'')+(L.direct?dTxt:!L.old?'\nTiền về: '+acctLabel(L.acct):'')+(+L.fee>0?'\nPhí giải ngân '+fmtVND(+L.fee)+' trừ '+acctLabel(L.feeAcct||L.acct):'')+'\n\nDuyệt xong ghi vào sổ ngay.')) return;
   const uid=_uidMe(), nm=getCurrentUserName()||'', ts=Date.now(), okH={by:uid, name:nm.slice(0,200), ts}, up={}, cf=[];
   const lk=db.ref('pva379/cashflow').push().key;
   const rec={ type:'loan', amount:+L.amount, desc:L.desc||'', date:L.date||ymdLocal(), due:L.due||'', lender:'nh', lenderName:L.lenderName||'', rate:+L.rate||0, ts, by:uid, byName:(q.byName||nm).slice(0,200), kt:q.by, ktName:(q.byName||'').slice(0,200), okH };
-  if(L.old) rec.old=true; else rec.acct=L.acct;
+  if(L.old) rec.old=true; else if(L.direct){ rec.direct=true; rec.alloc=LA.map(a=>a.kind==='acct' ? {kind:'acct', acct:a.acct, amount:+a.amount} : {kind:'prop', pid:a.pid, amount:+a.amount}); } else rec.acct=L.acct;
   up['pva379/cashflow/'+lk]=rec; cf.push(lk);
   let fr=null; if(!L.old && +L.fee>0){ const fk=db.ref('pva379/cashflow').push().key; const fa=CASH_ACCT[L.feeAcct]?L.feeAcct:L.acct;
     fr={ type:'bankpay', kind:'laiphi', bank:L.lenderName||'', amount:+L.fee, desc:('Phí giải ngân: '+(L.desc||'')).slice(0,300), date:rec.date, acct:fa, loanId:lk, ts, by:uid, byName:rec.byName, kt:q.by, ktName:rec.ktName, okH };
     up['pva379/cashflow/'+fk]=Object.assign({}, fr); cf.push(fk); fr.id=fk; }
   up['pva379/bankReq/'+id+'/ok']={ by:uid, name:nm.slice(0,200), ts, cf:cf.join(',') };
-  try{ await db.ref().update(up); try{ syncCashToSheet(Object.assign({id:lk}, rec)); if(fr) syncCashToSheet(fr); }catch(e){} showToast('✅ Đã duyệt — khoản vay đã vào sổ'); }
+  try{ await db.ref().update(up); try{ syncCashToSheet(Object.assign({id:lk}, rec)); if(fr) syncCashToSheet(fr); }catch(e){}
+    if(rec.direct){ try{ await _loanApplyDirect(lk, rec); }catch(e){ showToast('⚠️ Đã duyệt khoản vay nhưng chưa ghi hết vào phiếu ('+(e.message||e.code||'')+') — bấm "Ghi lại vào phiếu" trên thẻ khoản vay'); return; } }
+    showToast(rec.direct ? '✅ Đã duyệt — khoản vay vào sổ + ghi vào phiếu' : '✅ Đã duyệt — khoản vay đã vào sổ'); }
   catch(e){ showToast('❌ Không duyệt được: '+(e.code||e.message||'')); }
 }
 async function bkReject(id){
@@ -17412,6 +17437,7 @@ function bkEdit(id){
   const g=x=>document.getElementById(x);
   g('loan-inp-amount').value=Number(L.amount||0).toLocaleString('vi-VN'); g('loan-inp-desc').value=L.desc||''; g('loan-inp-date').value=L.date||''; g('loan-inp-due').value=L.due||''; g('loan-inp-rate').value=L.rate?String(L.rate):'';
   const b=g('loan-inp-bank'); if(b){ if([...b.options].some(o=>o.value===L.lenderName)) b.value=L.lenderName; else { b.value='__khac'; g('loan-inp-name').value=L.lenderName||''; } _loanBankUi(); }
+  if(L.direct){ const c=g('loan-inp-direct'); if(c){ c.checked=true; const box=g('loan-alloc-rows'); if(box) box.innerHTML=''; _allocArr(L).forEach(a=>loanAllocAdd(a.kind==='acct'?'acct':'prop', a)); _loanDirectUi(); } }   // v126
   if(!L.old){ if(CASH_ACCT[L.acct]) g('loan-inp-acct').value=L.acct; if(+L.fee>0){ g('loan-inp-ktfee').value=Number(L.fee).toLocaleString('vi-VN'); if(CASH_ACCT[L.feeAcct]) g('loan-inp-ktfeeacct').value=L.feeAcct; } }
 }
 
@@ -18070,7 +18096,7 @@ function updateCashBadge(){
         <button type="button" onclick="loanAllocAddSalary()" title="Kê một lúc mọi phiếu Lương và NC đã duyệt còn phải chuyển" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:12px;font-weight:700;cursor:pointer">➕ Lương và NC cả đợt</button>
       </div>
       <div id="loan-alloc-sum" style="font-size:12px;font-weight:700;margin-top:8px"></div>
-      <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #cbd5e1">
+      <div id="loan-dfee-wrap" style="margin-top:10px;padding-top:8px;border-top:1px dashed #cbd5e1">
         <div style="font-size:12.5px;font-weight:800">🏦 Phí giải ngân (ngân hàng thu riêng, ngoài khoản vay)</div>
         <div style="display:flex;gap:8px;margin-top:6px">
           <input class="form-input" id="loan-inp-fee" type="text" inputmode="numeric" placeholder="0" oninput="fmtAmountInput(this)" style="flex:1;margin:0">
