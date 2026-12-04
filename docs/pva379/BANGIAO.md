@@ -55,7 +55,15 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
-## v125 (D 04/12/2026 "Mục ngân hàng cho vay có thể gõ thêm ngân hàng khác nhé? Hiện đang ko gõ được")
+## v126 (D 04/12/2026 "Ví dụ vay 1 tỷ, chi cho cty A theo phiếu đề xuất của Trang, chi lương B theo phiếu Hằng, số còn lại rút TM về Trang" — "kế toán ngân hàng hoặc Hiền đều ghi được"; "chuyển sang THHD hoặc 379 đều thao tác được")
+- Giải ngân thẳng (v32) trước chỉ thủ quỹ / GĐ thấy. Nay kế toán NH khai được trong đề nghị vay mới: tích "Giải ngân thẳng", kê dòng Trả phiếu (phiếu chi / P.KH / Lương và NC ĐÃ DUYỆT còn phải chuyển) + dòng Về TK (TK bất kỳ công ty: 379, PVA, 279, THHD, Tiền mặt); tổng = số vay. Phí GN vẫn ở ô phí riêng của kế toán (`loan-ktfee-wrap`; ô phí trong khung phân bổ `#loan-dfee-wrap` ẩn với kế toán NH).
+- `bankReq/<id>/loan` thêm `direct:true` + `alloc[]` (luật: không kèm old / acct; dòng prop có pid, dòng acct có acct tồn tại).
+- `bkApproveLoan`: đề nghị giải ngân thẳng chỉ GĐ (Hiền, `_isTreasurer()`) duyệt — CT bấm thì báo; kiểm lại từng phiếu theo số còn phải chuyển HIỆN TẠI (đã chuyển bớt thì chặn, bảo từ chối để kế toán khai lại); duyệt = ghi khoản vay `direct` + `alloc` (kt = người khai) + phí GN, rồi `_loanApplyDirect` ghi lần chuyển "từ khoản vay" vào phiếu (lỗi thì nút "Ghi lại vào phiếu" trên thẻ vay).
+- `bkEdit` hiện lại các dòng phân bổ; thẻ đề nghị có dòng "🔀 Giải ngân thẳng" (`_bkAllocTxt`).
+- Lưu ý chưa làm: vay đứng tên một công ty mà tiền về TK công ty khác → app không ghi công nợ nội bộ giữa 2 công ty.
+- Thử: `smoke89.js` 14 mục đúng, `smoke89b.js` (phiếu đã chuyển bớt → chặn duyệt). `smoke17.js` (v32) chỉ sai 3 mục cũ có sẵn trên bản trước (phiên bản, thẻ v122, xoá v51).
+
+ "Mục ngân hàng cho vay có thể gõ thêm ngân hàng khác nhé? Hiện đang ko gõ được")
 - Nguyên nhân: ô "Ngân hàng cho vay" từ 8 dòng trở lên mở hộp gõ tìm (v52 `_cbxOpen`); gõ tên NH chưa có → "Không thấy", mục "Ngân hàng khác (gõ tên)…" bị lọc mất nên không tới được ô gõ tên.
 - Sửa `_cbxOpen`: ô có mục `__khac` thì mục đó LUÔN hiện cuối danh sách; ô có `data-other="<id ô chữ>"` mà người dùng đã gõ → dòng "➕ Dùng tên “…” (ngân hàng khác)": chọn = chọn `__khac` + điền chữ vừa gõ vào ô chữ + đặt con trỏ ở đó (Enter khi không khớp NH nào cũng chọn dòng này).
 - Gắn `data-other`: `#loan-inp-bank` → `#loan-inp-name` (form vay / đề nghị NH của kế toán NH), `#bl-bank-sel` → `#bl-bank` (Bảo lãnh). `_loanBankUi(1)` khi đổi ô: chọn NH khác thì con trỏ vào ô tên.
