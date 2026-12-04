@@ -55,6 +55,13 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v124 (D 04/12/2026 "trên mục bảo lãnh, khi chưa duyệt thì bảo lãnh được sửa, nhưng chỗ phí không sửa được, như vậy phải làm lại rất mất công")
+
+- Hộp Sửa BL chưa duyệt (`openBlModal`, từ v94 BL đã duyệt không mở được nên hộp luôn ở chế độ chưa duyệt): các dòng **phí theo kỳ** (`fees[]`) và **gia hạn** (`ext[]`) đã nhập hiện thành ô sửa được (`_blFeeAdd(pre)` / `_blExtAdd(pre)` điền sẵn ngày, số tiền, TK; giữ `ts` / `by` / `byName` qua `data-*`), sửa số / ngày hoặc ✕ bỏ dòng. Dòng đã thành phiếu (`pid` / `feeId` — phiếu đã duyệt được giữ khi "↩ Bỏ duyệt") hiện 🔒, không sửa.
+- Ô Ngày hết hạn hiện ngày GỐC (`ext[0].from`) khi BL có gia hạn, để gia hạn sửa lại không bị chặn "phải sau ngày hết hạn"; lưu xong ngày hết hạn = lần gia hạn cuối như cũ. Bỏ hết gia hạn → `ext` xoá, hết hạn về ngày gốc.
+- `saveBl`: `fees` = dòng có phiếu (giữ nguyên) + các ô trên form; `ext` = dòng có phiếu + các ô trên form (from tính lại nối tiếp); rỗng thì xoá trường. Phí ban đầu (`fee`) khoá khi đã có `feePid` / `feeId` (phiếu đã duyệt giữ lại khi bỏ duyệt).
+- Không đổi luật. Thử: `smoke87.js` 7 OK (KT sửa phí kỳ / thêm kỳ / bỏ gia hạn / sửa phí ban đầu → GĐ duyệt ra phiếu đúng số mới → bỏ duyệt khi 1 phiếu phí đã duyệt → dòng đó khoá, dòng khác sửa được). `smoke81` chỉ sai mục số phiên bản cũ.
+
 ## v123 (D 04/12/2026 "sửa chữ viettin sai chính tả và gộp cho mình")
 
 - `_bankNameFix()` (gọi đầu `renderLoanList`): máy CT / GĐ (`_isApprover()`, luật cho sửa ô `bank`) mở tab Vay → mọi khoản `cashflow` type `bankpay` có tên ngân hàng (bỏ dấu, bỏ khoảng trắng, chữ thường) khớp khoá trong `_BANK_NAME_FIX` (`{viettin:'Vietin'}`) được ghi lại tên đúng trong một lần `update`, đẩy lại Google Sheet (`syncCashToSheet`), báo toast. Không còn khoản sai thì không làm gì (không cần cờ). Thêm cặp sửa khác thì thêm vào `_BANK_NAME_FIX`.
