@@ -55,6 +55,14 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v121 (D 04/12/2026 "giao diện ko ổn. Bấm vào vay chia luôn 2 mục vay NH và vay Cá nhân… vay cá nhân cũng có ghi có khoản vay và ghi nợ tồn đọng, xong thống kê cũng chia 2 mục")
+
+- Tab Vay: trên cùng 2 nút to `#loan-side-sw` 🏦 Ngân hàng / 👤 Cá nhân, ngay dưới là thanh nút thêm `#loan-add-bar` (`_loanAddBarHtml()`), rồi ô tìm. Bỏ thẻ tiêu đề cũ + 4 nút khai trong khung kế toán NH (đã chuyển lên thanh).
+- Bên Ngân hàng: nút "➕ Thêm khoản ngân hàng" (`openNhAddMenu()`) → bảng chọn. GĐ / CT: Khoản vay mới · Khoản vay cũ · Phí NH (`openBankPayModal('laiphi')`) · Lãi vay (`pickLoanForLai()` chọn khoản rồi ➕ Lãi kỳ) · Chi phí khác (`openBankPayModal('khac')`) · Trả gốc khoản ngoài sổ (`openBankPayModal('goc')`). KT NH ("Khai khoản ngân hàng (GĐ duyệt)"): vay mới / vay cũ / phí / lãi / trả gốc / chi phí khác / bảng kê nhiều dòng / đề nghị bù — đều đi bankReq / bankBu như v120. Thủ quỹ bên NH không có nút thêm.
+- Bên Cá nhân (`_cashWriter()`): "Ghi khoản vay cá nhân" (`loanAdd('cn',false)`) và "Ghi nợ tồn đọng cũ" (`loanAdd('cn',true)`). `loanAdd` đặt `_loanFixSide` → `openLoanModal` khoá loại người cho vay + cờ cũ (ẩn 2 ô đó, tiêu đề hộp theo loại), `loan-modal-overlay.dataset.fix`.
+- `BANKPAY_KIND.khac` 'Chi phí khác NH' (hộp bankpay nhận kind khac). Tổng quan: dòng phụ "Còn nợ vay" chia Ngân hàng / Cá nhân (`_noVaySplitTxt()`); bảng tổng đầu mục tab Vay vẫn tách 2 phần như v110.
+- Không đổi luật, không đổi dữ liệu. Thử: `smoke84.js` (13 OK).
+
 ## v120 (D 04/12/2026 "kt ngân hàng tạo và có thể tự đề xuất… bảng kê… khi chưa duyệt sửa thoải mái, duyệt rồi phải duyệt sửa… thủ quỹ chi trả cá nhân, nợ ngân hàng do kt ngân hàng làm") — đợt 2/2
 - **Nhánh đề nghị `pva379/bankReq/<id>`** (chưa đụng sổ quỹ): kind `loan` (`loan{amount, desc, date, due, lenderName, rate, old, acct, fee, feeAcct}`) hoặc `ke` (bảng kê `lines/<i>{date, acct, kind lai|goc|phi|khac, loanId, ky, amount, note}`; lãi / gốc bắt buộc khế ước, lãi bắt buộc tháng). Kế toán NH tạo / sửa / huỷ đề nghị CỦA MÌNH khi chưa có `ok`; GĐ / CT ghi `ok {by, name, ts, cf, off}` hoặc `rej {…, note}`. Bị từ chối: kế toán NH sửa gửi lại (mất `rej`) hoặc huỷ.
 - **GĐ duyệt = máy GĐ ghi khoản thật** vào `cashflow` với `kt` = uid kế toán NH, `ktName`, `okH` = GĐ, `byName` = tên kế toán NH:
