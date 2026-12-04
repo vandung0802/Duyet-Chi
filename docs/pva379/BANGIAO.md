@@ -55,6 +55,17 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v122 (D 04/12/2026 "giao diện hiện trên đth khi màn hình nhỏ đang rối quá… có đưa nút xoá, Phan Thu Trang không cần hiện, cho gọn" + "khi đã bấm vào vay thì toàn bộ phần trên (tổng quan…) không hiện ra nữa, muốn quay ra thì bấm nút back" + "chỗ này [Phí và lãi NH] nhìn khiếp quá")
+
+- Chỉ đổi hiển thị, không đổi luật / dữ liệu.
+- Vào tab Vay → ẩn khung đầu trang Cân đối `#cash-head` (tiêu đề + hàng tab con) trong `_cashTabApply` (thân cũ của `setCashTab`; `setCashTab` vẫn là hàm được `_navTabWrap` bọc nên nút ← về tab trước). Vào lại trang Cân đối từ thanh dưới (`showPage('cash')` không phải lúc `_navRestoring`) mà đang ở Vay → về Tổng quan (hoặc Tạm ứng nếu không xem được Tổng quan), gọi thẳng `_cashTabApply` để không thêm bước ←.
+- Khung tổng đầu mục (`_loanSplitHtml(list, old)`): bỏ bảng nhiều cột → lưới 2 cột Đã vay (nợ cũ: Nợ ghi nhận) / Đã trả gốc / Lãi đã trả / Lãi còn nợ (2 ô lãi chỉ khi có). Tổng + số khoản đầu mục tính theo chữ tìm (`qLoans`, `qOld`), KHÔNG theo ô lọc tình trạng. Bỏ dòng "Tổng: … Còn nợ" (`#loan-sum` / `#oldloan-sum` chỉ còn ghi chú NH trả thẳng / trả nợ chờ duyệt).
+- Ô lọc mặc định "Còn nợ" (khoản trả hết ẩn, chọn "Tất cả" để xem). Ô tìm chữ gợi ý ngắn.
+- Thẻ khoản vay (`_loanCardHtml`): dòng 1 tên người / NH cho vay (`lenderName`, không có thì nội dung) + còn nợ; dòng 2 nội dung · ngày dd/mm/yy (`_dmy2`) · lãi suất · TK; đã trả một phần thì "đã trả gốc x / y" + thanh xanh; nút Trả nợ · Lãi kỳ (KT NH: Trả lãi · Trả gốc · Đề nghị bù) · ⋯. ⋯ (`loanMoreToggle`, nhớ mở trong `_loanMoreOpen`) chứa Đổi TK / Sửa / Xoá. Không hiện người ghi. Lịch sử trả đã xong gói vào `<details>` "Lịch sử trả (n)"; trả nợ đang chờ duyệt / có đề nghị sửa, xoá vẫn hiện ngoài.
+- Bên Cá nhân 1 nút "➕ Thêm khoản vay cá nhân" → `openCnAddMenu()` chọn Khoản vay mới / Nợ tồn đọng cũ (`loanAdd`). Mục nợ cũ bên cá nhân đổi tên "📜 Nợ tồn đọng cũ (cá nhân)".
+- Phí và lãi NH: bỏ câu giải thích + dòng "Lãi đã trả theo khế ước" riêng + chuỗi từng NH dài; khung tổng lưới Số lần / Phí + lãi / Trả gốc (khi có) / Lãi theo khế ước (khi có) + `<details>` "Theo ngân hàng (n)" (gộp tên khác hoa / thường bằng `_mnNorm`). Thẻ phí + Chi phí khác NH dùng `_cfCardHtml` (tên + số tiền, dòng phụ `_cfSub` loại · ngày · TK, ⋯ chứa đổi TK / sửa / xoá, không người ghi).
+- Thử: `smoke85.js` 25 OK (màn 375px, không tràn ngang). `smoke83` còn 1 mục cũ (4 nút panel KT NH — đã chuyển lên thanh từ v121), `smoke84` mục chữ nút Cá nhân cũ — đúng thiết kế mới.
+
 ## v121 (D 04/12/2026 "giao diện ko ổn. Bấm vào vay chia luôn 2 mục vay NH và vay Cá nhân… vay cá nhân cũng có ghi có khoản vay và ghi nợ tồn đọng, xong thống kê cũng chia 2 mục")
 
 - Tab Vay: trên cùng 2 nút to `#loan-side-sw` 🏦 Ngân hàng / 👤 Cá nhân, ngay dưới là thanh nút thêm `#loan-add-bar` (`_loanAddBarHtml()`), rồi ô tìm. Bỏ thẻ tiêu đề cũ + 4 nút khai trong khung kế toán NH (đã chuyển lên thanh).
