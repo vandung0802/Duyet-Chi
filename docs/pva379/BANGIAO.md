@@ -55,7 +55,14 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
-## v127 (D 05/12/2026 "các bảo lãnh thanh toán có tên công trình, thì giá trị hạch toán vào chi phí công trình luôn" — chốt: "A, tính đủ thành nợ treo, tổng chi phí vẫn có số đó, trả bảo lãnh thì hết nợ treo thành khoản chi chính thức. Ra cả cân đối, báo cáo, phần xuất")
+## v128 (D 05/12/2026 "các phần chú thích ở đầu các mục bỏ hết đi, hướng dẫn cho từng mục cho hết vào cài đặt cho các trang gọn gàng" + "Phần thu đang hiện ra 1 bảng nguyên như bên tab tổng quan, phần thu chỉ hiện khoản thu thôi")
+- Bỏ chú thích đầu trang / đầu tab: Cân đối (khung đầu `.tab-desc`, Thu, Ký quỹ, Chi riêng, Tạm ứng, Sổ quỹ), Lương và NC (đầu trang + DS nhân viên), Vật tư (đầu trang + Danh sách + Luân chuyển), Bảo lãnh, Hợp đồng, Sổ thu chi CB, Báo cáo → Công trình (dòng mở đầu) / Người nhận (chỉ còn dòng "Đang lọc …" khi có lọc), P.KH → Thống kê (mẹo chạm 2 lần), chân trang Tổng quan ("Số ghi đủ đơn vị đồng…"), chú thích dưới bảng Theo công trình.
+- Tất cả chuyển vào Cài đặt → thẻ mới `#guide-card` "📚 Hướng dẫn từng mục" (7 mục bấm xổ: Cân đối, Lương và NC, Vật tư, Báo cáo, Bảo lãnh, Hợp đồng, Sổ thu chi CB), ngay dưới "Hướng dẫn nhanh".
+- GIỮ: gợi ý dưới từng ô nhập trong form (Đề xuất, hộp thoại), chữ nhỏ giải thích từng con số ở Tổng quan, phần giải thích trong các thẻ của Cài đặt.
+- Tab Thu: bỏ bảng Theo công trình (`renderCashInSrc`), chỉ còn Tổng đã thu + theo nguồn + danh sách khoản thu; bảng vẫn ở Tổng quan và Báo cáo → Công trình.
+- Thử: soát chữ nhỏ đầu trang mọi trang / tab bằng máy giả lập (`scan-notes.js`), cân thẻ div từng trang khớp bản trước, `shot128.js` 4 mục đúng, `smoke90.js` (v127) đúng trừ dòng số phiên bản.
+
+ "các bảo lãnh thanh toán có tên công trình, thì giá trị hạch toán vào chi phí công trình luôn" — chốt: "A, tính đủ thành nợ treo, tổng chi phí vẫn có số đó, trả bảo lãnh thì hết nợ treo thành khoản chi chính thức. Ra cả cân đối, báo cáo, phần xuất")
 - Nền đã có từ v69: nợ treo BL TT (+ thuê máy v74) theo công trình = `_blDebt` (giá trị − giảm trừ − đã chuyển theo phiếu gắn `blId`), cột Nợ treo + Tổng chi phí (= Đã chi + Nợ treo) trong `_siteTableHtml` (dùng chung Cân đối và Báo cáo → Công trình).
 - v127: cột "Thu − chi" khi có nợ treo đổi thành "Thu − tổng chi phí" (= thu − đã chi − nợ treo; chạm ô xem thu − đã chi tiền thật), cả dòng TỔNG; chú thích dưới bảng viết lại.
 - Excel từng công trình (`_siteRows` / `exportSiteExcel`): thêm dòng "NỢ THUÊ MÁY TREO" (cho khớp cột Nợ treo), dòng tổng "NỢ TREO (BL TT + thuê máy)", thêm dòng "THU − TỔNG CHI PHÍ".
