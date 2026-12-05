@@ -55,6 +55,11 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v133 (D 05/12/2026 "vào sổ quỹ, bấm vào 1 khoản chi trong ngân hàng vẫn chưa nhảy về khoản gốc được")
+- Dòng sổ quỹ sinh từ phiếu thay dấu 📄 bằng nút **📄 Phiếu** (`_cbPidBtn`) — BẤM 1 LẦN là mở phiếu gốc (`_ddOpenPid`), không phụ thuộc chạm 2 lần (có máy / trình duyệt nuốt mất chạm 2 lần, hoặc người dùng chỉ bấm 1 lần). Chạm 2 lần vào dòng vẫn giữ. Đầu danh sách xổ từng TK có dòng hướng dẫn khi có dòng gắn phiếu.
+- Chưa rõ nguyên nhân cụ thể trên máy D [chưa tái hiện được trên máy giả lập — ở đó chạm 2 lần chạy đúng]. Dòng KHÔNG sinh từ phiếu (phí / lãi NH ghi thẳng sổ quỹ, vay, thu, chuyển nội bộ) vẫn không có nút vì không có phiếu gốc.
+- Thử: `smoke95` (17 mục).
+
 ## v132 (D 05/12/2026 "nhấp 2 lần vào 1 khoản nó nhảy về đề xuất gốc" + "trong phần vay mỗi mục bấm vào ra bảng thống kê… gom theo ngân hàng, sắp mới → cũ… bảng kê và các phiếu cũng gom theo từng ngân hàng, bấm vào sẽ ra chi tiết")
 - **Sổ quỹ**: `cashBookRows()` gắn `pid` cho dòng sinh từ phiếu (lần chuyển, hoàn ứng / nộp lại tạm ứng) và khoản sổ quỹ có `fromProposal`. Dòng có pid (và người xem được phiếu, `_cbPidOk`) hiện 📄 + `class="dd-row" data-pid` (`_cbPidA`) ở cả danh sách xổ từng TK (`_bookAcctDetail`) lẫn bảng dưới → chạm 2 lần = bộ bắt chạm v129 → `_ddOpenPid` mở phiếu gốc.
 - **Tab Vay — bảng kê** đầu mỗi mục (Vay mới, Vay cũ / nợ tồn đọng, Phí và lãi NH, Phí bảo lãnh, Chi phí khác NH): `_keTableHtml(k, cols, rows, group)` kiểu Excel (`.xl-tbl`), xếp MỚI → CŨ, dòng TỔNG. MỞ SẴN; bấm tiêu đề "📋 Bảng kê" thu lại (`keToggle`, nhớ máy `pv_keclosed`). Cột khoản vay: Ngày · nội dung / (Cá nhân: Người cho vay) / Số vay / Đã trả gốc / Còn nợ gốc / Lãi còn nợ (ẩn nếu 0) / Hạn trả. Mục phí: Đã chi (khoản sổ quỹ + phần phiếu đã chuyển) / Chờ chi (phiếu duyệt chưa chuyển, ẩn nếu 0).

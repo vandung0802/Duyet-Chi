@@ -2134,7 +2134,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261205-v132';
+const APP_VERSION = '20261205-v133';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -16697,6 +16697,8 @@ let _bookOpen = '', _bookLim = 40;   // v54: tài khoản đang xổ chi tiết 
 function toggleBookAcct(a){ _bookOpen = (_bookOpen===a) ? '' : a; _bookLim = 40; renderCashBook(); }
 // v132 (D 05/12 "nhấp 2 lần vào 1 khoản nó nhảy về đề xuất gốc"): dòng sổ quỹ sinh từ phiếu có 📄 — chạm 2 lần mở phiếu (dùng bộ bắt chạm v129)
 function _cbPidOk(r){ if(!r || !r.pid) return false; const p=(proposals||[]).find(x=>String(x.id)===String(r.pid)); return !!p && (typeof _canSeeP!=='function' || _canSeeP(p)); }
+// v133 (D 05/12 "bấm vào 1 khoản chi vẫn chưa nhảy về khoản gốc"): thêm nút 📄 Phiếu bấm 1 lần — không phụ thuộc chạm 2 lần (máy / trình duyệt có thể nuốt mất)
+function _cbPidBtn(r){ return `<button type="button" onclick="event.stopPropagation();_ddOpenPid('${sid(r.pid)}')" style="border:1px solid #fdba74;background:#fff7ed;color:#c2410c;border-radius:6px;font-size:11px;font-weight:800;padding:2px 7px;margin:0 5px 2px 0;cursor:pointer;vertical-align:baseline">📄 Phiếu</button>`; }
 function _cbPidA(r){ return _cbPidOk(r) ? ` class="dd-row" data-pid="${esc(r.pid)}" title="Chạm 2 lần để mở phiếu gốc"` : ''; }
 function _bookAcctDetail(a){
   const rows = cashBookRows().filter(r=>r.acct===a);
@@ -16704,9 +16706,10 @@ function _bookAcctDetail(a){
   if(!rows.length) return `<div style="margin:4px 2px 2px;padding:10px;border-radius:8px;background:#f8fafc;font-size:12px;color:var(--text-sub);text-align:center">Chưa có giao dịch nào</div>`;
   const list = rows.slice().reverse(), more = list.length - _bookLim;
   return `<div onclick="event.stopPropagation()" style="margin:4px 0 2px;border:1px solid var(--gray-border);border-radius:8px;overflow:hidden">
+    ${list.some(_cbPidOk)?'<div style="padding:5px 8px;font-size:11px;color:var(--text-sub);background:#fffbeb">Bấm <b style="color:#c2410c">📄 Phiếu</b> (hoặc chạm 2 lần vào dòng) để mở phiếu gốc</div>':''}
     <table style="width:100%;border-collapse:collapse">${list.slice(0,_bookLim).map(r=>`<tr${_cbPidA(r)} style="border-bottom:1px solid #f1f5f9">
       <td style="padding:6px 5px;font-size:10.5px;color:var(--text-sub);white-space:nowrap;vertical-align:top">${esc(r.date||'')}</td>
-      <td style="padding:6px 5px;font-size:12px;word-break:break-word">${_cbPidOk(r)?'📄 ':''}${esc(r.desc)}${r.tag?`<div style="font-size:10px;color:var(--text-sub)">${esc(r.tag)}</div>`:''}</td>
+      <td style="padding:6px 5px;font-size:12px;word-break:break-word">${_cbPidOk(r)?_cbPidBtn(r):''}${esc(r.desc)}${r.tag?`<div style="font-size:10px;color:var(--text-sub)">${esc(r.tag)}</div>`:''}</td>
       <td style="padding:6px 5px;text-align:right;font-size:12px;font-weight:800;color:${r.kind==='in'?'#047857':'#b91c1c'};white-space:nowrap;vertical-align:top">${r.kind==='in'?'+':'−'}${fmtVND(r.amount)}</td>
       <td style="padding:6px 5px;text-align:right;font-size:11.5px;font-weight:700;color:${r.bal<0?'#b91c1c':'var(--text)'};white-space:nowrap;vertical-align:top">${fmtVND(r.bal)}</td></tr>`).join('')}</table>
     ${more>0?`<div style="text-align:center;padding:7px"><button onclick="event.stopPropagation();_bookLim+=60;renderCashBook()" style="border:1px solid #d1d5db;background:#fff;border-radius:8px;font-size:12px;font-weight:700;padding:5px 12px;cursor:pointer">Xem thêm ${more} dòng cũ hơn</button></div>`:''}
@@ -16752,7 +16755,7 @@ function renderCashBook(){
   }
   const body = rows.slice().reverse().map(r=>`<tr${_cbPidA(r)} style="border-bottom:1px solid var(--gray-border)">
     <td style="padding:7px 6px;font-size:11px;color:var(--text-sub);white-space:nowrap">${esc(r.date||'')}</td>
-    <td style="padding:7px 6px;font-size:12px;word-break:break-word">${_cbPidOk(r)?'📄 ':''}${esc(r.desc)}${r.tag?`<div style="font-size:10px;color:var(--text-sub)">${esc(r.tag)}${r.xid&&canChangeAcct()?` <button onclick="changeCashAcct('${sid(r.xid)}','${r.kind==='out'?'from':'to'}')" style="font-size:10px;padding:0 6px;border-radius:6px;border:1px solid #d1d5db;background:#fff;cursor:pointer">✎ đổi</button>`:''}${r.xid&&_cashWriter()?` <button onclick="openCashEdit('${sid(r.xid)}')" style="font-size:10px;padding:0 6px;border-radius:6px;border:1px solid #d1d5db;background:#fff;cursor:pointer">✏️ sửa</button>`:''}${r.xid&&_cashWriter()?` <button onclick="${_isApprover()?'deleteCashRec':'requestCashDelete'}('${sid(r.xid)}')" style="font-size:10px;padding:0 6px;border-radius:6px;border:1px solid #fecaca;background:#fff;color:#b91c1c;cursor:pointer">🗑 ${_isApprover()?'xoá':'đề nghị xoá'}</button>`:''}${r.xid&&cashflow.find(x=>x.id===r.xid)&&(cashDelReq(cashflow.find(x=>x.id===r.xid))||cashEditReq(cashflow.find(x=>x.id===r.xid)))?`<div style="font-size:10px;color:#b45309;font-weight:700">⏳ đang có đề nghị sửa / xoá — xem Tổng quan</div>`:''}</div>`:''}${(one||_bookAcct)?'':`<div style="font-size:10px;font-weight:700;color:${CASH_ACCT[r.acct].color}">${CASH_ACCT[r.acct].short}</div>`}</td>
+    <td style="padding:7px 6px;font-size:12px;word-break:break-word">${_cbPidOk(r)?_cbPidBtn(r):''}${esc(r.desc)}${r.tag?`<div style="font-size:10px;color:var(--text-sub)">${esc(r.tag)}${r.xid&&canChangeAcct()?` <button onclick="changeCashAcct('${sid(r.xid)}','${r.kind==='out'?'from':'to'}')" style="font-size:10px;padding:0 6px;border-radius:6px;border:1px solid #d1d5db;background:#fff;cursor:pointer">✎ đổi</button>`:''}${r.xid&&_cashWriter()?` <button onclick="openCashEdit('${sid(r.xid)}')" style="font-size:10px;padding:0 6px;border-radius:6px;border:1px solid #d1d5db;background:#fff;cursor:pointer">✏️ sửa</button>`:''}${r.xid&&_cashWriter()?` <button onclick="${_isApprover()?'deleteCashRec':'requestCashDelete'}('${sid(r.xid)}')" style="font-size:10px;padding:0 6px;border-radius:6px;border:1px solid #fecaca;background:#fff;color:#b91c1c;cursor:pointer">🗑 ${_isApprover()?'xoá':'đề nghị xoá'}</button>`:''}${r.xid&&cashflow.find(x=>x.id===r.xid)&&(cashDelReq(cashflow.find(x=>x.id===r.xid))||cashEditReq(cashflow.find(x=>x.id===r.xid)))?`<div style="font-size:10px;color:#b45309;font-weight:700">⏳ đang có đề nghị sửa / xoá — xem Tổng quan</div>`:''}</div>`:''}${(one||_bookAcct)?'':`<div style="font-size:10px;font-weight:700;color:${CASH_ACCT[r.acct].color}">${CASH_ACCT[r.acct].short}</div>`}</td>
     <td style="padding:7px 6px;text-align:right;font-size:12px;font-weight:800;color:${r.kind==='in'?'#047857':'#b91c1c'};white-space:nowrap;word-break:normal">${r.kind==='in'?'+':'−'}${fmtVND(r.amount)}</td>
     <td style="padding:7px 6px;text-align:right;font-size:12px;font-weight:700;color:${r.bal<0?'#b91c1c':'var(--text)'};white-space:nowrap;word-break:normal">${fmtVND(r.bal)}</td>
   </tr>`).join('');
