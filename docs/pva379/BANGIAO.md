@@ -55,6 +55,10 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## Tác vụ cấp quyền kế toán ngân hàng (D 05/12/2026 "gán quyền ngân hàng cho …")
+- `cap-quyen-nganhang-pva379.yml` (gõ `NH`) + `scripts/cap-quyen-nganhang-pva379.js`: bật `userRoles/<uid>/bankKT` cho đúng 1 tài khoản (so mã băm TỪ CUỐI của tên, giữ dấu; khớp ≠ 1 thì bỏ qua). Quyền NH chỉ chạy khi có vai Kế toán (`_isBankKT` = bankKT && `_isKT()`) → tài khoản đang Thành viên được thêm `role2 = 'ketoan'`; thủ quỹ / GĐ / CT / CB CT bỏ qua. Chỉ ghi bankKT / role2, nhật ký chỉ in số lượng.
+- Người được cấp phải tải lại app (cờ bankKT đọc lúc đăng nhập). Về sau CT bật / tắt ở Cài đặt → ô "🏦 Phụ trách ngân hàng" (chỉ hiện ở tài khoản có vai Kế toán).
+
 ## v129 (D 05/12/2026 "nhấp 2 lần vào số nào sẽ xổ toàn bộ chi tiết của số đó" + "ở tab thu vẫn có bảng nhưng chỉ hiện khoản thu")
 - Bảng Theo công trình (Cân đối → Tổng quan, Tổng quan KT NH, Báo cáo → Công trình): mỗi ô số có `data-dds` (công trình, `*` = dòng TỔNG) + `data-ddc` (thu / chi / no / tcp / diff / kq / all = ô tên). Chạm 2 lần (điện thoại 2 chạm < 350 ms, máy tính dblclick, chặn chạy 2 lần trong 700 ms) → `openSiteDetail(site, col)` mở hộp `#dd-modal`: từng khoản, mới nhất trên, dòng cộng từng phần.
 - `_ddItems(site)` dựng danh sách ĐÚNG theo `cashBySite`: thu (cashflow in), đã chi (từng lần chuyển phiếu, trừ kyquy / tracoc / ứng CB CT kỳ đã chốt; cộng phân bổ chốt sổ CB CT + dòng CB CT đang giữ − ktthu), ký quỹ còn treo, nợ treo (BL TT `_blDebt` + thuê máy `_tbRentDebt`). Cộng lại lệch số trong ô → dòng đỏ "lệch … — báo CT kiểm tra".
