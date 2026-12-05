@@ -274,6 +274,7 @@ body.kb-open .bottom-nav{display:none}   /* v72: đang gõ ô nhập trên đi�
 .xl-tbl th,.xl-tbl td{border:1px solid #d9dee5 !important;padding:5px 7px !important;white-space:nowrap;vertical-align:middle}
 .xl-tbl thead th{background:#eef2f6 !important;font-weight:800;font-size:11px}
 .xl-tbl th:first-child,.xl-tbl td:first-child{position:sticky;left:0;z-index:1;background:#fff;text-align:left;white-space:normal;min-width:112px;max-width:150px;line-height:1.3;box-shadow:1px 0 0 #cbd5e1}
+.dd-c{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}.dd-row{padding:7px 8px;border-bottom:1px solid #f1f5f9;touch-action:manipulation}.dd-row[data-pid]:active{background:#fff7ed}   /* v129: ô số chạm 2 lần xem chi tiết */
 .xl-tbl thead th:first-child{background:#eef2f6 !important;z-index:2}
 .xl-tbl tr.xl-sec td{position:static;background:#f8fafc;max-width:none;box-shadow:none}
 .xl-tbl tr.xl-sec td>span{position:sticky;left:8px;display:inline-block}
@@ -2133,7 +2134,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261205-v128';
+const APP_VERSION = '20261205-v129';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -15465,15 +15466,102 @@ function _siteTableHtml(opts){
   const R = 'padding:6px 4px;text-align:right;white-space:nowrap;border-bottom:1px solid #f1f5f9';
   const tot = ks.reduce((a,k)=>({thu:a.thu+M[k].thu, chi:a.chi+M[k].chi, kq:a.kq+M[k].kq, blno:a.blno+(M[k].blno||0)}), {thu:0,chi:0,kq:0,blno:0});
   const noTh = hasNo ? '<th style="padding:6px 4px;text-align:right" title="Giá trị còn lại của bảo lãnh thanh toán (cả tín chấp) — nợ nhà cung cấp chưa trả">Nợ treo (BL TT, thuê máy)</th><th style="padding:6px 4px;text-align:right">Tổng chi phí</th>' : '';
-  const noTd = (o, R2, bold) => hasNo ? `<td style="${R2};color:#4338ca${bold?';font-weight:900':''}" title="${fmtVND(o.blno||0)}">${o.blno?fmtVND(o.blno):'—'}</td><td style="${R2};font-weight:${bold?900:800}" title="Đã chi + nợ NCC treo">${fmtVND(o.chi+(o.blno||0))}</td>` : '';
+  const noTd = (o, R2, bold, k) => hasNo ? `<td${_ddA(k,'no')} style="${R2};color:#4338ca${bold?';font-weight:900':''}" title="${fmtVND(o.blno||0)}">${o.blno?fmtVND(o.blno):'—'}</td><td${_ddA(k,'tcp')} style="${R2};font-weight:${bold?900:800}" title="Đã chi + nợ NCC treo">${fmtVND(o.chi+(o.blno||0))}</td>` : '';
   return `<div style="margin-top:12px"><div style="font-size:12px;font-weight:800;color:var(--text);margin:0 2px 4px">🏗 Theo công trình</div>
     <div class="xl-wrap"><table class="xl-tbl">
       <thead><tr style="background:var(--gray-light)"><th style="padding:6px 4px;text-align:left">Công trình</th><th style="padding:6px 4px;text-align:right">Thu về</th><th style="padding:6px 4px;text-align:right">Đã chi</th>${noTh}<th style="padding:6px 4px;text-align:right">${hasNo?'Thu − tổng chi phí':'Thu − chi'}</th><th style="padding:6px 4px;text-align:right">Ký quỹ treo</th></tr></thead>
-      <tbody>${ks.map(k=>{ const o=M[k], d=o.thu-o.chi-(hasNo?(o.blno||0):0); return `<tr><td style="padding:6px 4px;font-weight:700;word-break:break-word;border-bottom:1px solid #f1f5f9">${k===KT_HOLD_KEY?'<i style="color:#c2410c">👷 CB CT đang giữ (đã chốt, chưa quyết)</i>':k?esc(k):'<i style="color:var(--text-sub)">Chung công ty</i>'}</td><td style="${R};color:#047857" title="${fmtVND(o.thu)}">${o.thu?fmtVND(o.thu):'—'}</td><td style="${R};color:#b91c1c" title="${fmtVND(o.chi)}">${o.chi?fmtVND(o.chi):'—'}</td>${noTd(o,R)}<td style="${R};font-weight:800;color:${d<0?'#b91c1c':'#047857'}" title="${hasNo?'Thu − đã chi (tiền thật): '+fmtVND(o.thu-o.chi):fmtVND(d)}">${fmtVND(d)}</td><td style="${R};color:#b45309" title="${fmtVND(o.kq)}">${o.kq?fmtVND(o.kq):'—'}</td></tr>`; }).join('')}
-      ${showTot ? `<tr style="background:#f8fafc;font-weight:900"><td style="padding:6px 4px">TỔNG</td><td style="${R}">${fmtVND(tot.thu)}</td><td style="${R}">${fmtVND(tot.chi)}</td>${noTd(tot,R,true)}<td style="${R}" title="${hasNo?'Thu − đã chi (tiền thật): '+fmtVND(tot.thu-tot.chi):''}">${fmtVND(tot.thu-tot.chi-(hasNo?tot.blno:0))}</td><td style="${R}">${fmtVND(tot.kq)}</td></tr>` : ''}</tbody>
+      <tbody>${ks.map(k=>{ const o=M[k], d=o.thu-o.chi-(hasNo?(o.blno||0):0); return `<tr><td${_ddA(k,'all')} style="padding:6px 4px;font-weight:700;word-break:break-word;border-bottom:1px solid #f1f5f9">${k===KT_HOLD_KEY?'<i style="color:#c2410c">👷 CB CT đang giữ (đã chốt, chưa quyết)</i>':k?esc(k):'<i style="color:var(--text-sub)">Chung công ty</i>'}</td><td${_ddA(k,'thu')} style="${R};color:#047857" title="${fmtVND(o.thu)}">${o.thu?fmtVND(o.thu):'—'}</td><td${_ddA(k,'chi')} style="${R};color:#b91c1c" title="${fmtVND(o.chi)}">${o.chi?fmtVND(o.chi):'—'}</td>${noTd(o,R,false,k)}<td${_ddA(k,'diff')} style="${R};font-weight:800;color:${d<0?'#b91c1c':'#047857'}" title="${hasNo?'Thu − đã chi (tiền thật): '+fmtVND(o.thu-o.chi):fmtVND(d)}">${fmtVND(d)}</td><td${_ddA(k,'kq')} style="${R};color:#b45309" title="${fmtVND(o.kq)}">${o.kq?fmtVND(o.kq):'—'}</td></tr>`; }).join('')}
+      ${showTot ? `<tr style="background:#f8fafc;font-weight:900"><td${_ddA('*','all')} style="padding:6px 4px">TỔNG</td><td${_ddA('*','thu')} style="${R}">${fmtVND(tot.thu)}</td><td${_ddA('*','chi')} style="${R}">${fmtVND(tot.chi)}</td>${noTd(tot,R,true,'*')}<td${_ddA('*','diff')} style="${R}" title="${hasNo?'Thu − đã chi (tiền thật): '+fmtVND(tot.thu-tot.chi):''}">${fmtVND(tot.thu-tot.chi-(hasNo?tot.blno:0))}</td><td${_ddA('*','kq')} style="${R}">${fmtVND(tot.kq)}</td></tr>` : ''}</tbody>
     </table></div></div>`;
 }
 
+// ══ v129 (D 05/12/2026 "nhấp 2 lần vào số nào sẽ xổ toàn bộ chi tiết của số đó"): CHẠM 2 LẦN vào ô số bảng Theo công trình
+//  (Tổng quan, Báo cáo → Công trình, Tổng quan KT NH) và bảng thu tab Thu → hộp danh sách các khoản tạo nên số đó.
+//  Danh sách dựng ĐÚNG theo cashBySite / cashTotals; cộng lại lệch số trong ô → dòng đỏ báo lệch. Chạm 2 lần dòng phiếu → mở thẻ phiếu.
+//  Chỉ đọc. Ai thấy ô nào thì xem chi tiết ô đó (không mở thêm quyền).
+function _ddA(k, col){ return k==null ? '' : ` data-dds="${esc(k)}" data-ddc="${col}" class="dd-c"`; }
+function _ddItems(site){
+  const N=v=>parseFloat(v)||0, all=site==='*', hit=k=>all || (k||'')===site, O={thu:[], chi:[], kq:[], no:[]};
+  const sl=k=>all ? (k===KT_HOLD_KEY ? 'CB CT đang giữ' : (k||'Chung công ty')) : '';
+  (cashflow||[]).filter(_inLedgerRec).forEach(r=>{ if(!hit(r.site)) return;
+    if(r.type==='in'){ const k=CASH_SRC[r.src]?r.src:'other'; O.thu.push({d:r.date||ymdLocal(r.ts), t:r.desc||'(không ghi nội dung)', s:[CASH_SRC[k].label, r.byName, sl(r.site)].filter(Boolean).join(' · '), a:N(r.amount), src:k}); }
+    else if(r.type==='dep'){ const left=cashDepOutstanding(r); if(left>0) O.kq.push({d:r.date||ymdLocal(r.ts), t:r.desc||'Ký quỹ', s:[r.holder, r.old?'ký quỹ cũ':'', cashReturned(r)>0?'đã lấy về '+fmtVND(cashReturned(r))+' / '+fmtVND(N(r.amount)):'', sl(r.site)].filter(Boolean).join(' · '), a:left}); }
+  });
+  (proposals||[]).forEach(p=>{ if(p.status==='rejected' || p.costType==='kyquy' || p.costType==='tracoc' || !hit(p.site)) return;
+    const typ = p.kind==='salary' ? 'Lương và NC' : p.kind==='kh' ? 'P.KH' : ((COST_TYPES[p.costType]||{}).label||'');
+    (p.transfers||[]).forEach(t=>{ if(!t || !_inLedgerTs(t.ts) || (p.costType==='tamung' && _ktTransferClosed(p, t))) return; const a=N(t.amount); if(!a) return;
+      O.chi.push({d:ymdLocal(t.ts), t:p.desc||'—', s:[p.payee||p.person, typ, t.src==='loan'?'NH giải ngân thẳng':'', sl(p.site)].filter(Boolean).join(' · '), a, pid:p.id}); }); });
+  try{ Object.keys(ktChot||{}).forEach(u=>{ const a=_ktChots(u), nm=(ktDir||{})[u]||'CB CT';
+      a.forEach(c=>(Array.isArray(c.alloc)?c.alloc:Object.values(c.alloc||{})).forEach(x=>{ const k=String((x&&x.site)||''); if(x && N(x.amount) && hit(k)) O.chi.push({d:c.ts?ymdLocal(c.ts):'', t:'Sổ thu chi '+nm+' — kỳ đã chốt', s:['chi thực tế theo công trình', sl(k)].filter(Boolean).join(' · '), a:N(x.amount)}); }));
+      const last=a[a.length-1]; if(last && N(last.du) && hit(KT_HOLD_KEY)) O.chi.push({d:last.ts?ymdLocal(last.ts):'', t:nm+' đang giữ (đã chốt, chưa quyết)', s:sl(KT_HOLD_KEY), a:N(last.du)}); });
+    (cashflow||[]).forEach(r=>{ if(r && r.type==='ktthu' && _inLedgerRec(r) && (+r.ts||0) > _ktLockTs(r.ktUid) && hit(KT_HOLD_KEY)) O.chi.push({d:r.date||ymdLocal(r.ts), t:r.desc||'Thủ quỹ thu lại tiền CB CT giữ', s:sl(KT_HOLD_KEY), a:-N(r.amount)}); }); }catch(e){}
+  try{ _blList().forEach(b=>{ const d=_blDebt(b); if(d>0.5 && hit(b.site)) O.no.push({d:b.issueDate||'', t:'BL thanh toán '+(b.name||''), s:[b.benef, b.bank, sl(b.site)].filter(Boolean).join(' · '), a:d}); }); }catch(e){}
+  try{ _tbList().forEach(x=>{ const d=_tbRentDebt(x), k=_tbIsSite(x.loc)?x.loc:''; if(d>0.5 && hit(k)) O.no.push({d:'', t:'Thuê máy: '+(x.name||''), s:[x.from, sl(k)].filter(Boolean).join(' · '), a:d}); }); }catch(e){}
+  Object.keys(O).forEach(k=>O[k].sort((a,b)=>String(b.d).localeCompare(String(a.d))));
+  return O;
+}
+const _DD_COL = {all:'Toàn bộ', thu:'Thu về', chi:'Đã chi', no:'Nợ treo (BL TT, thuê máy)', tcp:'Tổng chi phí', diff:'Thu − chi', kq:'Ký quỹ treo'};
+function openSiteDetail(site, col){
+  const O=_ddItems(site), M=cashBySite(), sum=a=>a.reduce((x,i)=>x+i.a,0);
+  const o = site==='*' ? Object.values(M).reduce((a,v)=>({thu:a.thu+v.thu, chi:a.chi+v.chi, kq:a.kq+v.kq, blno:a.blno+(v.blno||0)}), {thu:0,chi:0,kq:0,blno:0}) : (M[site]||{thu:0,chi:0,kq:0,blno:0});
+  const src = col.indexOf('src:')===0 ? col.slice(4) : '';
+  let secs, want;   // secs: [nhãn, danh sách, dấu]
+  if(src){ const L=O.thu.filter(i=>i.src===src); secs=[['Thu — '+((CASH_SRC[src]||{}).label||src), L, 1]]; want=sum(L); }
+  else if(col==='thu'){ secs=[['Thu về', O.thu, 1]]; want=o.thu; }
+  else if(col==='chi'){ secs=[['Đã chi', O.chi, 1]]; want=o.chi; }
+  else if(col==='kq'){ secs=[['Ký quỹ còn treo', O.kq, 1]]; want=o.kq; }
+  else if(col==='no'){ secs=[['Nợ treo', O.no, 1]]; want=o.blno||0; }
+  else if(col==='tcp'){ secs=[['Đã chi', O.chi, 1], ['Nợ treo', O.no, 1]]; want=o.chi+(o.blno||0); }
+  else if(col==='diff'){ secs=[['Thu về', O.thu, 1], ['Đã chi', O.chi, -1], ['Nợ treo', O.no, -1]]; want=o.thu-o.chi-(o.blno||0); }
+  else { secs=[['Thu về', O.thu, 1], ['Đã chi', O.chi, -1], ['Nợ treo', O.no, -1], ['Ký quỹ còn treo (không tính vào thu − chi)', O.kq, 0]]; want=o.thu-o.chi-(o.blno||0); }
+  const got = secs.reduce((x,[,L,sg])=>x+sg*sum(L),0);
+  const nm = site==='*' ? 'Tất cả công trình' : site===KT_HOLD_KEY ? 'CB CT đang giữ' : (site||'Chung công ty');
+  const row=i=>`<div class="dd-row"${i.pid?` data-pid="${esc(i.pid)}" style="cursor:pointer"`:''}><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span style="font-size:13px;font-weight:600;word-break:break-word">${i.pid?'📄 ':''}${esc(i.t)}</span><b style="white-space:nowrap;font-size:13px;color:${i.a<0?'#b91c1c':'var(--text)'}">${fmtVND(i.a)}</b></div><div style="font-size:11.5px;color:var(--text-sub)">${i.d?_dmy2(i.d)+' · ':''}${esc(i.s||'')}</div></div>`;
+  const body = secs.map(([lb,L,sg])=>`<div style="margin-top:10px"><div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;padding:5px 8px;background:var(--gray-light);border-radius:8px"><span>${sg<0?'− ':''}${esc(lb)} <span style="font-weight:600;color:var(--text-sub)">(${L.length})</span></span><span>${fmtVND(sum(L))}</span></div>${L.length?L.map(row).join(''):'<div style="font-size:12px;color:var(--text-sub);padding:6px 8px">Không có khoản nào</div>'}</div>`).join('');
+  const off = Math.abs(got-want)>0.5 ? `<div style="margin-top:8px;padding:7px 9px;border-radius:8px;background:#fef2f2;color:#b91c1c;font-size:12.5px;font-weight:700">⚠️ Cộng danh sách ${fmtVND(got)} lệch số trong bảng ${fmtVND(want)} (lệch ${fmtVND(got-want)}) — báo CT kiểm tra</div>` : '';
+  const old=document.getElementById('dd-modal'); if(old) old.remove();
+  const ov=document.createElement('div'); ov.id='dd-modal';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto';
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  ov.innerHTML=`<div style="background:var(--card,#fff);border-radius:14px;padding:12px 12px 14px;width:100%;max-width:560px;margin-top:46px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div style="font-size:15px;font-weight:900">🏗 ${esc(nm)}</div><div style="font-size:12.5px;color:var(--text-sub);font-weight:700">${esc(src?'Thu — '+((CASH_SRC[src]||{}).label||src):(_DD_COL[col]||col))}</div></div>
+      <button type="button" onclick="document.getElementById('dd-modal').remove()" style="border:none;background:var(--gray-light);border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer">✕</button></div>
+    <div style="display:flex;justify-content:space-between;margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff7ed;font-weight:900"><span>Số trong bảng</span><span>${fmtVND(want)}</span></div>
+    ${off}${body}
+    ${secs.some(([,L])=>L.some(i=>i.pid))?'<div style="font-size:11px;color:var(--text-sub);text-align:center;margin-top:10px">Chạm 2 lần vào dòng 📄 để mở phiếu</div>':''}
+  </div>`;
+  document.body.appendChild(ov);
+}
+function _ddOpenPid(pid){
+  const p=(proposals||[]).find(x=>String(x.id)===String(pid)); if(!p) return;
+  if(typeof _canSeeP==='function' && !_canSeeP(p)){ showToast('🔒 Không có quyền xem phiếu này'); return; }
+  const m=document.getElementById('dd-modal'); if(m) m.remove();
+  setTimeout(()=>{ if(p.kind==='kh') jumpToKhProposal(p.id); else if(p.kind==='salary') jumpToSalaryAdvance(p.id); else jumpToProposal(p.id); }, 60);
+}
+// Bảng thu tab Thu: công trình × nguồn (cột chưa có số thì ẩn), khoản không gắn công trình → "Chung công ty"
+function _thuSiteTableHtml(){
+  const N=v=>parseFloat(v)||0, M={}, S={};
+  (cashflow||[]).filter(_inLedgerRec).forEach(r=>{ if(r.type!=='in') return; const k=r.site||'', s=CASH_SRC[r.src]?r.src:'other', a=N(r.amount);
+    const o=M[k]||(M[k]={t:0}); o[s]=(o[s]||0)+a; o.t+=a; S[s]=(S[s]||0)+a; });
+  const ks=Object.keys(M).filter(k=>Math.abs(M[k].t)>0.0001).sort((a,b)=>(a?0:1)-(b?0:1) || M[b].t-M[a].t); if(!ks.length) return '';
+  const cols=Object.keys(CASH_SRC).filter(s=>Math.abs(S[s]||0)>0.0001), tot=ks.reduce((a,k)=>a+M[k].t,0);
+  const R='padding:6px 4px;text-align:right;white-space:nowrap';
+  return `<div style="margin-top:10px"><div style="font-size:12px;font-weight:800;margin:0 2px 4px">🏗 Thu theo công trình</div><div class="xl-wrap"><table class="xl-tbl">
+    <thead><tr style="background:var(--gray-light)"><th style="padding:6px 4px;text-align:left">Công trình</th>${cols.map(s=>`<th style="${R}">${esc(CASH_SRC[s].label)}</th>`).join('')}<th style="${R}">Tổng thu</th></tr></thead>
+    <tbody>${ks.map(k=>`<tr><td${_ddA(k,'thu')} style="padding:6px 4px;font-weight:700;word-break:break-word">${k?esc(k):'<i style="color:var(--text-sub)">Chung công ty</i>'}</td>${cols.map(s=>`<td${M[k][s]?_ddA(k,'src:'+s):''} style="${R};color:${CASH_SRC[s].color}">${M[k][s]?fmtVND(M[k][s]):'—'}</td>`).join('')}<td${_ddA(k,'thu')} style="${R};font-weight:800;color:#047857">${fmtVND(M[k].t)}</td></tr>`).join('')}
+    ${ks.length>1?`<tr style="background:#f8fafc;font-weight:900"><td${_ddA('*','thu')} style="padding:6px 4px">TỔNG</td>${cols.map(s=>`<td${_ddA('*','src:'+s)} style="${R}">${fmtVND(S[s])}</td>`).join('')}<td${_ddA('*','thu')} style="${R}">${fmtVND(tot)}</td></tr>`:''}</tbody>
+  </table></div></div>`;
+}
+// Chạm 2 lần: máy tính dblclick, điện thoại 2 lần chạm trong 350 ms. Chặn chạy 2 lần (điện thoại bắn cả touchend lẫn dblclick).
+(function(){
+  let lastT=0, lastEl=null, fired=0;
+  const go=el=>{ const n=Date.now(); if(n-fired<700) return; fired=n;
+    if(el.classList.contains('dd-row')){ if(el.dataset.pid) _ddOpenPid(el.dataset.pid); return; }
+    openSiteDetail(el.dataset.dds, el.dataset.ddc); };
+  document.addEventListener('dblclick', e=>{ const el=e.target.closest && e.target.closest('.dd-c,.dd-row'); if(el){ e.preventDefault(); go(el); } });
+  document.addEventListener('touchend', e=>{ const el=e.target.closest && e.target.closest('.dd-c,.dd-row'); if(!el) return; const n=Date.now();
+    if(n-lastT<350 && lastEl===el){ e.preventDefault(); lastT=0; lastEl=null; go(el); return; } lastT=n; lastEl=el; }, {passive:false});
+})();
 // ── v10 (D chốt 25/11/2026): "Tất cả mọi người nhìn được: đề xuất của chính mình, tổng thu chi của từng công trình, vật tư,
 //    thiết bị; xuất ra từng công trình, không xuất tổng của công ty. Không nhìn thấy Cân đối, tổng thu. Chỉ CT, GĐ, Trang
 //    thấy toàn bộ" (kế toán giữ quyền xem toàn bộ theo chốt 19/11 + 24/11 — D chưa nói bỏ). Luật máy chủ: cashflow cho người
@@ -16172,7 +16260,8 @@ function renderCashInSrc(){
   el.innerHTML = `<div class="card"><div class="card-body" style="padding:10px 10px 12px">
     <div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:13px">📥 Tổng đã thu</b><b style="font-size:16px;color:#047857">${fmtVND(t.thu)}</b></div>
     ${srcLine?`<div style="font-size:11.5px;margin-top:3px">${srcLine}</div>`:''}
-  </div></div>`;   // v128 (D 05/12): tab Thu chỉ hiện khoản thu — bảng Theo công trình xem ở Tổng quan
+    ${_thuSiteTableHtml()}
+  </div></div>`;   // v128 (D 05/12): bỏ bảng Theo công trình đủ cột; v129: bảng thu theo công trình × nguồn (chỉ khoản thu)
 }
 
 // ── DANH SÁCH: Thu (type='in') hoặc Ký quỹ (type='dep') ──

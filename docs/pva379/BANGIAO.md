@@ -55,6 +55,15 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v129 (D 05/12/2026 "nhấp 2 lần vào số nào sẽ xổ toàn bộ chi tiết của số đó" + "ở tab thu vẫn có bảng nhưng chỉ hiện khoản thu")
+- Bảng Theo công trình (Cân đối → Tổng quan, Tổng quan KT NH, Báo cáo → Công trình): mỗi ô số có `data-dds` (công trình, `*` = dòng TỔNG) + `data-ddc` (thu / chi / no / tcp / diff / kq / all = ô tên). Chạm 2 lần (điện thoại 2 chạm < 350 ms, máy tính dblclick, chặn chạy 2 lần trong 700 ms) → `openSiteDetail(site, col)` mở hộp `#dd-modal`: từng khoản, mới nhất trên, dòng cộng từng phần.
+- `_ddItems(site)` dựng danh sách ĐÚNG theo `cashBySite`: thu (cashflow in), đã chi (từng lần chuyển phiếu, trừ kyquy / tracoc / ứng CB CT kỳ đã chốt; cộng phân bổ chốt sổ CB CT + dòng CB CT đang giữ − ktthu), ký quỹ còn treo, nợ treo (BL TT `_blDebt` + thuê máy `_tbRentDebt`). Cộng lại lệch số trong ô → dòng đỏ "lệch … — báo CT kiểm tra".
+- Dòng có phiếu (📄) chạm 2 lần → `_ddOpenPid`: đóng hộp, mở thẻ phiếu (Đề xuất / P.KH / Lương theo `kind`), kiểm `_canSeeP`.
+- Tab Thu: `_thuSiteTableHtml()` — bảng Thu theo công trình × nguồn (Chủ đầu tư / Thầu chính / LĐ chuyển khoản / Khác, cột không có số thì ẩn), khoản không gắn CT → "Chung công ty", dòng TỔNG; ô nguồn `data-ddc="src:<nguồn>"`.
+- Quyền: ai thấy bảng nào thì chạm xem chi tiết bảng đó, không mở thêm. D chọn (a): kế toán vẫn xem qua Báo cáo, KHÔNG mở lại Cân đối (giữ chốt v14).
+- Đợt 2 (chưa làm, chờ D): bảng theo tài khoản ở Tổng quan + các ô lớn (Còn nợ vay, Phiếu đã duyệt chưa chuyển…).
+- Thử: smoke91 (20 mục OK).
+
 ## v128 (D 05/12/2026 "các phần chú thích ở đầu các mục bỏ hết đi, hướng dẫn cho từng mục cho hết vào cài đặt cho các trang gọn gàng" + "Phần thu đang hiện ra 1 bảng nguyên như bên tab tổng quan, phần thu chỉ hiện khoản thu thôi")
 - Bỏ chú thích đầu trang / đầu tab: Cân đối (khung đầu `.tab-desc`, Thu, Ký quỹ, Chi riêng, Tạm ứng, Sổ quỹ), Lương và NC (đầu trang + DS nhân viên), Vật tư (đầu trang + Danh sách + Luân chuyển), Bảo lãnh, Hợp đồng, Sổ thu chi CB, Báo cáo → Công trình (dòng mở đầu) / Người nhận (chỉ còn dòng "Đang lọc …" khi có lọc), P.KH → Thống kê (mẹo chạm 2 lần), chân trang Tổng quan ("Số ghi đủ đơn vị đồng…"), chú thích dưới bảng Theo công trình.
 - Tất cả chuyển vào Cài đặt → thẻ mới `#guide-card` "📚 Hướng dẫn từng mục" (7 mục bấm xổ: Cân đối, Lương và NC, Vật tư, Báo cáo, Bảo lãnh, Hợp đồng, Sổ thu chi CB), ngay dưới "Hướng dẫn nhanh".
