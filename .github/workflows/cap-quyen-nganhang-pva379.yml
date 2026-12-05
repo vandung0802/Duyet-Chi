@@ -1,0 +1,42 @@
+# CẤP QUYỀN KẾ TOÁN NGÂN HÀNG một lần (D 05/12/2026) — chỉ ghi pva379/userRoles/<uid>/bankKT (+ role2 ketoan nếu cần).
+# Tên không nằm trong repo (so mã băm). Gõ NH ở ô xác nhận. Nhật ký chỉ in số lượng.
+name: Cap quyen ke toan ngan hang PVA-379 (1 lan)
+
+on:
+  workflow_dispatch:
+    inputs:
+      xacnhan:
+        description: 'Gõ NH để cấp quyền'
+        required: true
+
+concurrency:
+  group: cap-quyen-nganhang-pva379
+  cancel-in-progress: false
+
+jobs:
+  xem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cai firebase-tools
+        run: npm install -g firebase-tools@13
+      - name: Doc va ma hoa
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          XACNHAN: ${{ github.event.inputs.xacnhan }}
+        run: |
+          if [ -z "$FIREBASE_TOKEN" ] && [ "$HAS_SA" != "true" ]; then echo "::error::Chua co chia khoa FIREBASE_TOKEN"; exit 1; fi
+          if [ "$HAS_SA" = "true" ]; then
+            printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+            unset FIREBASE_TOKEN
+          fi
+          node scripts/cap-quyen-nganhang-pva379.js
+          rm -f "$RUNNER_TEMP/sa.json"
