@@ -2131,7 +2131,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261204-v126';
+const APP_VERSION = '20261205-v127';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -7460,6 +7460,7 @@ function submitProposal(){
     // v95: chọn GẤP bắt buộc có lý do — không có thì mở bảng đòi lý do và chặn gửi
     const _prio = (document.querySelector('input[name="inp-priority"]:checked')||{value:'normal'}).value;
     if(!ensureUrgentReason('add', _prio)) return;
+    _blAskLink(site, _payeeVal('inp-payee'), (document.getElementById('inp-costtype')||{}).value||'');   // v127: tránh tính chi phí 2 lần
 
     const p={
       id: Date.now().toString(),
@@ -9699,6 +9700,18 @@ function _blDebt(b){
 }
 function _blDebtBySite(){ const M={}; _blList().forEach(b=>{ const d=_blDebt(b); if(d>0.5) M[b.site||'']=(M[b.site||'']||0)+d; }); return M; }
 let _pendingBlLink = null;
+// v127 (D 05/12): giá trị BL TT còn lại đã nằm trong Tổng chi phí công trình (nợ treo). Phiếu trả đúng NCC đó mà KHÔNG gắn BL → khi chuyển
+// tiền sẽ vào Đã chi trong khi nợ treo vẫn giữ = tính 2 lần. Lập phiếu thường cùng công trình + người nhận trùng đơn vị nhận BL → hỏi gắn.
+function _blAskLink(site, payee, costType){
+  try{
+    if(_pendingBlLink || (typeof _pendingTbLink!=='undefined' && _pendingTbLink) || !payee || costType==='tamung' || costType==='kyquy' || costType==='phibl') return;
+    const f=x=>_mnNorm(x).replace(/[^a-z0-9]+/g,' ').trim(), pf=f(payee); if(pf.length<3) return;
+    const L=_blList().filter(b=>_blDebt(b)>0.5 && (b.site||'')===(site||'') && b.benef && (()=>{ const bf=f(b.benef); return bf.length>=3 && (bf===pf || bf.indexOf(pf)>=0 || pf.indexOf(bf)>=0); })())
+      .sort((a,b)=>_blDebt(b)-_blDebt(a));
+    if(!L.length) return; const b=L[0];
+    if(confirm('Người nhận "'+payee+'" đang có bảo lãnh thanh toán "'+(b.name||'')+'" ('+(site||'Chung công ty')+') còn nợ treo '+fmtVND(_blDebt(b))+' — số này đã tính trong Tổng chi phí công trình.\n\nGắn phiếu này vào bảo lãnh đó? Chuyển tiền xong nợ treo giảm tương ứng, không tính chi phí 2 lần.\n\nOK = gắn vào bảo lãnh · Huỷ = phiếu riêng (không liên quan bảo lãnh)')) _pendingBlLink=b.id;
+  }catch(e){}
+}
 function createProposalFromBl(id){   // v69: bấm từ thẻ BL TT → điền sẵn phiếu trả NCC (không tự gửi; vào Đề xuất, duyệt, thủ quỹ chuyển như phiếu thường)
   const b=(baoLanh||{})[id]; if(!b) return;
   if(typeof _isKehoachOnly==='function' && _isKehoachOnly()){ showToast('Tài khoản P.KH không lập phiếu chi'); return; }
@@ -15456,10 +15469,10 @@ function _siteTableHtml(opts){
   const noTd = (o, R2, bold) => hasNo ? `<td style="${R2};color:#4338ca${bold?';font-weight:900':''}" title="${fmtVND(o.blno||0)}">${o.blno?fmtVND(o.blno):'—'}</td><td style="${R2};font-weight:${bold?900:800}" title="Đã chi + nợ NCC treo">${fmtVND(o.chi+(o.blno||0))}</td>` : '';
   return `<div style="margin-top:12px"><div style="font-size:12px;font-weight:800;color:var(--text);margin:0 2px 4px">🏗 Theo công trình</div>
     <div class="xl-wrap"><table class="xl-tbl">
-      <thead><tr style="background:var(--gray-light)"><th style="padding:6px 4px;text-align:left">Công trình</th><th style="padding:6px 4px;text-align:right">Thu về</th><th style="padding:6px 4px;text-align:right">Đã chi</th>${noTh}<th style="padding:6px 4px;text-align:right">Thu − chi</th><th style="padding:6px 4px;text-align:right">Ký quỹ treo</th></tr></thead>
-      <tbody>${ks.map(k=>{ const o=M[k], d=o.thu-o.chi; return `<tr><td style="padding:6px 4px;font-weight:700;word-break:break-word;border-bottom:1px solid #f1f5f9">${k===KT_HOLD_KEY?'<i style="color:#c2410c">👷 CB CT đang giữ (đã chốt, chưa quyết)</i>':k?esc(k):'<i style="color:var(--text-sub)">Chung công ty</i>'}</td><td style="${R};color:#047857" title="${fmtVND(o.thu)}">${o.thu?fmtVND(o.thu):'—'}</td><td style="${R};color:#b91c1c" title="${fmtVND(o.chi)}">${o.chi?fmtVND(o.chi):'—'}</td>${noTd(o,R)}<td style="${R};font-weight:800;color:${d<0?'#b91c1c':'#047857'}" title="${fmtVND(d)}">${fmtVND(d)}</td><td style="${R};color:#b45309" title="${fmtVND(o.kq)}">${o.kq?fmtVND(o.kq):'—'}</td></tr>`; }).join('')}
-      ${showTot ? `<tr style="background:#f8fafc;font-weight:900"><td style="padding:6px 4px">TỔNG</td><td style="${R}">${fmtVND(tot.thu)}</td><td style="${R}">${fmtVND(tot.chi)}</td>${noTd(tot,R,true)}<td style="${R}">${fmtVND(tot.thu-tot.chi)}</td><td style="${R}">${fmtVND(tot.kq)}</td></tr>` : ''}</tbody>
-    </table></div><div style="font-size:10px;color:var(--text-sub);margin:4px 2px 0">Đã chi = tiền thủ quỹ đã chuyển theo phiếu của công trình (không tính ký quỹ; tạm ứng tính khi chuyển).${hasNo?' Nợ NCC treo = giá trị còn lại của bảo lãnh thanh toán (cả tín chấp) — trả NCC qua phiếu gắn bảo lãnh thì chuyển dần sang Đã chi; Thu − chi chỉ tính tiền đã chi.':''}</div></div>`;
+      <thead><tr style="background:var(--gray-light)"><th style="padding:6px 4px;text-align:left">Công trình</th><th style="padding:6px 4px;text-align:right">Thu về</th><th style="padding:6px 4px;text-align:right">Đã chi</th>${noTh}<th style="padding:6px 4px;text-align:right">${hasNo?'Thu − tổng chi phí':'Thu − chi'}</th><th style="padding:6px 4px;text-align:right">Ký quỹ treo</th></tr></thead>
+      <tbody>${ks.map(k=>{ const o=M[k], d=o.thu-o.chi-(hasNo?(o.blno||0):0); return `<tr><td style="padding:6px 4px;font-weight:700;word-break:break-word;border-bottom:1px solid #f1f5f9">${k===KT_HOLD_KEY?'<i style="color:#c2410c">👷 CB CT đang giữ (đã chốt, chưa quyết)</i>':k?esc(k):'<i style="color:var(--text-sub)">Chung công ty</i>'}</td><td style="${R};color:#047857" title="${fmtVND(o.thu)}">${o.thu?fmtVND(o.thu):'—'}</td><td style="${R};color:#b91c1c" title="${fmtVND(o.chi)}">${o.chi?fmtVND(o.chi):'—'}</td>${noTd(o,R)}<td style="${R};font-weight:800;color:${d<0?'#b91c1c':'#047857'}" title="${hasNo?'Thu − đã chi (tiền thật): '+fmtVND(o.thu-o.chi):fmtVND(d)}">${fmtVND(d)}</td><td style="${R};color:#b45309" title="${fmtVND(o.kq)}">${o.kq?fmtVND(o.kq):'—'}</td></tr>`; }).join('')}
+      ${showTot ? `<tr style="background:#f8fafc;font-weight:900"><td style="padding:6px 4px">TỔNG</td><td style="${R}">${fmtVND(tot.thu)}</td><td style="${R}">${fmtVND(tot.chi)}</td>${noTd(tot,R,true)}<td style="${R}" title="${hasNo?'Thu − đã chi (tiền thật): '+fmtVND(tot.thu-tot.chi):''}">${fmtVND(tot.thu-tot.chi-(hasNo?tot.blno:0))}</td><td style="${R}">${fmtVND(tot.kq)}</td></tr>` : ''}</tbody>
+    </table></div><div style="font-size:10px;color:var(--text-sub);margin:4px 2px 0">Đã chi = tiền thủ quỹ đã chuyển theo phiếu của công trình (không tính ký quỹ; tạm ứng tính khi chuyển).${hasNo?' Nợ treo = giá trị còn lại của bảo lãnh thanh toán (cả tín chấp) + tiền thuê máy còn nợ, tính luôn vào Tổng chi phí; trả NCC qua phiếu gắn bảo lãnh thì nợ treo giảm, chuyển thành Đã chi. Thu − tổng chi phí = thu về − (đã chi + nợ treo); chạm ô xem thu − đã chi (tiền thật).':''}</div></div>`;
 }
 
 // ── v10 (D chốt 25/11/2026): "Tất cả mọi người nhìn được: đề xuất của chính mình, tổng thu chi của từng công trình, vật tư,
@@ -16082,6 +16095,7 @@ function _siteRows(site){
     (p.transfers||[]).filter(t=>t && _inLedgerTs(t.ts)).forEach(t=>rows.push([ymdLocal(t.ts), p.site||'', 'CHI', p.desc||'', p.kind==='salary'?'Lương và NC':((COST_TYPES[p.costType]||COST_TYPES.congtruong).label), p.person||'', '', N(t.amount)])); });
   rows.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
   try{ _blList().forEach(b=>{ const d=_blDebt(b); if(d>0.5 && hit(b.site)) rows.push([b.issueDate||'', b.site||'', 'NỢ NCC TREO (BL TT)', (b.name||'')+(b.benef?' — '+b.benef:''), b.bank||'', '', '', d]); }); }catch(e){}   // v69: cuối bảng, không cộng vào TỔNG CHI
+  try{ _tbList().forEach(x=>{ const d=_tbRentDebt(x), k=_tbIsSite(x.loc)?x.loc:''; if(d>0.5 && hit(k)) rows.push(['', k, 'NỢ THUÊ MÁY TREO', x.name||'', x.from||'', '', '', d]); }); }catch(e){}   // v127: như cột Nợ treo của bảng Theo công trình
   return rows;
 }
 async function exportSiteExcel(){
@@ -16092,9 +16106,9 @@ async function exportSiteExcel(){
   const head=['Ngày','Công trình','Loại','Nội dung','Nguồn / loại chi phí','Người','Tiền vào','Tiền ra'];
   const aoa=[['PVA-379 — THU / CHI CÔNG TRÌNH: '+(site==='*'?'TẤT CẢ':site)], ['Lập lúc '+fmtFull(Date.now())+' · '+(getCurrentUserName()||'')], [], head].concat(rows.length?rows:[['','','','(chưa có khoản nào)']]);
   const r0=5, r1=r0+Math.max(rows.length,1)-1;
-  aoa.push([], ['TỔNG THU','','','','','',{t:'n',f:`SUMIF(C${r0}:C${r1},"THU",G${r0}:G${r1})`}], ['TỔNG CHI','','','','','','',{t:'n',f:`SUMIF(C${r0}:C${r1},"CHI",H${r0}:H${r1})`}], ['THU − CHI','','','','','',{t:'n',f:`G${r1+2}-H${r1+3}`}], ['NỢ NCC TREO (BL TT)','','','','','','',{t:'n',f:`SUMIF(C${r0}:C${r1},"NỢ NCC TREO (BL TT)",H${r0}:H${r1})`}], ['TỔNG CHI PHÍ (chi + nợ treo)','','','','','','',{t:'n',f:`H${r1+3}+H${r1+5}`}]);   // v69
+  aoa.push([], ['TỔNG THU','','','','','',{t:'n',f:`SUMIF(C${r0}:C${r1},"THU",G${r0}:G${r1})`}], ['TỔNG CHI','','','','','','',{t:'n',f:`SUMIF(C${r0}:C${r1},"CHI",H${r0}:H${r1})`}], ['THU − CHI','','','','','',{t:'n',f:`G${r1+2}-H${r1+3}`}], ['NỢ TREO (BL TT + thuê máy)','','','','','','',{t:'n',f:`SUMIF(C${r0}:C${r1},"NỢ NCC TREO (BL TT)",H${r0}:H${r1})+SUMIF(C${r0}:C${r1},"NỢ THUÊ MÁY TREO",H${r0}:H${r1})`}], ['TỔNG CHI PHÍ (chi + nợ treo)','','','','','','',{t:'n',f:`H${r1+3}+H${r1+5}`}], ['THU − TỔNG CHI PHÍ','','','','','',{t:'n',f:`G${r1+2}-H${r1+6}`}]);   // v69, v127
   const ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:11},{wch:18},{wch:14},{wch:40},{wch:20},{wch:14},{wch:15},{wch:15}];
-  for(let r=r0; r<=r1+6; r++){ ['G','H'].forEach(c=>{ const x=ws[c+r]; if(x && x.t==='n') x.z='#,##0'; }); }
+  for(let r=r0; r<=r1+7; r++){ ['G','H'].forEach(c=>{ const x=ws[c+r]; if(x && x.t==='n') x.z='#,##0'; }); }
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Cong trinh'); wb.Workbook={CalcPr:{fullCalcOnLoad:true}};
   XLSX.writeFile(wb, 'PVA-379-cong-trinh-'+(site==='*'?'tat-ca':site.replace(/[^\p{L}\p{N}]+/gu,'-'))+'.xlsx');
 }

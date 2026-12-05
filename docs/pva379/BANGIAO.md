@@ -55,7 +55,14 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
-## v126 (D 04/12/2026 "Ví dụ vay 1 tỷ, chi cho cty A theo phiếu đề xuất của Trang, chi lương B theo phiếu Hằng, số còn lại rút TM về Trang" — "kế toán ngân hàng hoặc Hiền đều ghi được"; "chuyển sang THHD hoặc 379 đều thao tác được")
+## v127 (D 05/12/2026 "các bảo lãnh thanh toán có tên công trình, thì giá trị hạch toán vào chi phí công trình luôn" — chốt: "A, tính đủ thành nợ treo, tổng chi phí vẫn có số đó, trả bảo lãnh thì hết nợ treo thành khoản chi chính thức. Ra cả cân đối, báo cáo, phần xuất")
+- Nền đã có từ v69: nợ treo BL TT (+ thuê máy v74) theo công trình = `_blDebt` (giá trị − giảm trừ − đã chuyển theo phiếu gắn `blId`), cột Nợ treo + Tổng chi phí (= Đã chi + Nợ treo) trong `_siteTableHtml` (dùng chung Cân đối và Báo cáo → Công trình).
+- v127: cột "Thu − chi" khi có nợ treo đổi thành "Thu − tổng chi phí" (= thu − đã chi − nợ treo; chạm ô xem thu − đã chi tiền thật), cả dòng TỔNG; chú thích dưới bảng viết lại.
+- Excel từng công trình (`_siteRows` / `exportSiteExcel`): thêm dòng "NỢ THUÊ MÁY TREO" (cho khớp cột Nợ treo), dòng tổng "NỢ TREO (BL TT + thuê máy)", thêm dòng "THU − TỔNG CHI PHÍ".
+- Chống tính 2 lần: `_blAskLink` khi gửi phiếu thường (không từ thẻ BL, không tạm ứng / ký quỹ / phí BL) mà cùng công trình + người nhận trùng Đơn vị nhận của BL TT còn nợ treo (so không dấu, chứa nhau) → hỏi gắn vào BL (OK = `blId`).
+- Thử: `smoke90.js` 8 mục đúng.
+
+ "Ví dụ vay 1 tỷ, chi cho cty A theo phiếu đề xuất của Trang, chi lương B theo phiếu Hằng, số còn lại rút TM về Trang" — "kế toán ngân hàng hoặc Hiền đều ghi được"; "chuyển sang THHD hoặc 379 đều thao tác được")
 - Giải ngân thẳng (v32) trước chỉ thủ quỹ / GĐ thấy. Nay kế toán NH khai được trong đề nghị vay mới: tích "Giải ngân thẳng", kê dòng Trả phiếu (phiếu chi / P.KH / Lương và NC ĐÃ DUYỆT còn phải chuyển) + dòng Về TK (TK bất kỳ công ty: 379, PVA, 279, THHD, Tiền mặt); tổng = số vay. Phí GN vẫn ở ô phí riêng của kế toán (`loan-ktfee-wrap`; ô phí trong khung phân bổ `#loan-dfee-wrap` ẩn với kế toán NH).
 - `bankReq/<id>/loan` thêm `direct:true` + `alloc[]` (luật: không kèm old / acct; dòng prop có pid, dòng acct có acct tồn tại).
 - `bkApproveLoan`: đề nghị giải ngân thẳng chỉ GĐ (Hiền, `_isTreasurer()`) duyệt — CT bấm thì báo; kiểm lại từng phiếu theo số còn phải chuyển HIỆN TẠI (đã chuyển bớt thì chặn, bảo từ chối để kế toán khai lại); duyệt = ghi khoản vay `direct` + `alloc` (kt = người khai) + phí GN, rồi `_loanApplyDirect` ghi lần chuyển "từ khoản vay" vào phiếu (lỗi thì nút "Ghi lại vào phiếu" trên thẻ vay).
