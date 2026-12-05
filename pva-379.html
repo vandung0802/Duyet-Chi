@@ -2134,7 +2134,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261205-v133';
+const APP_VERSION = '20261205-v134';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -16346,7 +16346,8 @@ function cashDelReq(r){ return (r && r.deleteReq && typeof r.deleteReq==='object
 function cashLinkedToProposal(r){ return !!(r.fromProposal && (proposals||[]).some(p=>p.id===r.fromProposal)); }
 function cashCanDelete(r){ return _isApprover() && !cashLinkedToProposal(r); }   // v43 Chỉ CT; v51 (D 28/11): CT / GĐ xoá thẳng, thủ quỹ đề nghị
 const _CASH_BTN = 'padding:3px 10px;font-size:11px;font-weight:700;border-radius:8px;cursor:pointer;';
-function cashDelBtn(r){
+function cashDelBtn(r){ return _cashDelBtn0(r) + _bkUndoBtn(r); }   // v134: + ↩ Bỏ duyệt đề nghị NH
+function _cashDelBtn0(r){
   if(cashLinkedToProposal(r)) return '<span style="font-size:10px;color:var(--text-sub)">🔗 Tự ghi từ phiếu chi — muốn gỡ thì hoàn tác chuyển tiền ở phiếu</span>';
   if(cashDelReq(r)) return '';   // đang có đề nghị xoá → hộp bên dưới lo
   if(_isBankKT() && !_ktOwn(r)) return '';   // v120: kế toán NH chỉ đề nghị xoá khoản mình khai
@@ -17513,7 +17514,7 @@ function renderBankKtPanel(){
   const B=(fn,t,bg,c,bd)=>`<button type="button" onclick="${fn}" style="padding:9px 11px;border-radius:10px;border:1px solid ${bd};background:${bg};color:${c};font-size:13px;font-weight:800;cursor:pointer">${t}</button>`;
   let h='';
   // v121: nút khai chuyển lên thanh "➕ Thêm khoản ngân hàng" (_loanAddBarHtml)
-  h+=_bkPendHtml()+_buHtml();
+  h+=_bkPendHtml()+_buHtml()+_bkDoneHtml();
   el.innerHTML=h;
 }
 function _bkPendHtml(){
@@ -17536,6 +17537,68 @@ function _bkPendHtml(){
         ${btn?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${btn}</div>`:''}</div>`; }).join('')}
   </div></div>`;
 }
+// ══ v134 (D 05/12/2026 "các khoản công nợ ngân hàng đang ko có nút xoá. GĐ bấm duyệt nhầm có thể bỏ duyệt và có thể xoá") ══
+//  Đề nghị NH (kế toán NH khai) đã duyệt: GĐ / CT "↩ Bỏ duyệt" = gỡ mọi khoản máy GĐ đã ghi lúc duyệt (danh sách ok.cf, vào Thùng rác)
+//  + dòng lãi kỳ đã thêm vào khế ước + khung "Cần bù" sinh từ bảng kê (chưa bù đồng nào) → đề nghị quay về CHỜ GĐ DUYỆT (kế toán sửa được).
+//  "🗑 Xoá" = gỡ y như vậy rồi xoá luôn đề nghị. Khoản vay đã có trả nợ / lãi / phiếu gắn / đã giải ngân thẳng vào phiếu thì chặn, báo gỡ trước.
+//  Khung "Cần bù" đã duyệt, chưa bù đồng nào: GĐ / CT bỏ duyệt (đề nghị của kế toán) hoặc xoá.
+function _bkDoneList(){ return Object.keys(bankReq||{}).map(id=>Object.assign({id}, bankReq[id])).filter(q=>q && q.ok).sort((a,b)=>((b.ok&&b.ok.ts)||0)-((a.ok&&a.ok.ts)||0)); }
+function _bkCfIds(q){ return String((q && q.ok && q.ok.cf)||'').split(',').filter(Boolean); }
+function _bkReqOf(rid){ if(!rid) return null; for(const id of Object.keys(bankReq||{})){ const q=bankReq[id]; if(q && q.ok && _bkCfIds(q).indexOf(rid)>=0) return Object.assign({id}, q); } return null; }
+function _bkUndoBtn(r){
+  if(!r || !_isApprover()) return ''; const q=_bkReqOf(r.id); if(!q) return '';
+  return `<button onclick="bkUndo('${sid(q.id)}',false)" title="Gỡ các khoản đã ghi khi duyệt, đề nghị quay về chờ duyệt" style="${_CASH_BTN}background:#fffbeb;color:#b45309;border:1px solid #fde68a">↩ Bỏ duyệt đề nghị NH</button>`;
+}
+function _bkHead(q){ return q.kind==='loan' ? `${(q.loan||{}).old?'📜 Vay cũ':'💰 Vay mới'} · ${esc((q.loan||{}).lenderName||'')} · ${esc((q.loan||{}).desc||'')}` : `🧾 Bảng kê ${_bkLines(q).length} dòng`; }
+function _bkDoneHtml(){
+  if(!(_isApprover() || _isBankKT())) return '';
+  const L=_bkDoneList(); if(!L.length) return '';
+  const A=_isApprover(), ids=new Set((cashflow||[]).map(r=>r.id));
+  return `<details class="card" style="margin-bottom:8px"><summary style="padding:10px 12px;cursor:pointer;font-size:13px;font-weight:800;color:#047857">✅ Đề nghị NH đã duyệt (${L.length})${A?' — duyệt nhầm thì bỏ duyệt / xoá ở đây':''}</summary><div style="padding:0 12px 10px">
+    ${L.slice(0,40).map(q=>{ const cf=_bkCfIds(q), live=cf.filter(k=>ids.has(k)).length;
+      return `<div style="padding:8px 0;border-top:1px solid #d1fae5;font-size:12px">
+        <div style="display:flex;justify-content:space-between;gap:8px"><b style="word-break:break-word">${_bkHead(q)}</b><b style="white-space:nowrap">${fmtVND(_bkTotal(q))}</b></div>
+        <div style="font-size:11px;color:var(--text-sub);margin-top:2px">✍️ ${esc(q.byName||'')} khai · ✅ ${esc((q.ok&&q.ok.name)||'')} duyệt ${fmtFull((q.ok&&q.ok.ts)||0)} · ${live}/${cf.length} khoản còn trong sổ</div>
+        ${A?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button onclick="bkUndo('${sid(q.id)}',false)" style="${_CASH_BTN}background:#fffbeb;color:#b45309;border:1px solid #fde68a">↩ Bỏ duyệt</button><button onclick="bkUndo('${sid(q.id)}',true)" style="${_CASH_BTN}background:#fef2f2;color:var(--red);border:1px solid #fecaca">🗑 Xoá</button></div>`:''}</div>`; }).join('')}
+  </div></details>`;
+}
+async function bkUndo(id, del){
+  if(_cashBusy() || !_isApprover()) return;
+  const q=bankReq[id]; if(!q || !q.ok){ showToast('Đề nghị này không còn ở trạng thái đã duyệt'); return; }
+  const cfIds=_bkCfIds(q), recs=cfIds.map(k=>(cashflow||[]).find(r=>r.id===k)).filter(Boolean);
+  for(const r of recs){ if(r.type!=='loan') continue;
+    const nm='"'+_loanShort(r)+'"';
+    if((cashflow||[]).some(x=>x.type==='repay' && x.loanId===r.id && cfIds.indexOf(x.id)<0)){ alert('Không gỡ được: khoản vay '+nm+' đã có lần trả nợ / trả lãi ghi sau.\n\nXoá các lần trả đó trên thẻ khoản vay trước (⋯ / Lịch sử trả), rồi bấm lại.'); return; }
+    if((cashflow||[]).some(x=>x.type==='bankpay' && x.loanId===r.id && cfIds.indexOf(x.id)<0)){ alert('Không gỡ được: khoản vay '+nm+' đã có phí / lãi ngân hàng ghi sau gắn vào nó.\n\nXoá các khoản đó trước, rồi bấm lại.'); return; }
+    if(loanLaiList(r).length){ alert('Không gỡ được: khoản vay '+nm+' đã ghi lãi kỳ.\n\nGỡ lãi kỳ trước, rồi bấm lại.'); return; }
+    if((proposals||[]).some(p=>p && p.loanId===r.id && p.status!=='rejected')){ alert('Không gỡ được: khoản vay '+nm+' đang có phiếu trả gốc / lãi gắn vào.\n\nXoá hoặc từ chối phiếu đó trước, rồi bấm lại.'); return; }
+    if(r.direct && (proposals||[]).some(p=>(p.transfers||[]).some(t=>t && t.loanId===r.id))){ alert('Khoản vay '+nm+' là giải ngân thẳng, đã ghi "đã chuyển" vào phiếu.\n\nBấm ⋯ → 🗑 Xóa trên thẻ khoản vay trước (app gỡ lần chuyển khỏi phiếu), rồi quay lại bấm '+(del?'Xoá':'Bỏ duyệt')+'.'); return; } }
+  const bus=Object.keys(bankBu||{}).filter(k=>bankBu[k] && bankBu[k].src===id);
+  for(const k of bus){ const pd=_buPaid(bankBu[k]); if(pd>0.5){ alert('Không gỡ được: thủ quỹ đã bù '+fmtVND(pd)+' vào '+acctLabel(bankBu[k].acct)+' theo bảng kê này.\n\nXoá khoản chuyển bù trong Sổ quỹ trước, rồi bấm lại.'); return; } }
+  const tot=recs.reduce((t,r)=>t+(parseFloat(r.amount)||0),0);
+  if(!confirm((del?'XOÁ HẲN':'BỎ DUYỆT')+' đề nghị ngân hàng của '+(q.byName||'kế toán')+':\n'+_bkHead(q).replace(/<[^>]+>/g,'')+'\n\n• Gỡ '+recs.length+' khoản đã ghi sổ ('+fmtVND(tot)+') — vào Thùng rác, CT khôi phục được'+(bus.length?'\n• Gỡ '+bus.length+' khung "Cần bù vào TK" (chưa bù)':'')+'\n• '+(del?'Xoá luôn đề nghị':'Đề nghị quay về CHỜ GĐ DUYỆT (kế toán sửa được, GĐ duyệt lại hoặc từ chối)')+'\n\nTiếp tục?')) return;
+  const up={};
+  recs.forEach(r=>{ up['pva379/cashflow/'+r.id]=null;
+    if(r.type==='repay' && r.loanId && r.ky){ const l=(cashflow||[]).find(x=>x.id===r.loanId); if(l && cfIds.indexOf(l.id)<0) loanLaiList(l).filter(x=>x.paid===r.id).forEach(x=>{ up['pva379/cashflow/'+l.id+'/lai/'+x.k]=null; }); } });
+  bus.forEach(k=>{ up['pva379/bankBu/'+k]=null; });
+  if(del) up['pva379/bankReq/'+id]=null; else { up['pva379/bankReq/'+id+'/ok']=null; up['pva379/bankReq/'+id+'/rej']=null; }
+  _cashBusySet(true);
+  try{
+    for(const r of recs){ await moveToTrash('cashflow', r.id, r); }
+    await db.ref().update(up);
+    recs.forEach(r=>{ try{ syncCashDeleteToSheet(r.id); }catch(e){} });
+    showToast(del ? '🗑 Đã xoá đề nghị và gỡ '+recs.length+' khoản' : '↩ Đã bỏ duyệt — gỡ '+recs.length+' khoản, đề nghị quay về chờ duyệt');
+  }catch(e){ showToast('❌ Không gỡ được: '+(e.code||e.message||'')); }
+  finally{ _cashBusySet(false); }
+}
+async function buUndo(id, del){
+  if(!_isApprover()) return; const b=bankBu[id]; if(!b || !b.ok) return;
+  const pd=_buPaid(b); if(pd>0.5){ alert('Thủ quỹ đã bù '+fmtVND(pd)+' — xoá khoản chuyển bù trong Sổ quỹ trước, rồi bấm lại.'); return; }
+  if(!confirm((del?'XOÁ':'BỎ DUYỆT')+' khung cần bù '+fmtVND(+b.amount||0)+' vào '+acctLabel(b.acct)+'?'+(del?'':'\n\nĐề nghị bù quay về chờ GĐ duyệt.'))) return;
+  try{ if(del) await db.ref('pva379/bankBu/'+id).remove(); else await db.ref('pva379/bankBu/'+id).update({ ok:null, amount:null });
+    showToast(del?'🗑 Đã xoá khung cần bù':'↩ Đã bỏ duyệt — chờ GĐ duyệt lại'); }
+  catch(e){ showToast('❌ '+(e.code||e.message||'')); }
+}
 // ── KHUNG CẦN BÙ VÀO TK ──
 function _buPaid(b){ const P=(b&&b.paid)||{}; const ids=new Set((cashflow||[]).map(r=>r.id)); return Object.keys(P).reduce((t,k)=>t+(ids.has(k)?(+P[k]||0):0),0); }
 function _buLeft(b){ return Math.max(0,(+b.amount||0)-_buPaid(b)); }
@@ -17548,7 +17611,8 @@ function _buHtml(){
   if(!open.length && !pend.length && !rejMine.length) return '';
   const BAL=cashTotals().byAcct||{}, tot=open.reduce((t,b)=>t+_buLeft(b),0), TQ=_isTreasurer() || currentRole==='dung', A=_isApprover();
   const row=b=>{ const a=CASH_ACCT[b.acct]||{}, bal=BAL[b.acct]||0; let btn='', st='';
-    if(b.ok){ const paid=_buPaid(b); st=`cần bù <b style="color:#b91c1c">${fmtVND(_buLeft(b))}</b>${paid>0?` · đã bù ${fmtVND(paid)} / ${fmtVND(+b.amount||0)}`:''}`; if(TQ) btn=`<button onclick="openBuPay('${sid(b.id)}')" style="${_CASH_BTN}background:#047857;color:#fff;border:none">💸 Bù</button>`; }
+    if(b.ok){ const paid=_buPaid(b); st=`cần bù <b style="color:#b91c1c">${fmtVND(_buLeft(b))}</b>${paid>0?` · đã bù ${fmtVND(paid)} / ${fmtVND(+b.amount||0)}`:''}`; if(TQ) btn=`<button onclick="openBuPay('${sid(b.id)}')" style="${_CASH_BTN}background:#047857;color:#fff;border:none">💸 Bù</button>`;
+      if(A && paid<=0.5) btn+=(b.src?'':`<button onclick="buUndo('${sid(b.id)}',false)" style="${_CASH_BTN}background:#fffbeb;color:#b45309;border:1px solid #fde68a">↩ Bỏ duyệt</button>`)+`<button onclick="buUndo('${sid(b.id)}',true)" style="${_CASH_BTN}background:#fef2f2;color:var(--red);border:1px solid #fecaca">🗑 Xoá</button>`; }   // v134
     else if(b.rej){ st=`<b style="color:#b91c1c">❌ GĐ từ chối</b>${b.rej.note?': '+esc(b.rej.note):''}`; btn=`<button onclick="buCancel('${sid(b.id)}')" style="${_CASH_BTN}background:#fff;color:var(--text-sub);border:1px solid #d1d5db">🗑 Xoá</button>`; }
     else { st=`đề nghị bù <b>${fmtVND(+b.req||0)}</b> · <b style="color:#b45309">chờ GĐ duyệt</b>`;
       if(A) btn=`<button onclick="buApprove('${sid(b.id)}')" style="${_CASH_BTN}background:#047857;color:#fff;border:none">✅ Duyệt số bù…</button><button onclick="buReject('${sid(b.id)}')" style="${_CASH_BTN}background:#fef2f2;color:var(--red);border:1px solid #fecaca">✖ Từ chối</button>`;

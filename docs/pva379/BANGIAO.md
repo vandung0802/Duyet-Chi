@@ -55,6 +55,15 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v134 (D 05/12/2026 "các khoản công nợ ngân hàng đang ko có nút xoá. GĐ bấm duyệt nhầm có thể bỏ duyệt và có thể xoá")
+- Đề nghị NH của kế toán NH (`pva379/bankReq`) đã duyệt: tab Vay → Ngân hàng có khung gói "✅ Đề nghị NH đã duyệt (n)" (`_bkDoneHtml`, 40 mới nhất; kế toán NH chỉ xem). GĐ / CT có 2 nút:
+  - **↩ Bỏ duyệt** (`bkUndo(id,false)`): gỡ mọi khoản máy GĐ đã ghi lúc duyệt (danh sách `ok.cf`: khoản vay, phí giải ngân, trả lãi / gốc, phí / chi phí khác) → vào Thùng rác; gỡ dòng lãi kỳ đã thêm vào khế ước (`lai/<k>` có `paid` = khoản trả lãi); gỡ khung "Cần bù" sinh từ bảng kê (`src` = mã đề nghị); xoá `ok` + `rej` → đề nghị quay về CHỜ GĐ DUYỆT (kế toán sửa được, GĐ duyệt lại hoặc từ chối).
+  - **🗑 Xoá** (`bkUndo(id,true)`): gỡ y như trên rồi xoá luôn đề nghị.
+  - Chặn (báo rõ phải gỡ gì trước): khoản vay đã có lần trả / phí ghi SAU gắn vào, đã có lãi kỳ, có phiếu trả gốc / lãi gắn, hoặc giải ngân thẳng đã ghi "đã chuyển" vào phiếu (khi đó xoá khoản vay bằng ⋯ → 🗑 Xóa trước — hàm cũ gỡ lần chuyển khỏi phiếu); khung bù đã được thủ quỹ bù đồng nào.
+  - Trên từng khoản sinh từ đề nghị (thẻ vay ⋯, thẻ phí ⋯, dòng trả nợ) thêm nút "↩ Bỏ duyệt đề nghị NH" (`_bkUndoBtn`, gắn vào `cashDelBtn`).
+- Khung "Cần bù vào TK" đã duyệt, chưa bù đồng nào: GĐ / CT "↩ Bỏ duyệt" (chỉ đề nghị bù kế toán tự gửi — xoá `ok` + `amount`, về chờ duyệt) và "🗑 Xoá" (`buUndo`).
+- Không đổi luật (GĐ / CT đã được ghi / xoá các nhánh này). Thử: `smoke96` (18 mục).
+
 ## v133 (D 05/12/2026 "vào sổ quỹ, bấm vào 1 khoản chi trong ngân hàng vẫn chưa nhảy về khoản gốc được")
 - Dòng sổ quỹ sinh từ phiếu thay dấu 📄 bằng nút **📄 Phiếu** (`_cbPidBtn`) — BẤM 1 LẦN là mở phiếu gốc (`_ddOpenPid`), không phụ thuộc chạm 2 lần (có máy / trình duyệt nuốt mất chạm 2 lần, hoặc người dùng chỉ bấm 1 lần). Chạm 2 lần vào dòng vẫn giữ. Đầu danh sách xổ từng TK có dòng hướng dẫn khi có dòng gắn phiếu.
 - Chưa rõ nguyên nhân cụ thể trên máy D [chưa tái hiện được trên máy giả lập — ở đó chạm 2 lần chạy đúng]. Dòng KHÔNG sinh từ phiếu (phí / lãi NH ghi thẳng sổ quỹ, vay, thu, chuyển nội bộ) vẫn không có nút vì không có phiếu gốc.
