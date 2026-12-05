@@ -2134,7 +2134,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261205-v130';
+const APP_VERSION = '20261205-v131';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -3976,7 +3976,7 @@ function initFirebaseSync(){
     // ── assets (v40: VẬT TƯ / THIẾT BỊ LUÂN CHUYỂN — ngăn riêng pva379/assets, không dính tiền) ──
     // ── v41 thùng rác (pva379/trash/<loại>/<id>) — ai đã duyệt cũng xem, CT khôi phục / xoá hẳn ──
     db.ref('pva379/baoLanh').off('value');   // v58: bảo lãnh
-    db.ref('pva379/baoLanh').on('value', snap=>{ baoLanh = snap.val() || {}; _navBadgeSoon(); try{ renderBlAlert(); }catch(e){} try{ const pg=document.getElementById('page-baolanh'); if(pg && pg.style.display!=='none') renderBaoLanh(); }catch(e){} }, ()=>{ baoLanh = {}; });
+    db.ref('pva379/baoLanh').on('value', snap=>{ baoLanh = snap.val() || {}; _blLoaded = true; try{ setTimeout(_acctStdRun, 1500); }catch(e){} _navBadgeSoon(); try{ renderBlAlert(); }catch(e){} try{ const pg=document.getElementById('page-baolanh'); if(pg && pg.style.display!=='none') renderBaoLanh(); }catch(e){} }, ()=>{ baoLanh = {}; });
     db.ref('pva379/delReqs').off('value');   // v43: đề nghị xoá chờ Dũng
     db.ref('pva379/delReqs').on('value', snap=>{ delReqs = snap.val() || {}; _navBadgeSoon(); try{ renderDelReqPanel(); }catch(e){} try{ const pg=document.getElementById('page-settings'); if(pg && pg.style.display!=='none') renderSettings(); }catch(e){} }, ()=>{ delReqs = {}; });
     db.ref('pva379/trash').off('value');
@@ -14915,11 +14915,11 @@ function _grpShort(g){ g=String(g||'').trim(); if(/^ti[eề]n m[aặ]t$/i.test(g
 Object.defineProperty(CASH_ACCT, '_none', { enumerable:false, value:{name:'Chưa có tài khoản', group:'', label:'Chưa có tài khoản', short:'?', color:'#6b7280', icon:'❔', off:true} });
 // Sơ đồ tài khoản D vẽ tay 19/11/2026 (BIDV của CT 379 đã gạch). D nạp 1 lần ở Cài đặt rồi tự sửa.
 const DEFAULT_ACCOUNTS = [
-  ['CT 379',  ['SH','LP','PG','TP','Vietin','Vietcom','MSB','MB']],
-  ['CT PVA',  ['TP','PG','MSB','Vietin','Vietcom','LP','BIDV','SH','Tech']],
-  ['CT 279',  ['TP','MSB','Tech','Vietbank']],
-  ['CT THHD', ['SH']],
-  ['Tiền mặt',['TP Trang','Tech Trang','Vietin Trang']],
+  ['CT 379',  ['SHB','LPBank','PGBank','TPBank','VietinBank','Vietcombank','MSB','MB']],   // v131: tên chuẩn (D 05/12)
+  ['CT PVA',  ['TPBank','PGBank','MSB','VietinBank','Vietcombank','LPBank','BIDV','SHB','Techcombank']],
+  ['CT 279',  ['TPBank','MSB','Techcombank','Vietbank']],
+  ['CT THHD', ['SHB']],
+  ['Tiền mặt',['TPBank (Trang)','Techcombank (Trang)','VietinBank (Trang)']],
 ];
 let _ACCT_OPTS = '';
 function _loadAccounts(raw){
@@ -15032,6 +15032,33 @@ async function addAccount(){
   const order = sameG.length ? Math.max(...sameG)+1 : maxOrder+10;
   try{ await db.ref('pva379/meta/accounts/'+_newAcctKey()).set({name:nm, group:g, order}); document.getElementById('acct-new-name').value=''; showToast('✅ Đã thêm '+g+' · '+nm); }
   catch(e){ showToast('❌ Không lưu được: '+(e.message||e.code||'')); }
+}
+// ══ v131 (D 05/12/2026 "đúng hết rồi lấy theo tên đề xuất"): CHUẨN HOÁ TÊN TÀI KHOẢN NGÂN HÀNG — SH → SHB, Vietin → VietinBank…
+//  Chạy 1 lần trên máy CT khi đã tải xong sổ quỹ + bảo lãnh: đổi meta/accounts/<k>/name VÀ mọi chỗ lưu nhãn chữ "<công ty> · <tên cũ>"
+//  (cashflow lenderName / bank, baoLanh bank, bankReq loan.lenderName) trong MỘT lần ghi — không thì _blBankKey (ký quỹ BL về TK)
+//  và "Theo ngân hàng" tab Vay lệch tên. Không đụng editReq (luật chỉ cho tạo mới). Tên đã chuẩn thì không làm gì.
+const _ACCT_STD = { 'SH':'SHB', 'LP':'LPBank', 'PG':'PGBank', 'TP':'TPBank', 'Vietin':'VietinBank', 'Vietcom':'Vietcombank', 'Tech':'Techcombank',
+  'TP Trang':'TPBank (Trang)', 'Tech Trang':'Techcombank (Trang)', 'Vietin Trang':'VietinBank (Trang)' };   // MSB, MB, BIDV, Vietbank giữ nguyên
+let _blLoaded = false, _bankReqLoaded = false, _acctStdDone = false;
+function _acctStdPlan(){
+  const ren={}, map={};
+  Object.keys(CASH_ACCT).forEach(k=>{ const a=CASH_ACCT[k], nm=String(a.name||'').trim(), to=_ACCT_STD[nm]; if(!to || to===nm) return;
+    if(_acctsOfGroup(a.group).some(j=>j!==k && String(CASH_ACCT[j].name||'').trim()===to)) return;   // nhóm đã có tên mới → bỏ, tránh trùng
+    ren[k]=to; const g=_grpShort(a.group); map[g+' · '+nm]=g+' · '+to; });
+  const up={}; Object.keys(ren).forEach(k=>{ up['pva379/meta/accounts/'+k+'/name']=ren[k]; });
+  let n=0; const fix=(path,v)=>{ const t=map[String(v==null?'':v).trim()]; if(t){ up[path]=t; n++; } };
+  (cashflow||[]).forEach(r=>{ if(!r || !r.id) return; if(typeof r.lenderName==='string') fix('pva379/cashflow/'+r.id+'/lenderName', r.lenderName); if(typeof r.bank==='string') fix('pva379/cashflow/'+r.id+'/bank', r.bank); });
+  Object.keys(baoLanh||{}).forEach(id=>{ const b=baoLanh[id]; if(b && typeof b.bank==='string') fix('pva379/baoLanh/'+id+'/bank', b.bank); });
+  Object.keys(bankReq||{}).forEach(id=>{ const q=bankReq[id]; if(q && q.loan && typeof q.loan.lenderName==='string') fix('pva379/bankReq/'+id+'/loan/lenderName', q.loan.lenderName); });
+  return {ren, map, up, n};
+}
+async function _acctStdRun(){
+  if(_acctStdDone || currentRole!=='dung' || (typeof _viewAs!=='undefined' && _viewAs) || !db || !fbInitialLoadDone || !_metaLoaded || !_cashLoaded || !_blLoaded || !_bankReqLoaded) return;
+  const P=_acctStdPlan(), nr=Object.keys(P.ren).length; _acctStdDone=true; if(!nr) return;
+  const ex=Object.keys(P.map).slice(0,6).map(o=>o+' → '+P.map[o].split(' · ').slice(1).join(' · ')).join('\n');
+  if(!confirm('Chuẩn hoá tên '+nr+' tài khoản ngân hàng theo tên anh đã chốt:\n'+ex+(nr>6?'\n…':'')+'\n\nĐổi kèm tên trên '+P.n+' khoản vay / phí / bảo lãnh đã ghi (số tiền giữ nguyên).')) return;
+  try{ await db.ref().update(P.up); showToast('✅ Đã chuẩn hoá tên '+nr+' tài khoản ngân hàng'+(P.n?' + '+P.n+' khoản liên quan':'')); }
+  catch(e){ _acctStdDone=false; showToast('❌ Không đổi được tên ngân hàng: '+(e.code||e.message||'')+' — chưa có gì bị đổi'); }
 }
 async function renameAccount(k){
   if(currentRole!=='dung' || !CASH_ACCT[k]) return;
@@ -15186,6 +15213,7 @@ function listenCashflow(){
     const raw = snap.val() || {};
     cashflow = Object.keys(raw).map(k=>({id:k, ...raw[k]}));
     _cashLoaded = true;
+    try{ setTimeout(_acctStdRun, 1500); }catch(e){}   // v131
     if(document.getElementById('page-cash') && document.getElementById('page-cash').style.display!=='none') renderCashActive();
     try{ updateCashBadge(); }catch(e){}
   }, ()=>{});
@@ -17348,7 +17376,7 @@ let bankReq = {}, bankBu = {};
 const BK_KIND = { lai:'Lãi', goc:'Gốc', phi:'Phí', khac:'Chi phí khác' };
 function _bankListen(){
   if(!db || !(currentUser && (_isBankKT() || _cashCanSee()))) return;
-  ['bankReq','bankBu'].forEach(n=>{ db.ref('pva379/'+n).off('value'); db.ref('pva379/'+n).on('value', snap=>{ if(n==='bankReq') bankReq=snap.val()||{}; else bankBu=snap.val()||{};
+  ['bankReq','bankBu'].forEach(n=>{ db.ref('pva379/'+n).off('value'); db.ref('pva379/'+n).on('value', snap=>{ if(n==='bankReq'){ bankReq=snap.val()||{}; _bankReqLoaded=true; try{ setTimeout(_acctStdRun, 1500); }catch(e){} } else bankBu=snap.val()||{};
     try{ if(document.getElementById('page-cash') && document.getElementById('page-cash').style.display!=='none') renderCashActive(); }catch(e){} try{ updateCashBadge(); }catch(e){} }, ()=>{}); });
 }
 function _uidMe(){ return (currentUser&&currentUser.uid)||''; }
