@@ -1,4 +1,4 @@
-const VERSION = '20261205-pv129';
+const VERSION = '20261205-pv130';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
   event.waitUntil(self.clients.claim().then(() => {

@@ -2134,7 +2134,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261205-v129';
+const APP_VERSION = '20261205-v130';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -2364,7 +2364,10 @@ function _safeArr(key){
   catch(e){ try{ localStorage.removeItem(key); }catch(e2){} return []; }
 }
 let proposals = _safeArr('pv_proposals');
-let persons    = _safeArr('pv_persons');
+// v130 (D 05/12 "danh sách người đề xuất sao lại mờ thế này"): đồng bộ tên v102 ghi meta/persons thành mảng CHỮ → mọi chỗ đọc p.name ra rỗng.
+// Mọi lần nạp danh sách đều qua _normPersons: chữ → {name, role:''}, bỏ phần tử rỗng / trùng tên.
+function _normPersons(a){ const out=[], seen=new Set(); (Array.isArray(a)?a:Object.values(a||{})).forEach(x=>{ const o = typeof x==='string' ? {name:x, role:''} : (x && typeof x==='object' ? {name:String(x.name||''), role:String(x.role||'')} : null); if(!o) return; o.name=o.name.trim(); if(!o.name || seen.has(o.name)) return; seen.add(o.name); out.push(o); }); return out; }
+let persons    = _normPersons(_safeArr('pv_persons'));
 let _acctNames = [], _acctNamesLoaded = false;   // v95: tên tài khoản đã Cho xem — chỉ Dũng nạp (xem _loadAcctNames)
 let sites      = _safeArr('pv_sites');
 let sheetUrl   = sanitizeSheetUrl(localStorage.getItem('pv_sheetUrl')||'');
@@ -3751,7 +3754,7 @@ function initFirebaseSync(){
     if(!_metaLoaded || !_proposalsLoaded || !_khLoaded) return; // v125: chờ cả kho P.KH (bị chặn quyền thì đã tự đánh dấu loaded-rỗng)
     fbConnected=true; updateFbBadge(true);
     const meta = _metaData;
-    persons = (Array.isArray(meta.persons) ? meta.persons : Object.values(meta.persons||{})).filter(x=>x && (typeof x==='string' || x.name)); // v180 (379): xoá tay 1 phần tử trong Console → Firebase trả object
+    persons = _normPersons(meta.persons);   // v130: chữ → {name, role} // v180 (379): xoá tay 1 phần tử trong Console → Firebase trả object
     sites   = (Array.isArray(meta.sites)   ? meta.sites   : Object.values(meta.sites||{})).filter(Boolean);
     _tgToken = meta.telegramBotToken || ''; _tgChatId = meta.telegramChatId || ''; // v167: cấu hình bot Telegram (chỉ nằm trong Firebase, không nằm trong file)
     sheetViewUrl = sanitizeViewUrl(meta.sheetViewUrl);   // v41
@@ -4073,7 +4076,7 @@ function initFirebaseSync(){
     const snapshot_combined = { proposals: oldProposals, meta: _metaData };
     const data = snapshot_combined;
     proposals = data.proposals || [];
-    persons   = (_metaData.persons) || [];
+    persons   = _normPersons(_metaData.persons);
     sites     = (_metaData.sites)   || [];
     localStorage.setItem('pv_proposals', JSON.stringify(proposals));
     localStorage.setItem('pv_persons',   JSON.stringify(persons));
@@ -8855,9 +8858,9 @@ async function _nameSyncRun(jobs, quiet){
   const up={}, cnt={p:0, k:0, l:0}, allOld=new Map();
   jobs.forEach(j=>{ const o=_nameSyncBuild(j.uid, j.olds, j.name, up, cnt); o.forEach(x=>allOld.set(x, _nmT(j.name))); });
   // danh sách người đề xuất
-  const pl=(persons||[]).map(x=>typeof x==='string'?x:(x&&x.name)||'').filter(Boolean); let chg=false; const nl=[];
-  pl.forEach(n=>{ const t=allOld.get(_nmT(n)) || n; if(t!==n) chg=true; if(!nl.some(y=>_nmT(y)===_nmT(t))) nl.push(t); });
-  jobs.forEach(j=>{ if(!nl.some(y=>_nmT(y)===_nmT(j.name)) && pl.some(n=>allOld.get(_nmT(n))===_nmT(j.name))) nl.push(_nmT(j.name)); });
+  // v130: giữ dạng {name, role} (v102 ghi thành mảng chữ → mất tên trong Cài đặt + mất chức vụ)
+  const pl=_normPersons(persons); let chg=pl.length!==(persons||[]).length || (persons||[]).some(x=>typeof x==='string'); const nl=[];
+  pl.forEach(o=>{ const t=allOld.get(_nmT(o.name)) || o.name; if(t!==o.name) chg=true; const ex=nl.find(y=>_nmT(y.name)===_nmT(t)); if(!ex) nl.push({name:t, role:o.role||''}); else if(!ex.role && o.role) ex.role=o.role; });
   if(chg){ up['pva379/meta/persons']=nl; cnt.l=1; }
   if(!Object.keys(up).length){ if(!quiet) showToast('Không có gì cần đồng bộ'); return false; }
   const msg=[cnt.p?cnt.p+' phiếu':'', cnt.c?cnt.c+' khoản sổ quỹ / bảo lãnh / thiết bị (tên người ghi)':'', cnt.k?cnt.k+' sổ thu chi':'', cnt.l?'danh sách người đề xuất':''].filter(Boolean).join(', ');
@@ -8870,7 +8873,7 @@ async function _nameSyncRun(jobs, quiet){
   Object.keys(up).forEach(k=>{ let m=k.match(/^pva379\/cashflow\/([^/]+)\/byName$/); if(m){ const r=(cashflow||[]).find(x=>x.id===m[1]); if(r) r.byName=up[k]; return; }
     m=k.match(/^pva379\/baoLanh\/([^/]+)\/byName$/); if(m && baoLanh[m[1]]){ baoLanh[m[1]].byName=up[k]; return; }
     m=k.match(/^pva379\/tb\/items\/([^/]+)\/byName$/); if(m && tbItems[m[1]]) tbItems[m[1]].byName=up[k]; });
-  if(up['pva379/meta/persons']) persons=up['pva379/meta/persons'];
+  if(up['pva379/meta/persons']) persons=_normPersons(up['pva379/meta/persons']);
   try{ save(); }catch(e){} try{ renderAll(); }catch(e){}
   showToast('✅ Đã đồng bộ tên: '+msg); return true;
 }

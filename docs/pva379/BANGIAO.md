@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v130 (D 05/12/2026 "danh sách người đề xuất sao lại mờ thế này")
+- Lỗi từ v102: `_nameSyncRun` ghi `meta/persons` thành MẢNG CHỮ → Cài đặt (`p.name`) ra dòng trống, ô chọn người đề xuất (`_proposerOptions`) mất các tên gõ tay, chức vụ mất.
+- Sửa: `_normPersons()` — mọi lần nạp (localStorage, Firebase meta, định dạng cũ, sau đồng bộ) đổi chữ → `{name, role:''}`, bỏ rỗng / trùng. `_nameSyncRun` giữ `{name, role}` (đổi tên giữ chức vụ). Không tự ghi lại dữ liệu; lần CT thêm / xoá người, danh sách lưu lại dạng đúng.
+- Chức vụ của những người đã bị đồng bộ thành chữ thì đã mất (lấy lại được từ bản sao lưu nếu cần).
+- Thử: smoke92 OK.
+
 ## Tác vụ cấp quyền kế toán ngân hàng (D 05/12/2026 "gán quyền ngân hàng cho …")
 - `cap-quyen-nganhang-pva379.yml` (gõ `NH`) + `scripts/cap-quyen-nganhang-pva379.js`: bật `userRoles/<uid>/bankKT` cho đúng 1 tài khoản (so mã băm TỪ CUỐI của tên, giữ dấu; khớp ≠ 1 thì bỏ qua). Quyền NH chỉ chạy khi có vai Kế toán (`_isBankKT` = bankKT && `_isKT()`) → tài khoản đang Thành viên được thêm `role2 = 'ketoan'`; thủ quỹ / GĐ / CT / CB CT bỏ qua. Chỉ ghi bankKT / role2, nhật ký chỉ in số lượng.
 - Người được cấp phải tải lại app (cờ bankKT đọc lúc đăng nhập). Về sau CT bật / tắt ở Cài đặt → ô "🏦 Phụ trách ngân hàng" (chỉ hiện ở tài khoản có vai Kế toán).
