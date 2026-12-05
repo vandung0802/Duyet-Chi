@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v131 (D 05/12/2026 "đúng hết rồi lấy theo tên đề xuất")
+- Chuẩn hoá tên tài khoản ngân hàng: SH → SHB, LP → LPBank, PG → PGBank, TP → TPBank, Vietin → VietinBank, Vietcom → Vietcombank, Tech → Techcombank, TP / Tech / Vietin Trang → TPBank / Techcombank / VietinBank (Trang); MSB, MB, BIDV, Vietbank giữ (`_ACCT_STD`).
+- `_acctStdRun()` chạy 1 lần trên máy CT khi đã tải xong meta + cashflow + baoLanh + bankReq: hỏi xác nhận rồi ghi MỘT lần `meta/accounts/<k>/name` + mọi nhãn chữ "<công ty> · <tên cũ>" ở `cashflow/*/lenderName|bank`, `baoLanh/*/bank`, `bankReq/*/loan/lenderName` (để `_blBankKey` vẫn ra đúng TK, "Theo ngân hàng" không tách đôi). Không đụng `editReq` đang chờ, không đụng tên ngân hàng gõ tay không kèm công ty, không đụng số tiền. Nhóm đã có tên mới thì bỏ qua tài khoản đó (tránh trùng).
+- `DEFAULT_ACCOUNTS` (nạp sổ mới) đổi theo tên chuẩn.
+- Thử: smoke93 OK.
+
 ## v130 (D 05/12/2026 "danh sách người đề xuất sao lại mờ thế này")
 - Lỗi từ v102: `_nameSyncRun` ghi `meta/persons` thành MẢNG CHỮ → Cài đặt (`p.name`) ra dòng trống, ô chọn người đề xuất (`_proposerOptions`) mất các tên gõ tay, chức vụ mất.
 - Sửa: `_normPersons()` — mọi lần nạp (localStorage, Firebase meta, định dạng cũ, sau đồng bộ) đổi chữ → `{name, role:''}`, bỏ rỗng / trùng. `_nameSyncRun` giữ `{name, role}` (đổi tên giữ chức vụ). Không tự ghi lại dữ liệu; lần CT thêm / xoá người, danh sách lưu lại dạng đúng.
