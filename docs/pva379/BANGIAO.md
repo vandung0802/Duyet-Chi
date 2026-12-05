@@ -55,6 +55,13 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v135 (D 05/12/2026 "mình muốn bấm xem khoản 523tr là ở đâu, nhấp vào số 523 hay nhấp vào dòng đó, hiện tại mình ko xem được")
+- Sổ quỹ: MỌI dòng sinh từ khoản sổ quỹ mang `cid` (mã khoản gốc, gắn trong `cashBookRows`). BẤM 1 LẦN vào bất kỳ chỗ nào của dòng (`tr.cb-row`, `_cbRowClick`; nút trong dòng tự lo):
+  - dòng phiếu → mở phiếu gốc (`_ddOpenPid`);
+  - dòng khoản sổ quỹ → hộp **"🔍 Khoản này từ đâu"** (`_cbSrc`): số tiền, loại, nội dung, ngày, TK, gốc / lãi, khoản vay gắn (còn nợ, ngày vay) hoặc cảnh báo không gắn, người ghi, kế toán NH khai, người duyệt, đề nghị NH gốc; nút **🏦 Mở khoản vay** (`_cbGoLoan`: sang tab Vay đúng bên NH / cá nhân, bỏ lọc "Còn nợ" + chữ tìm, mở mục, mở lịch sử trả, cuộn + viền cam thẻ) / mở tab Vay mục phí (`_cbGoCf`) / mở tab tương ứng / mở phiếu gốc; nút sửa / xoá / bỏ duyệt đề nghị NH như trên thẻ.
+- Bỏ chạm 2 lần ở Sổ quỹ (bấm 1 lần thay); nút 📄 Phiếu giữ. Dòng đầu kỳ không bấm được.
+- Thử: `smoke97` (9 mục).
+
 ## v134 (D 05/12/2026 "các khoản công nợ ngân hàng đang ko có nút xoá. GĐ bấm duyệt nhầm có thể bỏ duyệt và có thể xoá")
 - Đề nghị NH của kế toán NH (`pva379/bankReq`) đã duyệt: tab Vay → Ngân hàng có khung gói "✅ Đề nghị NH đã duyệt (n)" (`_bkDoneHtml`, 40 mới nhất; kế toán NH chỉ xem). GĐ / CT có 2 nút:
   - **↩ Bỏ duyệt** (`bkUndo(id,false)`): gỡ mọi khoản máy GĐ đã ghi lúc duyệt (danh sách `ok.cf`: khoản vay, phí giải ngân, trả lãi / gốc, phí / chi phí khác) → vào Thùng rác; gỡ dòng lãi kỳ đã thêm vào khế ước (`lai/<k>` có `paid` = khoản trả lãi); gỡ khung "Cần bù" sinh từ bảng kê (`src` = mã đề nghị); xoá `ok` + `rej` → đề nghị quay về CHỜ GĐ DUYỆT (kế toán sửa được, GĐ duyệt lại hoặc từ chối).
