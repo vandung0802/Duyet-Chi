@@ -55,6 +55,14 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v141 (D 08/12/2026 — đề xuất mua NHIỀU MÓN trên 1 phiếu)
+- D: "trên 1 đề xuất có thể nhập nhiều món (3 thanh I350, 3 thanh I200, 1 thanh H…), mỗi cái 1 số tiền khác nhau, cộng vận chuyển — tổng ra 1 phiếu". D chốt: vận chuyển CHIA vào giá trị từng món; tổng KHÔNG sửa tay (làm tròn ở từng dòng hoặc dòng giảm giá); mọi dòng đều là máy, TB (vật tư khác lập phiếu riêng); phiếu lập từ mục Đề xuất giữ như cũ.
+- Form Thiết bị → Thêm → 🛒 Đề xuất mua mới: bảng món `#tbq-rows` (dòng `.tbq-row` data-i: `tbq-n/q/u/p/a-<i>`, thành tiền tự nhân kiểu v140) + dòng kèm `#tbq-ext` (`tbq-es/en/ea-<j>`: ＋ cộng thêm / − giảm giá) + tổng `#tbq-tot` (chỉ hiện). Hàm `_tbqAddRow`, `_tbqAddExt`, `_tbqRow`, `_tbqRead`, `_tbqSum`. Đổi loại từ form thêm máy sang mua mang tên / SL / ĐVT vào dòng 1.
+- Dữ liệu phiếu: `tbBuy {loc, items:[{name, qty, unit?, price?, amt}], ext?:[{name, amt (âm = giảm)}]}`; phiếu 1 món vẫn kèm `name/qty/unit/price` như v137. desc ≤300 kê các món, note kê từng dòng.
+- `_tbBuyAlloc(b)`: chia tổng khoản kèm theo tỷ lệ tiền (món cuối nhận phần lẻ) → `val`. Hộp xác nhận vào Thiết bị điền sẵn từng món theo `val`; `_tbBuySum` so với số đã chi (`#tbb-sum` data-tot), lệch thì báo đỏ + hỏi lại khi lưu.
+- Thẻ phiếu (mục Đề xuất) có `<details>` bảng các món (`_tbBuyTbl`, từ 2 món).
+- Thử: smoke103 — 14 mục đúng.
+
 ## v140 (D 08/12/2026 — số lượng × đơn giá tự nhân, sửa tay để làm tròn)
 - D: "Các phần nhập số lượng, đơn giá tự nhân ra số cuối cùng, nhưng cũng cho nhập số vào — thực tế làm tròn nên lệch."
 - Hàm chung `_qtyNum` (đọc số đầu ô SL, nhận "12,5 tấn"), `_mulCalc(qId, pId, tId, rate, keep)`, `_mulHint(tId)`, `_mulBack(tId)`; dòng nhỏ `#<ô thành tiền>-mh` (lớp `.mul-hint`).

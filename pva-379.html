@@ -2140,7 +2140,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261208-v140';
+const APP_VERSION = '20261208-v141';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -4948,6 +4948,7 @@ function _buildCard(p){
       <img src="${esc(thumbSrc(src))}" loading="lazy" decoding="async" onclick="openImg('${sid(p.id)}','proof',${idx})" alt="Chứng từ ${idx+1}">
     </div>`).join('')}</div>` : '';
   const noteHtml  = p.note     ? `<div class="proposal-note">💬 ${esc(p.note)}</div>` : '';
+  const tbBuyHtml = _tbBuyTbl(p);   // v141
   // v41: HÓA ĐƠN / PHIẾU MUA HÀNG — người lập thêm; ai cũng xem/copy; nhắc khi đã chuyển tiền mà chưa có
   const invoiceImages = Array.isArray(p.invoiceImages) ? p.invoiceImages : [];
   const _invMine = _isMyProposal(p);
@@ -5014,7 +5015,7 @@ function _buildCard(p){
         </div>
         <div class="proposal-badge-area">${badgeHtml}</div>
       </div>
-      ${noteHtml}
+      ${noteHtml}${tbBuyHtml}
       ${logHtml}
       ${settleHtml}
       ${opinionHtml}
@@ -9974,27 +9975,74 @@ const _tbX = t => `<div style="display:flex;justify-content:space-between;align-
 const TB_UNITS = ['cái','chiếc','bộ','m²','m','md','cây','tấm','tấn','kg','m³','cuộn','tháng'];
 // v99 (D 01/12 "khi thêm thiết bị, mục thuộc loại chỉ có máy thiết bị công ty hoặc máy thuê"): đổi loại trong form → vẽ lại form loại đó, giữ chữ đã gõ
 function _tbKindSwitch(v){ const g=x=>document.getElementById(x), keep={}; ['tb-name','tb-qty','tb-unit','tb-code','tb-loc','tb-keeper','tb-note'].forEach(i=>{ if(g(i)) keep[i]=g(i).value; });
-  if(v==='mua') openTbBuyReq(); else openTbModal(null, v==='thue'?'thue':'cty'); Object.keys(keep).forEach(i=>{ if(g(i) && keep[i]!=null && keep[i]!=='') g(i).value=keep[i]; }); }
+  if(v==='mua'){ openTbBuyReq({name:keep['tb-name'], qty:keep['tb-qty'], unit:keep['tb-unit']}); return; } openTbModal(null, v==='thue'?'thue':'cty'); Object.keys(keep).forEach(i=>{ if(g(i) && keep[i]!=null && keep[i]!=='') g(i).value=keep[i]; }); }
 // ══ v137 (D 08/12/2026 "ở mục thêm thiết bị thêm đề xuất mua mới, có giá tiền và chi tiết, xong ra phiếu đề xuất hiện lên mục Đề xuất
 //    để duyệt và chi tiền — 2 cách nhập: bên đề xuất sang thiết bị hoặc ngược lại") ══
 //  Form trong Thiết bị → phiếu đề xuất loại "Máy, TB mua mới" (costType thietbi) kèm tbBuy {name, qty, unit, loc, price}.
 //  Duyệt → thủ quỹ chuyển đủ → khung "🛒 … đã chi xong" (v73) điền sẵn tên / số lượng / nơi để → kế toán bấm ✅ Vào thiết bị.
 //  Cách ngược lại (lập phiếu ở Đề xuất, loại chi phí "Máy, TB mua mới") vẫn như v73.
-function openTbBuyReq(){
+// v141 (D 08/12 "trên 1 đề xuất nhập nhiều món, mỗi cái 1 số tiền khác nhau, cộng vận chuyển… tổng ra 1 phiếu"): bảng nhiều món
+//  (tên · SL · ĐVT · đơn giá · thành tiền tự nhân, sửa tay được) + dòng chi phí kèm (vận chuyển, bốc xếp…) / giảm giá, làm tròn.
+//  TỔNG = cộng các dòng, KHÔNG sửa tay (D chốt). tbBuy {loc, items:[{name,qty,unit,price,amt}], ext:[{name,amt (âm = giảm)}]};
+//  chi phí kèm / giảm chia vào GIÁ TRỊ từng món theo tỷ lệ tiền (D chốt — nguyên giá gồm chi phí vận chuyển, bốc xếp). Mọi dòng đều là máy, TB (vật tư khác: lập phiếu riêng).
+let _tbqN = 0, _tbqE = 0;
+function openTbBuyReq(pre){
   if(!_tbWriter()){ showToast('🔒 Kế toán / GĐ / CT mới lập phiếu mua máy, thiết bị'); return; }
+  _tbqN=0; _tbqE=0;
   _tbOverlay(_tbX('🛒 Đề xuất mua máy, thiết bị mới') + `
     <div class="form-group"><label class="form-label">Thuộc loại *</label><select id="tb-kindsel" class="form-input form-select" onchange="_tbKindSwitch(this.value)"><option value="cty">🏗 Máy, thiết bị công ty</option><option value="thue">📥 Máy, thiết bị đi thuê</option><option value="mua" selected>🛒 Đề xuất mua mới (lập phiếu chi)</option></select></div>
-    <div class="form-group"><label class="form-label">Tên máy / thiết bị cần mua *</label><input id="tb-name" class="form-input" placeholder="VD: Máy đầm cóc Mikasa, Máy cắt sắt, Ván khuôn thép…"></div>
-    <div style="display:flex;gap:6px"><div class="form-group" style="flex:1"><label class="form-label">Số lượng</label><input id="tb-qty" class="form-input" type="number" inputmode="decimal" min="0" step="any" value="1" oninput="_tbqCalc()"></div>
-      <div class="form-group" style="flex:1"><label class="form-label">Đơn vị</label><input id="tb-unit" class="form-input" list="tb-units" value="cái"><datalist id="tb-units">${TB_UNITS.map(u=>`<option value="${u}">`).join('')}</datalist></div></div>
-    <div class="form-group"><label class="form-label">Đơn giá</label><input id="tbq-price" class="form-input" type="text" inputmode="numeric" oninput="fmtAmountInput(this);_tbqCalc()" placeholder="Giá 1 đơn vị — tự nhân ra thành tiền"></div>
-    <div class="form-group"><label class="form-label">Thành tiền đề xuất *</label><input id="tbq-amt" class="form-input" type="text" inputmode="numeric" oninput="fmtAmountInput(this);_mulHint('tbq-amt')" placeholder="Số tiền xin duyệt chi"><div id="tbq-amt-mh" class="mul-hint"></div></div>
+    <label class="form-label">Các món mua *</label>
+    <div id="tbq-rows"></div>
+    <button type="button" id="tbq-addrow" onclick="_tbqAddRow()" style="margin:0 0 8px;padding:7px 12px;border:1.5px dashed #7c3aed;background:#f5f3ff;color:#6d28d9;border-radius:9px;font-weight:800;font-size:13px;cursor:pointer">➕ Thêm món</button>
+    <div id="tbq-ext"></div>
+    <button type="button" id="tbq-addext" onclick="_tbqAddExt()" style="margin:0 0 8px;padding:6px 11px;border:1px dashed #94a3b8;background:#f8fafc;color:#334155;border-radius:9px;font-weight:700;font-size:12.5px;cursor:pointer">➕ Chi phí kèm (vận chuyển, bốc xếp…) / giảm giá, làm tròn</button>
+    <div id="tbq-total" style="margin:2px 0 10px;padding:8px 10px;border-radius:9px;background:#f5f3ff;font-size:12.5px;line-height:1.5"></div>
+    <datalist id="tb-units">${TB_UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>
     <div class="form-group"><label class="form-label">Mua về để ở *</label><select id="tb-loc" class="form-input form-select">${_tbLocOpts('__kho')}</select></div>
     <div class="form-group"><label class="form-label">Mua của (đơn vị / người bán)</label><input id="tbq-payee" class="form-input" list="tbq-payees"><datalist id="tbq-payees">${[...new Set((proposals||[]).map(q=>q&&q.payee).filter(Boolean))].slice(0,300).map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
     <div class="form-group"><label class="form-label">Thuế</label><select id="tbq-tax" class="form-input form-select"><option value="cothue">🧾 Có thuế (VAT)</option><option value="khongthue">📄 Không thuế VAT</option></select></div>
     <div class="form-group"><label class="form-label">Chi tiết (thông số, lý do mua, báo giá…)</label><textarea id="tb-note" class="form-input" rows="3"></textarea></div>
-    <div style="font-size:11.5px;color:var(--text-sub);margin:-4px 0 10px;line-height:1.5">Lưu xong thành <b>phiếu đề xuất</b> ở mục Đề xuất (loại "Máy, TB mua mới") — GĐ / CT duyệt, thủ quỹ chuyển tiền. Chi đủ thì máy hiện ở khung chờ kế toán xác nhận vào Thiết bị (đã điền sẵn).</div>
+    <div style="font-size:11.5px;color:var(--text-sub);margin:-4px 0 10px;line-height:1.5">Lưu xong thành <b>1 phiếu đề xuất</b> ở mục Đề xuất (loại "Máy, TB mua mới") — GĐ / CT duyệt, thủ quỹ chuyển tiền. Chi đủ thì các món hiện ở khung chờ kế toán xác nhận vào Thiết bị (đã điền sẵn, chi phí kèm đã chia vào giá trị từng món). Vật tư khác (que hàn, bu lông…) lập phiếu riêng.</div>
     <button type="button" id="tbq-save" onclick="saveTbBuyReq()" style="width:100%;padding:11px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:800;font-size:14px;cursor:pointer">📨 Lập phiếu đề xuất mua</button>`);
+  pre=pre||{}; _tbqAddRow(pre.name, pre.qty, pre.unit);
+}
+function _tbqAddRow(name, qty, unit){
+  const box=document.getElementById('tbq-rows'); if(!box) return; const i=_tbqN++;
+  const d=document.createElement('div'); d.className='tbq-row'; d.dataset.i=i; d.style.cssText='border:1px solid #ddd6fe;border-radius:9px;padding:7px;margin-bottom:6px';
+  d.innerHTML=`<div style="display:flex;gap:5px;align-items:center"><b class="tbq-no" style="font-size:12px;color:#6d28d9;min-width:18px"></b><input id="tbq-n-${i}" class="form-input" placeholder="Tên máy / thiết bị (VD: Thép hình I350)" value="${esc(name||'')}" style="margin:0;flex:1">${i?`<button type="button" onclick="this.closest('.tbq-row').remove();_tbqSum()" title="Bỏ món" style="border:none;background:#fef2f2;color:#b91c1c;border-radius:7px;padding:6px 9px;cursor:pointer;font-size:12px">✕</button>`:''}</div>
+    <div style="display:flex;gap:5px;margin-top:5px"><input id="tbq-q-${i}" class="form-input" type="number" inputmode="decimal" min="0" step="any" value="${+qty>0?esc(qty):'1'}" placeholder="SL" oninput="_tbqRow(${i})" style="margin:0;flex:0 0 62px"><input id="tbq-u-${i}" class="form-input" list="tb-units" value="${esc(unit||'cái')}" placeholder="ĐVT" style="margin:0;flex:0 0 66px"><input id="tbq-p-${i}" class="form-input" type="text" inputmode="numeric" placeholder="Đơn giá" oninput="fmtAmountInput(this);_tbqRow(${i})" style="margin:0;flex:1;min-width:0"></div>
+    <input id="tbq-a-${i}" class="form-input" type="text" inputmode="numeric" placeholder="Thành tiền món này" oninput="fmtAmountInput(this);_mulHint('tbq-a-${i}');_tbqSum()" style="margin:5px 0 0"><div id="tbq-a-${i}-mh" class="mul-hint"></div>`;
+  box.appendChild(d); _tbqSum();
+}
+function _tbqAddExt(){
+  const box=document.getElementById('tbq-ext'); if(!box) return; const j=_tbqE++;
+  const d=document.createElement('div'); d.className='tbq-extrow'; d.dataset.j=j; d.style.cssText='border:1px dashed #cbd5e1;border-radius:9px;padding:7px;margin-bottom:6px;background:#f8fafc';
+  d.innerHTML=`<div style="display:flex;gap:5px"><select id="tbq-es-${j}" class="form-input form-select" onchange="_tbqSum()" style="margin:0;flex:0 0 118px"><option value="1">＋ Cộng thêm</option><option value="-1">− Giảm giá</option></select><input id="tbq-en-${j}" class="form-input" list="tbq-extnames" value="Vận chuyển" style="margin:0;flex:1;min-width:0"><button type="button" onclick="this.closest('.tbq-extrow').remove();_tbqSum()" style="border:none;background:#fef2f2;color:#b91c1c;border-radius:7px;padding:6px 9px;cursor:pointer;font-size:12px">✕</button></div>
+    <input id="tbq-ea-${j}" class="form-input" type="text" inputmode="numeric" placeholder="Số tiền" oninput="fmtAmountInput(this);_tbqSum()" style="margin:5px 0 0">
+    <datalist id="tbq-extnames"><option value="Vận chuyển"><option value="Bốc xếp"><option value="Lắp đặt"><option value="Giảm giá"><option value="Làm tròn"></datalist>`;
+  box.appendChild(d); _tbqSum();
+}
+function _tbqRow(i){ _mulCalc('tbq-q-'+i, 'tbq-p-'+i, 'tbq-a-'+i); _tbqSum(); }
+function _tbqRead(){
+  const g=x=>document.getElementById(x), items=[], ext=[];
+  [...document.querySelectorAll('#tbq-rows .tbq-row')].forEach(r=>{ const i=r.dataset.i; items.push({ name:String((g('tbq-n-'+i)||{}).value||'').trim().slice(0,200), qtyRaw:String((g('tbq-q-'+i)||{}).value||'').trim(),
+    qty:_qtyNum((g('tbq-q-'+i)||{}).value), unit:String((g('tbq-u-'+i)||{}).value||'').trim().slice(0,20), price:Math.round(amtVal((g('tbq-p-'+i)||{}).value||'')), amt:Math.round(amtVal((g('tbq-a-'+i)||{}).value||'')) }); });
+  [...document.querySelectorAll('#tbq-ext .tbq-extrow')].forEach(r=>{ const j=r.dataset.j, a=Math.round(amtVal((g('tbq-ea-'+j)||{}).value||'')); if(!(a>0)) return;
+    ext.push({ name:(String((g('tbq-en-'+j)||{}).value||'').trim()||'Chi phí kèm').slice(0,100), amt: (g('tbq-es-'+j)||{}).value==='-1' ? -a : a }); });
+  const A=items.reduce((a,x)=>a+(x.amt||0),0), E=ext.reduce((a,x)=>a+x.amt,0);
+  return {items, ext, A, E, T:A+E};
+}
+function _tbqSum(){
+  document.querySelectorAll('#tbq-rows .tbq-row .tbq-no').forEach((b,k)=>{ b.textContent=(k+1)+'.'; });
+  const el=document.getElementById('tbq-total'); if(!el) return; const r=_tbqRead(), plus=r.ext.filter(x=>x.amt>0).reduce((a,x)=>a+x.amt,0), minus=-r.ext.filter(x=>x.amt<0).reduce((a,x)=>a+x.amt,0);
+  el.innerHTML=`Tiền hàng (${r.items.length} món): <b>${fmtVND(r.A)}</b>${plus?` · chi phí kèm <b>+${fmtVND(plus)}</b>`:''}${minus?` · giảm <b>−${fmtVND(minus)}</b>`:''}<br><span style="font-size:14px">TỔNG PHIẾU: <b id="tbq-tot" style="color:#6d28d9">${fmtVND(r.T)}</b></span>${r.ext.length?'<br><span style="font-size:11px;color:var(--text-sub)">Chi phí kèm / giảm giá chia vào giá trị từng món theo tỷ lệ tiền.</span>':''}`;
+}
+function _tbBuyTbl(p){ const b=p&&p.tbBuy; if(!b || !Array.isArray(b.items) || b.items.length<2) return ''; const ext=Array.isArray(b.ext)?b.ext.filter(Boolean):[];
+  return `<details style="margin-top:5px;font-size:12px" onclick="event.stopPropagation()"><summary style="cursor:pointer;font-weight:700;color:#6d28d9">🛒 ${b.items.length} món${ext.length?' + '+ext.length+' khoản kèm':''} — xem bảng</summary><div class="xl-wrap" style="margin-top:4px"><table class="xl-tbl"><thead><tr><th>Món</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead><tbody>${b.items.filter(Boolean).map(x=>`<tr><td>${esc(x.name||'')}</td><td style="text-align:right;white-space:nowrap">${esc(fmtQty(+x.qty||0))} ${esc(x.unit||'')}</td><td style="text-align:right">${x.price?fmt(x.price):''}</td><td style="text-align:right">${fmt(+x.amt||0)}</td></tr>`).join('')}${ext.map(x=>`<tr><td colspan="3"><i>${esc(x.name||'')}</i></td><td style="text-align:right">${+x.amt<0?'−':'+'}${fmt(Math.abs(+x.amt||0))}</td></tr>`).join('')}<tr><td colspan="3"><b>Tổng</b></td><td style="text-align:right"><b>${fmt(b.items.reduce((a,x)=>a+(+(x&&x.amt)||0),0)+ext.reduce((a,x)=>a+(+x.amt||0),0))}</b></td></tr></tbody></table></div></details>`; }
+// chia chi phí kèm / giảm giá vào từng món theo tỷ lệ tiền (món cuối nhận phần lẻ) → giá trị từng món
+function _tbBuyAlloc(b){
+  const L=(Array.isArray(b&&b.items)?b.items:[]).filter(Boolean), E=(Array.isArray(b&&b.ext)?b.ext:[]).filter(Boolean).reduce((a,x)=>a+(+x.amt||0),0), A=L.reduce((a,x)=>a+(+x.amt||0),0);
+  let used=0; return L.map((x,k)=>{ const sh = !E ? 0 : k===L.length-1 ? E-used : (A>0 ? Math.round(E*(+x.amt||0)/A) : Math.round(E/L.length)); used+=sh; return Object.assign({}, x, {val:Math.max(0,(+x.amt||0)+sh)}); });
 }
 // v140 (D 08/12 "số lượng × đơn giá tự nhân ra số cuối cùng, nhưng cũng cho nhập số vào — thực tế làm tròn nên lệch"):
 //  sửa SL hoặc đơn giá → ô thành tiền LUÔN nhảy theo số tự nhân; gõ thẳng vào ô thành tiền → giữ số đã gõ (làm tròn theo thực tế),
@@ -10016,23 +10064,27 @@ function _mulHint(tId){
     : '✏️ Đã sửa tay — tự nhân '+f+' (lệch '+(d>0?'+':'−')+fmt(Math.abs(d))+') · <a href="javascript:void 0" onclick="_mulBack(\''+tId+'\')" style="color:var(--blue);font-weight:700;white-space:nowrap">↺ Lấy số tự nhân</a>';
 }
 function _mulBack(tId){ const t=document.getElementById(tId); if(!t || !(+t.dataset.auto)) return; t.value=fmt(+t.dataset.auto); _mulHint(tId); }
-function _tbqCalc(){ _mulCalc('tb-qty','tbq-price','tbq-amt'); }
 async function saveTbBuyReq(){
   if(!_tbWriter()) return; if(_cashBusy()) return;
-  const g=x=>document.getElementById(x);
-  const name=(g('tb-name').value||'').trim().slice(0,200); if(!name){ showToast('⚠️ Nhập tên máy / thiết bị'); return; }
-  const qv=String(g('tb-qty').value||'').trim(); const q=qv===''?1:parseFloat(qv.replace(',','.')); if(!(q>0)){ showToast('⚠️ Số lượng phải lớn hơn 0'); return; }
-  const amt=Math.round(amtVal(g('tbq-amt').value||'')); if(!(amt>0)){ showToast('⚠️ Nhập thành tiền đề xuất'); return; }
-  const unit=(g('tb-unit').value||'').trim().slice(0,20), loc=g('tb-loc').value||'__kho', price=Math.round(amtVal(g('tbq-price').value||''));
-  const payee=(g('tbq-payee').value||'').trim().slice(0,200), note=(g('tb-note').value||'').trim(), qty=Math.round(q*1000)/1000;
+  const g=x=>document.getElementById(x), r=_tbqRead();
+  if(!r.items.length){ showToast('⚠️ Thêm ít nhất 1 món'); return; }
+  for(const [k,x] of r.items.entries()){ if(!x.name){ showToast('⚠️ Món '+(k+1)+': nhập tên'); return; } if(!(x.qty>0)){ showToast('⚠️ Món '+(k+1)+': số lượng phải lớn hơn 0'); return; } if(!(x.amt>0)){ showToast('⚠️ Món '+(k+1)+': nhập đơn giá hoặc thành tiền'); return; } }
+  if(!(r.T>0)){ showToast('⚠️ Tổng phiếu phải lớn hơn 0'); return; }
+  const amt=r.T, loc=g('tb-loc').value||'__kho', payee=(g('tbq-payee').value||'').trim().slice(0,200), note=(g('tb-note').value||'').trim();
   const nm=getCurrentUserName()||'', uid=(currentUser&&currentUser.uid)||'';
-  const tbBuy={ name, qty, loc }; if(unit) tbBuy.unit=unit; if(price>0) tbBuy.price=price;
-  const pr={ id: String(Date.now() + (_blFeeSeq++)), desc: ('Mua máy, TB: '+name+' — '+qty+(unit?' '+unit:'')).slice(0,500), person: nm, site: _tbIsSite(loc)?loc:'', payee,
+  const items=r.items.map(x=>{ const o={name:x.name, qty:Math.round(x.qty*1000)/1000, amt:x.amt}; if(x.unit) o.unit=x.unit; if(x.price>0) o.price=x.price; return o; });
+  const tbBuy={ loc, items }; if(r.ext.length) tbBuy.ext=r.ext;
+  if(items.length===1){ tbBuy.name=items[0].name; tbBuy.qty=items[0].qty; if(items[0].unit) tbBuy.unit=items[0].unit; if(items[0].price) tbBuy.price=items[0].price; }   // bản cũ đọc được
+  const qT=x=>fmtQty(x.qty)+(x.unit?' '+x.unit:'');
+  const desc = items.length===1 ? 'Mua máy, TB: '+items[0].name+' — '+qT(items[0]) : 'Mua máy, TB ('+items.length+' món): '+items.map(x=>x.name+' ×'+qT(x)).join(', ');
+  const lines = items.map(x=>'• '+x.name+': '+qT(x)+(x.price?' × '+fmtVND(x.price):'')+' = '+fmtVND(x.amt)).concat(r.ext.map(x=>'• '+x.name+': '+(x.amt<0?'−':'+')+fmtVND(Math.abs(x.amt))));
+  const pr={ id: String(Date.now() + (_blFeeSeq++)), desc: (desc+(r.ext.some(x=>x.amt>0)?' (+ '+r.ext.filter(x=>x.amt>0).map(x=>x.name.toLowerCase()).join(', ')+')':'')).slice(0,300), person: nm, site: _tbIsSite(loc)?loc:'', payee,
     costType:'thietbi', tax: g('tbq-tax').value||'cothue', contractId:'', advPerson:'', advPosition:'', amount: amt, amountUnit:'dong',
-    note: ((price>0?'Đơn giá '+fmtVND(price)+' × '+qty+(unit?' '+unit:'')+'. ':'')+'Để ở: '+tbLocLabel(loc).replace(/^\S+\s/,'')+(note?'\n'+note:'')).slice(0,500),
+    note: (lines.join('\n')+'\nĐể ở: '+tbLocLabel(loc).replace(/^\S+\s/,'')+(note?'\n'+note:'')).slice(0,500),
     tbBuy, priority:'normal', urgentReason:null, status:'pending', ts: Date.now(), createdByUid: uid, createdByRole: currentRole||'', imgB64:null, imgImages:[], proofImages:[],
     approvedD:null, approvedH:null, approvedDAmount:null, approvedHAmount:null, approvedDHistory:[], approvedHHistory:[], transfers:[] };
   if(!pr.payee) delete pr.payee;
+  if(!confirm('Lập 1 phiếu đề xuất mua '+items.length+' món, tổng '+fmtVND(amt)+'?')) return;
   _cashBusySet(true);
   try{
     proposals.unshift(pr); save();
@@ -10041,7 +10093,7 @@ async function saveTbBuyReq(){
     const ov=g('tb-ov'); if(ov) ov.remove();
     showToast('📨 Đã lập phiếu đề xuất mua '+fmtVND(amt)+' — chờ GĐ / CT duyệt (xem ở mục Đề xuất)');
     try{ renderProposals(); renderStats(); }catch(e){} try{ renderTb(); }catch(e){}
-  }catch(e){ const i=proposals.indexOf(pr); if(i>=0) proposals.splice(i,1); showToast('❌ Không lưu được: '+(e.code||e.message||'')); }
+  }catch(e){ const k=proposals.indexOf(pr); if(k>=0) proposals.splice(k,1); showToast('❌ Không lưu được: '+(e.code||e.message||'')); }
   _cashBusySet(false);
 }
 // phiếu mua máy, TB đang chờ duyệt / chờ chuyển (để kế toán / GĐ / CT thấy ngay trong Thiết bị)
@@ -10279,9 +10331,10 @@ function openTbBuy(pid){
     <div class="form-group"><label class="form-label">Để ở</label><select id="tbb-loc" class="form-input form-select">${_tbLocOpts(loc)}</select></div>
     <div id="tbb-rows"></div>
     <button type="button" onclick="_tbBuyAddRow()" style="margin:2px 0 8px;padding:7px 12px;border:1.5px dashed #0e7490;background:#ecfeff;color:#0e7490;border-radius:9px;font-weight:800;font-size:13px;cursor:pointer">➕ Thêm dòng (phiếu mua nhiều loại)</button>
-    <div id="tbb-sum" style="font-size:12px;color:var(--text-sub);margin-bottom:10px"></div>
+    <div id="tbb-sum" data-tot="${Math.round(tot)}" style="font-size:12px;color:var(--text-sub);margin-bottom:10px"></div>
     <button type="button" onclick="saveTbBuy('${sid(pid)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:#0e7490;color:#fff;font-weight:800;cursor:pointer">✅ Vào thiết bị</button>`);
-  if(b && b.name) _tbBuyAddRow(String(b.name).slice(0,200), tot, b.qty, b.unit);   // v137: điền sẵn tên / số lượng / đơn vị
+  if(b && Array.isArray(b.items) && b.items.length) _tbBuyAlloc(b).forEach(x=>_tbBuyAddRow(String(x.name||'').slice(0,200), b.items.length===1 ? tot : x.val, x.qty, x.unit));   // v141: nhiều món
+  else if(b && b.name) _tbBuyAddRow(String(b.name).slice(0,200), tot, b.qty, b.unit);   // v137: điền sẵn tên / số lượng / đơn vị
   else _tbBuyAddRow(String(p.desc||'').replace(/^mua\s+/i,'').slice(0,200), tot);
 }
 function _tbBuyAddRow(name, val, qty, unit){
@@ -10291,7 +10344,8 @@ function _tbBuyAddRow(name, val, qty, unit){
     <div style="display:flex;gap:5px"><input class="form-input tbb-qty" type="number" inputmode="decimal" step="any" min="0" value="${+qty>0?esc(qty):'1'}" style="margin:0;flex:0 0 70px"><input class="form-input tbb-unit" list="tb-units2" value="${esc(unit||'cái')}" style="margin:0;flex:0 0 70px"><input class="form-input tbb-val" type="text" inputmode="numeric" placeholder="Giá trị" value="${val?fmt(val):''}" oninput="fmtAmountInput(this);_tbBuySum()" style="margin:0;flex:1"></div>${i?'<button type="button" onclick="this.closest(\'.tbb-row\').remove();_tbBuySum()" style="margin-top:5px;border:none;background:#fef2f2;color:#b91c1c;border-radius:7px;padding:4px 9px;cursor:pointer;font-size:12px">✕ Bỏ dòng</button>':''}<datalist id="tb-units2">${TB_UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>`;
   box.appendChild(d); _tbBuySum();
 }
-function _tbBuySum(){ const s=[...document.querySelectorAll('#tbb-rows .tbb-val')].reduce((a,el)=>a+amtVal(el.value||''),0); const el=document.getElementById('tbb-sum'); if(el) el.textContent='Tổng giá trị các dòng: '+fmtVND(s); }
+function _tbBuySum(){ const s=[...document.querySelectorAll('#tbb-rows .tbb-val')].reduce((a,el)=>a+amtVal(el.value||''),0); const el=document.getElementById('tbb-sum'); if(!el) return; const t=+el.dataset.tot||0, d=s-t;
+  el.innerHTML='Tổng giá trị các dòng: <b>'+fmtVND(s)+'</b>'+(t? (Math.abs(d)<1 ? ' · <span style="color:#047857">khớp số đã chi</span>' : ' · <b style="color:#b91c1c">lệch '+(d>0?'+':'−')+fmtVND(Math.abs(d))+' so với số đã chi '+fmtVND(t)+'</b> — sửa giá trị từng dòng cho khớp') : ''); }
 async function saveTbBuy(pid){
   const p=(proposals||[]).find(x=>x.id===pid); if(!p || !_tbWriter()) return; if(_cashBusy()) return;
   const loc=(document.getElementById('tbb-loc')||{}).value||'__kho', rows=[...document.querySelectorAll('#tbb-rows .tbb-row')];
@@ -10302,6 +10356,8 @@ async function saveTbBuy(pid){
     const v=amtVal(r.querySelector('.tbb-val').value||''); if(v>0) rec.value=v; if(!rec.unit) delete rec.unit;
     up['pva379/tb/items/'+db.ref('pva379/tb/items').push().key]=rec; n++; }
   if(!n) return;
+  { const el=document.getElementById('tbb-sum'), t=+(el&&el.dataset.tot)||0, sm=rows.reduce((a,r)=>a+amtVal(r.querySelector('.tbb-val').value||''),0);   // v141
+    if(t && Math.abs(sm-t)>=1 && !confirm('Tổng giá trị các dòng '+fmtVND(sm)+' LỆCH số đã chi '+fmtVND(t)+'. Vẫn lưu?')) return; }
   _cashBusySet(true);
   try{ await db.ref().update(up); const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); showToast('✅ Đã đưa '+n+' dòng vào thiết bị'); }catch(e){ showToast('❌ '+(e.code||e.message||'')); }
   _cashBusySet(false);
