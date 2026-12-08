@@ -55,6 +55,14 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v137 (D 08/12/2026) — Thiết bị: "🛒 Đề xuất mua mới" → phiếu đề xuất
+D: "ở mục thêm thiết bị thêm đề xuất mua mới, có giá tiền và chi tiết, xong ra phiếu đề xuất hiện lên mục Đề xuất để duyệt và chi tiền — 2 cách nhập: bên đề xuất sang thiết bị hoặc ngược lại".
+- Ô Thuộc loại (`#tb-kindsel`) thêm `mua` → `openTbBuyReq()`: tên, số lượng, đơn vị, đơn giá (tự nhân ra thành tiền, `_tbqCalc`; sửa tay thành tiền thì thôi tự nhân), thành tiền *, nơi để (`tb-loc`), mua của (payee), thuế, chi tiết. Chỉ `_tbWriter()` (kế toán / GĐ / CT).
+- `saveTbBuyReq()` lập phiếu thường costType `thietbi`, `site` = nơi để nếu là công trình, kèm `tbBuy {name, qty, unit, loc, price}`; báo GĐ / CT như phiếu thiết bị khác. Luật `proposals/$id` không có `$other` nên không đổi luật.
+- Thiết bị có khung "🛒 n phiếu đề xuất mua … đang chờ duyệt / chuyển tiền" (`_tbBuyOpen`, bấm dòng mở phiếu). Chi đủ → khung v73 "đã chi xong" — `openTbBuy` điền sẵn tên / số lượng / đơn vị / nơi để từ `tbBuy`.
+- Cách ngược lại (lập ở Đề xuất, loại chi phí "Máy, TB mua mới") giữ như v73.
+- Thử: smoke99 đủ mục.
+
 ## v136 (D 08/12/2026) — Dải "🔔 Mới" đầu trang Đề xuất + số trên biểu tượng app
 D: "dòng nhắc ảnh chuyển tiền / chưa gửi Zalo là ko cần thiết. Muốn hiện: đề xuất 2, Kế hoạch 3, lương nhân công 4, thiết bị 2, vay 3, bảo lãnh… các khoản chờ GĐ duyệt, mục mới chưa bấm xem — bấm xem thì mất, đã xem mà không duyệt thì không hiện nữa; gọn 1–2 dòng đầu màn hình; số này hiện cả ngoài biểu tượng app".
 - `#todo-strip` đầu `#page-home`: chip theo mục (`_TODO_SECS`: Đề xuất, P.KH, Lương NC, Vật tư, Vay, Cân đối, Bảo lãnh, Thiết bị), chỉ mục có món CHƯA XEM — dùng đúng bộ mã v114 (`_navSecKeys` + `pv_seen2_<mục>_<uid>`). Cân đối tách `_cashVayKey` (rp / bkq / bup / buo / bkr / due) = Vay, còn lại = Cân đối.
