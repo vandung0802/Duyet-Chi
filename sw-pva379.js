@@ -1,4 +1,4 @@
-const VERSION = '20261208-pv141';
+const VERSION = '20261208-pv142';
 // v136: số trên biểu tượng app = số món mới chờ mình do app đặt (SET_BADGE); app đóng mà có thông báo đẩy thì cộng thêm 1
 async function _bGet(){ try{ const c=await caches.open('pv-badge'); const r=await c.match('n'); return r ? (parseInt(await r.text())||0) : 0; }catch(e){ return 0; } }
 async function _bPut(n){ try{ const c=await caches.open('pv-badge'); await c.put('n', new Response(String(n))); }catch(e){} }

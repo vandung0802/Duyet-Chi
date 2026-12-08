@@ -2140,7 +2140,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261208-v141';
+const APP_VERSION = '20261208-v142';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -10120,12 +10120,20 @@ function openTbModal(id, kind){
     ${x?`<div style="font-size:12px;color:var(--text-sub);margin:-4px 0 10px">Đang ở: <b>${esc(tbLocLabel(x.loc, x))}</b> — đổi chỗ bằng nút 🚚 Điều chuyển</div>`:`<div class="form-group"><label class="form-label">Đang ở *</label><select id="tb-loc" class="form-input form-select">${_tbLocOpts(vpNew?'__vpct':'__kho')}</select></div>`}
     ${k==='lc'?`<div class="form-group"><label class="form-label">Đơn vị chuyển đến</label><input id="tb-from" class="form-input" value="${esc(v('from'))}"></div>`:''}
     ${k==='thue'?_tbThueFormHtml(x):''}
+    ${!x && k==='thue'?`<div id="tbl-rows"></div><button type="button" id="tbl-add" onclick="_tbLotAddRow()" style="margin:0 0 6px;padding:7px 12px;border:1.5px dashed #0e7490;background:#ecfeff;color:#0e7490;border-radius:9px;font-weight:800;font-size:12.5px;cursor:pointer">➕ Thêm món thuê cùng bên này (1 hợp đồng, cọc chung)</button>
+      <div style="font-size:11px;color:var(--text-sub);margin-bottom:10px;line-height:1.45">Thuê nhiều món của cùng bên cho thuê thì thêm ở đây → thành <b>lô thuê</b>: cọc chung (ghi ở món đầu, hoàn khi trả hết lô), tiền thuê kỳ nhập 1 lần cho cả lô ra 1 phiếu. Đơn giá thuê tính cho <b>1 đơn vị</b>.</div>`:''}
     <div class="form-group"><label class="form-label">Người phụ trách</label><input id="tb-keeper" class="form-input" value="${esc(v('keeper'))}" list="tb-people"><datalist id="tb-people">${_tbPeople().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
     ${k!=='thue'?`<div class="form-group"><label class="form-label">Giá trị</label><input id="tb-value" class="form-input" type="text" inputmode="numeric" value="${x&&x.value?fmt(x.value):''}" oninput="fmtAmountInput(this)" placeholder="Máy, TB cũ: kế toán / GĐ / CT nhập"></div>`:''}
  ${x && !_isApprover() ? '' : `<div class="form-group"><label class="form-label">Tình trạng</label><select id="tb-cond" class="form-input form-select">${Object.keys(TB_COND).map(c=>`<option value="${c}"${c===v('cond','run')?' selected':''}>${TB_COND[c]}</option>`).join('')}</select></div>`}
     <div class="form-group"><label class="form-label">Ghi chú</label><textarea id="tb-note" class="form-input" rows="2">${esc(v('note'))}</textarea></div>
     <button type="button" id="tb-save" onclick="saveTb(${x?`'${sid(id)}'`:'null'}, '${ejs(k)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:var(--blue);color:#fff;font-weight:800;font-size:14px;cursor:pointer">${x && !_isApprover() ? '📨 Gửi đề nghị sửa (GĐ / CT duyệt)' : 'Lưu'}</button>`);
 }
+let _tblN = 0;
+function _tbLotAddRow(){ const box=document.getElementById('tbl-rows'); if(!box) return; const i=_tblN++;
+  const d=document.createElement('div'); d.className='tbl-row'; d.dataset.i=i; d.style.cssText='border:1px solid #a5f3fc;border-radius:9px;padding:7px;margin-bottom:6px;background:#f0fdff';
+  d.innerHTML=`<div style="display:flex;gap:5px;align-items:center"><b style="font-size:12px;color:#0e7490">＋</b><input id="tbl-n-${i}" class="form-input" placeholder="Tên món thuê thêm (VD: Thép hình I200)" style="margin:0;flex:1"><button type="button" onclick="this.closest('.tbl-row').remove()" style="border:none;background:#fef2f2;color:#b91c1c;border-radius:7px;padding:6px 9px;cursor:pointer;font-size:12px">✕</button></div>
+    <div style="display:flex;gap:5px;margin-top:5px"><input id="tbl-q-${i}" class="form-input" type="number" inputmode="decimal" min="0" step="any" value="1" placeholder="SL" style="margin:0;flex:0 0 58px"><input id="tbl-u-${i}" class="form-input" list="tb-units" value="cái" style="margin:0;flex:0 0 62px"><input id="tbl-r-${i}" class="form-input" type="text" inputmode="numeric" placeholder="Đơn giá / 1 đv" oninput="fmtAmountInput(this)" style="margin:0;flex:1;min-width:0"><select id="tbl-ru-${i}" class="form-input form-select" style="margin:0;flex:0 0 72px">${Object.keys(TB_RATE_U).map(k=>`<option value="${k}"${k===((document.getElementById('tb-rateu')||{}).value||'thang')?' selected':''}>${TB_RATE_U[k]}</option>`).join('')}</select></div>`;
+  box.appendChild(d); }
 async function saveTb(id, kind){
   if(!id && !_tbWriter()) return; if(_cashBusy()) return;
   const g=x=>document.getElementById(x), old = id ? (tbItems||{})[id] : null;
@@ -10146,6 +10154,11 @@ async function saveTb(id, kind){
       const d=amtVal(g('tb-dep').value||''); if(d>0){ rec.depAmount=d; rec.depOld=tOld; delete rec.depAcct; if(!(old && +old.depAmount>0)) depNew=d; } else { delete rec.depAmount; delete rec.depAcct; delete rec.depOld; } } }
   if(rec.kind!=='thue'){ const val=amtVal((g('tb-value')||{}).value||''); if(val>0) rec.value=val; else delete rec.value; }
   if(!old){ rec.loc=g('tb-loc').value||'__kho'; rec.status='active'; rec.src='nhap'; rec.by=(currentUser&&currentUser.uid)||''; rec.byName=getCurrentUserName()||''; rec.ts=Date.now(); }
+  const lotRows=[];   // v142: các món thuê thêm cùng hợp đồng
+  if(!old && rec.kind==='thue'){ for(const r of [...document.querySelectorAll('#tbl-rows .tbl-row')]){ const i=r.dataset.i, nm=String((g('tbl-n-'+i)||{}).value||'').trim().slice(0,200); if(!nm) continue;
+      const q=_qtyNum((g('tbl-q-'+i)||{}).value); if(!(q>0)){ showToast('⚠️ Món "'+nm+'": số lượng phải lớn hơn 0'); return; }
+      const o={ kind:'thue', name:nm, qty:Math.round(q*1000)/1000, unit:String((g('tbl-u-'+i)||{}).value||'').trim().slice(0,20), rateUnit:(g('tbl-ru-'+i)||{}).value||'thang', from:rec.from, start:rec.start, loc:rec.loc, status:'active', src:'nhap', cond:rec.cond||'run', by:rec.by, byName:rec.byName, ts:Date.now()+lotRows.length+1 };
+      const rt=amtVal((g('tbl-r-'+i)||{}).value||''); if(rt>0) o.rate=rt; if(rec.keeper) o.keeper=rec.keeper; if(rec.thueOld) o.thueOld=true; if(!o.unit) delete o.unit; lotRows.push(o); } }
   else { rec.upd=Date.now(); rec.updBy=getCurrentUserName()||''; }
   Object.keys(rec).forEach(k=>{ if(rec[k]==='' && ['name','loc'].indexOf(k)<0) delete rec[k]; });
   if(old && !_isApprover()){   // v82: người khác sửa → đề nghị, GĐ / CT duyệt mới đổi
@@ -10157,12 +10170,14 @@ async function saveTb(id, kind){
   _cashBusySet(true);
   try{ const key = old ? id : db.ref('pva379/tb/items').push().key, up={};
     const loc0 = rec.loc || (old && old.loc) || '';
+    if(lotRows.length){ rec.lot=key; rec.lotLead=true; lotRows.forEach(o=>{ o.lot=key; up['pva379/tb/items/'+db.ref('pva379/tb/items').push().key]=o; }); }   // v142
+    const depName = lotRows.length ? 'lô '+(lotRows.length+1)+' món ('+[rec.name].concat(lotRows.map(o=>o.name)).join(', ')+')' : rec.name;
     let depP=null;
-    if(depNew && rec.depOld){ const k='tb_'+key; rec.depId=k; up['pva379/cashflow/'+k]={type:'dep', amount:depNew, acct:_acctDefault(), holder:rec.from||'', desc:('Cọc thuê máy cũ (trước sổ, không trừ TK): '+rec.name+' — '+(rec.from||'')).slice(0,300), site:_tbIsSite(loc0)?loc0:'', date:ymdLocal(), ts:Date.now(), by:(currentUser&&currentUser.uid)||'', byName:getCurrentUserName()||'', old:true}; }
-    else if(depNew){ depP=_tbProposal(Object.assign({}, rec, {loc:loc0}), key, {kind:'datcoc', amount:depNew}); rec.depPid=depP.id; }
+    if(depNew && rec.depOld){ const k='tb_'+key; rec.depId=k; up['pva379/cashflow/'+k]={type:'dep', amount:depNew, acct:_acctDefault(), holder:rec.from||'', desc:('Cọc thuê máy cũ (trước sổ, không trừ TK): '+depName+' — '+(rec.from||'')).slice(0,300), site:_tbIsSite(loc0)?loc0:'', date:ymdLocal(), ts:Date.now(), by:(currentUser&&currentUser.uid)||'', byName:getCurrentUserName()||'', old:true}; }
+    else if(depNew){ depP=_tbProposal(Object.assign({}, rec, {loc:loc0, name:depName}), key, {kind:'datcoc', amount:depNew}); rec.depPid=depP.id; }
     up['pva379/tb/items/'+key]=rec; await db.ref().update(up);
     if(depP) _tbPropFlush([depP]);
-    const ov=g('tb-ov'); if(ov) ov.remove(); showToast(old?'✅ Đã sửa'+(depP?' · đã lập phiếu đề xuất cọc':''):'✅ Đã thêm '+rec.name+(depP?' · đã lập phiếu đề xuất cọc '+fmtVND(depNew)+' — chờ GĐ duyệt, thủ quỹ chuyển':(rec.depId?' · cọc cũ đã vào Ký quỹ':''))); }
+    const ov=g('tb-ov'); if(ov) ov.remove(); showToast(old?'✅ Đã sửa'+(depP?' · đã lập phiếu đề xuất cọc':''):'✅ Đã thêm '+rec.name+(lotRows.length?' + '+lotRows.length+' món cùng lô':'')+(depP?' · đã lập phiếu đề xuất cọc '+fmtVND(depNew)+' — chờ GĐ duyệt, thủ quỹ chuyển':(rec.depId?' · cọc cũ đã vào Ký quỹ':''))); }
   catch(e){ showToast('❌ Không lưu được: '+(e.code||e.message||'')); }
   _cashBusySet(false);
 }
@@ -10234,7 +10249,7 @@ async function saveTbEnd(id){
   const up={}; let tid=id, tx=x;
   if(part){   // tách phần kết thúc thành dòng riêng (đã kết thúc), dòng gốc giữ phần còn lại
     const rest=Math.round((all-eq)*1000)/1000, vPart = x.value ? Math.round(x.value*eq/all) : 0;
-    const nrec=JSON.parse(JSON.stringify(x)); delete nrec.id; delete nrec.srcId; nrec.qty=eq; if(vPart>0) nrec.value=vPart; else delete nrec.value; nrec.status='closed'; nrec.upd=Date.now(); nrec.updBy=nm;
+    const nrec=JSON.parse(JSON.stringify(x)); delete nrec.id; delete nrec.srcId; _tbSplitThue(nrec, x, id, up); nrec.qty=eq;   // v142 if(vPart>0) nrec.value=vPart; else delete nrec.value; nrec.status='closed'; nrec.upd=Date.now(); nrec.updBy=nm;
     tid=db.ref('pva379/tb/items').push().key; tx=nrec;
     up['pva379/tb/items/'+id+'/qty']=rest; if(x.value) up['pva379/tb/items/'+id+'/value']=Math.max(0, x.value-vPart);
     const moves=(Array.isArray(x.moves)?x.moves:(x.moves?Object.values(x.moves):[])).slice();
@@ -10402,7 +10417,17 @@ let tbThu = {};
 let _pendingTbPay = '';
 function _tbArr(v){ return Array.isArray(v) ? v.filter(Boolean) : (v ? Object.values(v).filter(Boolean) : []); }
 function _tbAccrSum(x, r){ return _tbArr(r ? x.raccr : x.accr).reduce((a,e)=>a+(+e.amount||0),0); }
-function _tbPaySum(x, kind){ if(!x || !x.id) return 0; return (proposals||[]).filter(p=>p && p.tbId===x.id && p.tbPay===kind && p.status!=='rejected').reduce((a,p)=>a+getTotalTransferred(p),0); }
+// ══ v142 (D 08/12 "thuê nhiều món của cùng 1 bên trên 1 đề xuất"; D chốt: cọc CHUNG cả lô, hoàn khi trả hết lô) ══
+//  Lô thuê = các dòng máy đi thuê cùng `lot` (= mã món đầu); món đầu `lotLead:true` giữ CỌC CHUNG (depAmount / depPid / depId / ret).
+//  Tiền thuê kỳ cả lô (openTbLotAccr): mỗi món số kỳ × SL × đơn giá (tự nhân, sửa tay được) + chi phí kèm / giảm giá chia theo tỷ lệ
+//  → MỖI MÓN 1 dòng accr (pid chung) + 1 PHIẾU trả tiền thuê (tbPay 'thue', tbId = món đầu, tbLot {mã món: số tiền}) — phiếu chia cho từng món theo tbLot (_tbPShare).
+//  Trả máy: trả từng món hoặc cả lô; cọc chung chỉ ghi về khi trả món CUỐI của lô. Điều chuyển / kết thúc MỘT PHẦN máy thuê → phần tách ra vào chung lô (không chép cọc, tiền thuê).
+function _tbLotItems(lot, act){ return lot ? _tbList().filter(y=>y.kind==='thue' && y.lot===lot && (!act || y.status!=='closed')) : []; }
+function _tbLotLead(x){ if(!x || !x.lot) return x; const L=(tbItems||{})[x.lot]; return L ? Object.assign({id:x.lot}, L) : x; }
+function _tbPShare(p, xid){ if(p.tbLot && typeof p.tbLot==='object'){ const v=+p.tbLot[xid]||0; if(!v) return 0; const S=Object.values(p.tbLot).reduce((a,b)=>a+(+b||0),0); return S>0 ? v/S : 0; } return p.tbId===xid ? 1 : 0; }
+function _tbSplitThue(n, x, id, up){ if(!x || x.kind!=='thue') return; n.lot = x.lot || id; ['lotLead','depAmount','depAcct','depOld','depPid','depId','accr','ret','end'].forEach(k=>{ delete n[k]; });
+  if(!x.lot){ up['pva379/tb/items/'+id+'/lot']=id; up['pva379/tb/items/'+id+'/lotLead']=true; } }
+function _tbPaySum(x, kind){ if(!x || !x.id) return 0; return (proposals||[]).filter(p=>p && p.tbPay===kind && p.status!=='rejected' && (p.tbId===x.id || (p.tbLot && p.tbLot[x.id]!=null))).reduce((a,p)=>a+getTotalTransferred(p)*_tbPShare(p, x.id),0); }
 function _tbRentDebt(x){ return (x && x.kind==='thue') ? Math.max(0, _tbAccrSum(x) - _tbPaySum(x,'thue')) : 0; }
 function _tbThuList(x){ return Object.keys(tbThu||{}).map(k=>Object.assign({id:k}, tbThu[k])).filter(t=>!x || t.tbId===x.id); }
 function _tbThuDone(x){ return _tbThuList(x).filter(t=>t.status==='done').reduce((a,t)=>a+(+t.amount||0),0); }
@@ -10423,7 +10448,7 @@ function _tbProposal(x, id, o){
   proposals.unshift(p); return p;
 }
 function _tbPropFlush(ps){ if(!ps.length) return; try{ save(); }catch(e){} ps.forEach(p=>{ try{ syncToSheet(p); }catch(e){} }); try{ sendPushNotif('🚜 Máy thuê — phiếu chờ duyệt', ps.map(p=>p.desc+' — '+fmtVND(amtVal(p.amount))).join('; ').slice(0,140), ['hien','dung']); }catch(e){} try{ renderTb(); }catch(e){} }
-function _tbThueOpen(x){ if(!x || !x.id) return 0; return (proposals||[]).filter(p=>p && p.tbId===x.id && p.tbPay==='thue' && p.status!=='rejected').reduce((a,p)=>{ const off=getOfficialApprovedAmount(p)||0; return a+Math.max(0,(off>0?off:amtVal(p.amount))-getTotalTransferred(p)); },0); }
+function _tbThueOpen(x){ if(!x || !x.id) return 0; return (proposals||[]).filter(p=>p && p.tbPay==='thue' && p.status!=='rejected' && (p.tbId===x.id || (p.tbLot && p.tbLot[x.id]!=null))).reduce((a,p)=>{ const off=getOfficialApprovedAmount(p)||0; return a+Math.max(0,(off>0?off:amtVal(p.amount))-getTotalTransferred(p))*_tbPShare(p, x.id); },0); }
 function _tbDepPropTxt(x){ const p=(proposals||[]).find(q=>q.id===x.depPid); if(!p) return '<b style="color:#b91c1c">phiếu cọc không còn</b>';
   if(p.status==='rejected') return '<b style="color:#b91c1c">❌ phiếu cọc bị từ chối</b>'; const off=getOfficialApprovedAmount(p)||0;
   return off>0 ? '<b style="color:#1d4ed8">✅ phiếu cọc đã duyệt — chờ thủ quỹ chuyển</b>' : '<b style="color:#b45309">⏳ phiếu đề xuất cọc chờ duyệt</b>'; }
@@ -10443,15 +10468,18 @@ function _tbRentHtml(x){
   const B='padding:5px 10px;font-size:12px;font-weight:700;border-radius:8px;cursor:pointer;border:1px solid #d1d5db;background:#fff', W=_tbWriter(), noKh=!(typeof _isKehoachOnly==='function' && _isKehoachOnly());
   if(x.kind==='thue'){
     const acc=_tbAccrSum(x), paid=_tbPaySum(x,'thue'), debt=Math.max(0,acc-paid), deps=_tbDeps(x), dep=deps[0]||null, depLeft=_tbDepLeft(x), keep=_tbPaySum(x,'coc'), open=_tbThueOpen(x), unc=Math.max(0, debt-open);
-    const btn=[]; if(W) btn.push(`<button onclick="openTbAccr('${sid(x.id)}')" style="${B};color:#0e7490">➕ Tiền thuê kỳ</button>`);
+    const lot=x.lot ? _tbLotItems(x.lot) : [], lotAct=lot.filter(y=>y.status!=='closed'), lead=_tbLotLead(x), sub = !!x.lot && lead && lead.id!==x.id;   // v142
+    const btn=[]; if(W && lotAct.length>1) btn.push(`<button onclick="openTbLotAccr('${sid(x.lot)}')" style="${B};background:#0e7490;color:#fff;border:none">➕ Tiền thuê kỳ cả lô (${lotAct.length} món)</button>`);
+    if(W) btn.push(`<button onclick="openTbAccr('${sid(x.id)}')" style="${B};color:#0e7490">➕ Tiền thuê kỳ${lot.length>1?' món này':''}</button>`);
     if(noKh && unc>0.5) btn.push(`<button onclick="createProposalFromTbPay('${sid(x.id)}','thue')" style="${B};background:#4338ca;color:#fff;border:none">💸 Lập phiếu trả tiền thuê</button>`);
-    const tOld0=!!(x.thueOld || x.depOld); if(W && noKh && !tOld0 && +x.depAmount>0 && !deps.length && !x.depId){ const cp=x.depPid && (proposals||[]).find(q=>q.id===x.depPid); if(!cp || cp.status==='rejected') btn.push(`<button onclick="tbDepPropNow('${sid(x.id)}')" style="${B};background:#b45309;color:#fff;border:none">💸 Lập phiếu cọc</button>`); }
-    if(W && (+x.depAmount>0)) btn.push(`<button onclick="createProposalFromTbPay('${sid(x.id)}','coc')" style="${B};color:#9a3412" title="Bên cho thuê giữ lại một phần cọc (hỏng hóc)">💸 Phiếu cọc bị giữ</button>`);
+    const tOld0=!!(x.thueOld || x.depOld); if(W && noKh && !sub && !tOld0 && +x.depAmount>0 && !deps.length && !x.depId){ const cp=x.depPid && (proposals||[]).find(q=>q.id===x.depPid); if(!cp || cp.status==='rejected') btn.push(`<button onclick="tbDepPropNow('${sid(x.id)}')" style="${B};background:#b45309;color:#fff;border:none">💸 Lập phiếu cọc</button>`); }
+    if(W && !sub && (+x.depAmount>0)) btn.push(`<button onclick="createProposalFromTbPay('${sid(x.id)}','coc')" style="${B};color:#9a3412" title="Bên cho thuê giữ lại một phần cọc (hỏng hóc)">💸 Phiếu cọc bị giữ</button>`);
     if(W && x.status!=='closed') btn.push(`<button onclick="openTbReturn('${sid(x.id)}')" style="${B};color:#047857">↩️ Trả máy</button>`);
     const tOld=!!(x.thueOld || x.depOld), dAcct = dep && CASH_ACCT[dep.acct] ? dep.acct : (CASH_ACCT[x.depAcct] ? x.depAcct : '');
     return `<div style="font-size:12.5px;margin-top:4px;padding:6px 8px;border-radius:8px;background:#eef2ff;line-height:1.55"><span style="font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;${tOld?'background:#fef3c7;color:#92400e':'background:#dcfce7;color:#166534'}">${tOld?'📜 Thuê cũ (trước sổ)':'🆕 Thuê mới'}</span> 🏷 Bên cho thuê: <b>${esc(x.from||'?')}</b>${x.rate?' · '+esc(_tbRateTxt(x.rate,x.rateUnit)):''}${x.start?' · từ '+esc(x.start.split('-').reverse().join('/')):''}<br>
       Tiền thuê: phát sinh <b>${fmtVND(acc)}</b> · đã trả <b>${fmtVND(paid)}</b> · <span style="color:${debt>0.5?'#b91c1c':'#047857'}">còn nợ <b>${fmtVND(debt)}</b></span>${open>0.5?` · phiếu trả thuê đang chờ <b>${fmtVND(open)}</b>`:''}${keep?` · cọc bị giữ ${fmtVND(keep)}`:''}<br>
-      Cọc: ${+x.depAmount>0 ? `<b>${fmtVND(+x.depAmount)}</b>${tOld?' (thuê cũ — không trừ tiền, đã vào Ký quỹ)':(deps.length&&dAcct?' (đã chuyển từ '+esc(acctLabel(dAcct))+')':'')} · ${deps.length?(depLeft>0.5?'còn ở bên cho thuê '+fmtVND(depLeft):'✅ đã về'):(x.depPid?_tbDepPropTxt(x):(x.depId?'đã ghi':(tOld?'<b style="color:#b45309">⏳ chờ thủ quỹ ghi sổ</b>':'<b style="color:#b45309">chưa có phiếu cọc</b>')))}` : 'không'}${x.ret&&!x.ret.okTs?' · <b style="color:#b45309">⏳ cọc về '+fmtVND(+x.ret.amount||0)+' chờ thủ quỹ xác nhận</b>':''}
+      ${lot.length>1?`📦 <b>Lô thuê ${lot.length} món</b> cùng hợp đồng${lotAct.length<lot.length?' (đang thuê '+lotAct.length+')':''} · cả lô phát sinh <b>${fmtVND(lot.reduce((a,y)=>a+_tbAccrSum(y),0))}</b> · còn nợ <b>${fmtVND(lot.reduce((a,y)=>a+_tbRentDebt(y),0))}</b><br>`:''}
+      ${sub ? `Cọc: chung cả lô — ghi ở món <b>${esc(lead.name||'')}</b>` : `Cọc${lot.length>1?' (chung cả lô)':''}: `}${sub ? '' : +x.depAmount>0 ? `<b>${fmtVND(+x.depAmount)}</b>${tOld?' (thuê cũ — không trừ tiền, đã vào Ký quỹ)':(deps.length&&dAcct?' (đã chuyển từ '+esc(acctLabel(dAcct))+')':'')} · ${deps.length?(depLeft>0.5?'còn ở bên cho thuê '+fmtVND(depLeft):'✅ đã về'):(x.depPid?_tbDepPropTxt(x):(x.depId?'đã ghi':(tOld?'<b style="color:#b45309">⏳ chờ thủ quỹ ghi sổ</b>':'<b style="color:#b45309">chưa có phiếu cọc</b>')))}` : 'không'}${x.ret&&!x.ret.okTs?' · <b style="color:#b45309">⏳ cọc về '+fmtVND(+x.ret.amount||0)+' chờ thủ quỹ xác nhận</b>':''}
       ${_tbArr(x.accr).length?`<details><summary style="cursor:pointer;font-size:11.5px;color:var(--text-sub)">${_tbArr(x.accr).length} lần ghi tiền thuê theo kỳ</summary>${_tbArr(x.accr).map(e=>`<div style="font-size:11.5px;color:var(--text-sub)">• ${e.ky?'<b>'+esc(_tbKyTxt(e.ky))+'</b> · ':''}${e.date?esc(e.date.split('-').reverse().join('/')):''} · <b style="color:${+e.amount<0?'#047857':'inherit'}">${fmtVND(+e.amount||0)}</b>${e.note?' · '+esc(e.note):''}${e.by?' · '+esc(e.by):''}</div>`).join('')}</details>`:''}
       ${btn.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px">${btn.join('')}</div>`:''}</div>`;
   }
@@ -10471,7 +10499,7 @@ function _tbRentHtml(x){
 }
 // ---- tiền thuê phát sinh (đi thuê: accr; cho thuê: raccr)
 function openTbAccr(id, r){
-  const x=(tbItems||{})[id]; if(!x || !_tbWriter()) return; const rate=r?x.rRate:x.rate, u=r?x.rRateUnit:x.rateUnit;
+  const x=(tbItems||{})[id]; if(!x || !_tbWriter()) return; const u=r?x.rRateUnit:x.rateUnit, rate=(r?x.rRate:x.rate) * ((!r && x.lot && +x.qty>0) ? +x.qty : 1);   // v142: món trong lô — đơn giá tính cho 1 đơn vị
   const rep = r ? [] : _tbRepairList(Object.assign({id},x)).filter(p=>getTotalTransferred(p)>0);
   _tbOverlay(_tbX('➕ Tiền thuê kỳ: '+esc(x.name||'')) + `<div style="font-size:12.5px;margin-bottom:8px">${r?'Cho '+esc(x.rentTo||'')+' thuê':'Thuê của '+esc(x.from||'')}${rate?' · đơn giá '+esc(_tbRateTxt(rate,u)):''}</div>
     ${r?'':`<div class="form-group"><label class="form-label">Loại</label><select id="tba-kind" class="form-input form-select" onchange="_tbAccrUi()"><option value="ps">Phát sinh (tiền thuê phải trả)</option><option value="kt">Khấu trừ (bên cho thuê chịu, vd tiền sửa máy hỏng)</option></select></div>`}
@@ -10500,6 +10528,47 @@ async function saveTbAccr(id, r){
   const key=r?'raccr':'accr', arr=_tbArr(x[key]).concat([e]);
   _cashBusySet(true);
   try{ await db.ref('pva379/tb/items/'+id+'/'+key).set(arr); if(pp) _tbPropFlush([pp]); const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); showToast('✅ Đã ghi '+(amt<0?'khấu trừ ':'')+fmtVND(Math.abs(amt))+(pp?' · đã lập phiếu đề xuất trả tiền thuê — chờ GĐ duyệt':'')); }catch(err){ if(pp){ const i=proposals.indexOf(pp); if(i>=0) proposals.splice(i,1); } showToast('❌ '+(err.code||err.message||'')); }
+  _cashBusySet(false);
+}
+// v142: TIỀN THUÊ KỲ CẢ LÔ — 1 lần nhập cho mọi món đang thuê → 1 phiếu
+function openTbLotAccr(lot){
+  if(!_tbWriter()) return; const L=_tbLotItems(lot, true); if(!L.length) return; const lead=_tbLotLead(L[0]);
+  _tbOverlay(_tbX('➕ Tiền thuê kỳ — lô '+L.length+' món') + `<div style="font-size:12.5px;margin-bottom:8px">Thuê của <b>${esc(lead.from||L[0].from||'')}</b> · mỗi món: số ${'ngày / tháng / ca'} × SL × đơn giá — tự nhân, sửa tay được</div>
+    <div class="form-group"><label class="form-label">Số ngày / tháng / ca chung cho cả lô</label><input id="tbla-all" class="form-input" type="number" inputmode="decimal" min="0" step="any" placeholder="VD: 30 — điền cho mọi món" oninput="_tblaAll()"></div>
+    ${L.map((y,k)=>{ const rr=(+y.rate||0)*((+y.qty>0)?+y.qty:1); return `<div class="tbla-row" data-id="${esc(y.id)}" data-k="${k}" data-rate="${rr}" style="border:1px solid #a5f3fc;border-radius:9px;padding:7px;margin-bottom:6px">
+      <div style="font-size:12.5px;font-weight:700">${k+1}. ${esc(y.name||'')} <span style="font-weight:500;color:var(--text-sub)">· ${esc(_tbQtyTxt(y)||'')}${y.rate?' × '+esc(_tbRateTxt(y.rate,y.rateUnit)):''} · ${esc(tbLocLabel(y.loc, y).replace(/^\S+\s/,''))}</span></div>
+      <div style="display:flex;gap:5px;margin-top:5px"><input id="tbla-n-${k}" class="form-input" type="number" inputmode="decimal" min="0" step="any" placeholder="Số ${esc(TB_RATE_U[y.rateUnit]||'kỳ')}" oninput="_tblaRow(${k})" style="margin:0;flex:0 0 96px"${rr?'':' disabled'}><input id="tbla-a-${k}" class="form-input" type="text" inputmode="numeric" placeholder="Thành tiền" oninput="fmtAmountInput(this);_mulHint('tbla-a-${k}');_tblaSum()" style="margin:0;flex:1;min-width:0"></div><div id="tbla-a-${k}-mh" class="mul-hint"></div></div>`; }).join('')}
+    <div style="display:flex;gap:6px"><div class="form-group" style="flex:1"><label class="form-label">＋ Chi phí kèm</label><input id="tbla-ext" class="form-input" type="text" inputmode="numeric" placeholder="vận chuyển…" oninput="fmtAmountInput(this);_tblaSum()"></div>
+      <div class="form-group" style="flex:1"><label class="form-label">− Giảm giá, làm tròn</label><input id="tbla-dis" class="form-input" type="text" inputmode="numeric" placeholder="0" oninput="fmtAmountInput(this);_tblaSum()"></div></div>
+    <div id="tbla-total" style="margin:-2px 0 10px;padding:8px 10px;border-radius:9px;background:#ecfeff;font-size:12.5px;line-height:1.5"></div>
+    <div class="form-group"><label class="form-label">Kỳ (tháng) *</label><input id="tbla-ky" type="month" class="form-input" value="${esc(_tbNextKy(lead, 0))}"></div>
+    <div class="form-group"><label class="form-label">Ngày</label><input id="tbla-date" type="date" class="form-input" value="${ymdLocal()}"></div>
+    <div class="form-group"><label class="form-label">Ghi chú</label><input id="tbla-note" class="form-input" placeholder="VD: tháng 12 — 31 ngày"></div>
+    <button type="button" id="tbla-save" onclick="saveTbLotAccr('${sid(lot)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:#0e7490;color:#fff;font-weight:800;cursor:pointer">Lưu → 1 phiếu trả tiền thuê</button>`);
+  _tblaSum();
+}
+function _tblaRow(k){ const r=document.querySelector('.tbla-row[data-k="'+k+'"]'); if(!r) return; _mulCalc('tbla-n-'+k, null, 'tbla-a-'+k, +r.dataset.rate||0); _tblaSum(); }
+function _tblaAll(){ const v=(document.getElementById('tbla-all')||{}).value||''; document.querySelectorAll('.tbla-row').forEach(r=>{ const k=r.dataset.k, n=document.getElementById('tbla-n-'+k); if(n && !n.disabled){ n.value=v; _mulCalc('tbla-n-'+k, null, 'tbla-a-'+k, +r.dataset.rate||0); } }); _tblaSum(); }
+function _tblaRead(){ const items=[...document.querySelectorAll('.tbla-row')].map(r=>({ id:r.dataset.id, amt:Math.round(amtVal((document.getElementById('tbla-a-'+r.dataset.k)||{}).value||'')) }));
+  const E=Math.round(amtVal((document.getElementById('tbla-ext')||{}).value||'')) - Math.round(amtVal((document.getElementById('tbla-dis')||{}).value||'')), A=items.reduce((a,x)=>a+x.amt,0);
+  const act=items.filter(x=>x.amt>0); const al=_tbBuyAlloc({items:act, ext:E?[{amt:E}]:[]}); return {items:act, al, A, E, T:A+E}; }
+function _tblaSum(){ const el=document.getElementById('tbla-total'); if(!el) return; const r=_tblaRead();
+  el.innerHTML=`Tiền thuê ${r.items.length} món: <b>${fmtVND(r.A)}</b>${r.E>0?' · kèm <b>+'+fmtVND(r.E)+'</b>':r.E<0?' · giảm <b>−'+fmtVND(-r.E)+'</b>':''}<br><span style="font-size:14px">TỔNG PHIẾU: <b id="tbla-tot" style="color:#0e7490">${fmtVND(r.T)}</b></span>${r.E?'<br><span style="font-size:11px;color:var(--text-sub)">Khoản kèm / giảm chia vào tiền thuê từng món theo tỷ lệ.</span>':''}`; }
+async function saveTbLotAccr(lot){
+  if(!_tbWriter()) return; if(_cashBusy()) return; const L=_tbLotItems(lot, true); if(!L.length) return; const lead=_tbLotLead(L[0]);
+  const r=_tblaRead(); if(!r.items.length){ showToast('⚠️ Nhập tiền thuê ít nhất 1 món'); return; } if(!(r.T>0)){ showToast('⚠️ Tổng phải lớn hơn 0'); return; }
+  const ky=(document.getElementById('tbla-ky')||{}).value||''; if(!/^\d{4}-\d{2}$/.test(ky)){ showToast('⚠️ Chọn kỳ (tháng)'); return; }
+  const date=(document.getElementById('tbla-date')||{}).value||ymdLocal(), note=((document.getElementById('tbla-note')||{}).value||'').trim().slice(0,300), by=getCurrentUserName()||'';
+  const kh = typeof _isKehoachOnly==='function' && _isKehoachOnly();
+  if(!confirm('Ghi tiền thuê '+_tbKyTxt(ky)+' cho '+r.items.length+' món, tổng '+fmtVND(r.T)+(kh?'':' → lập 1 phiếu đề xuất trả tiền thuê')+'?')) return;
+  const byId={}; L.forEach(y=>{ byId[y.id]=y; }); const share={}; r.al.forEach(x=>{ if(x.val>0) share[x.id]=x.val; });
+  let pp=null; if(!kh){ pp=_tbProposal(Object.assign({}, lead, {name:'lô '+Object.keys(share).length+' món'}), lead.id, {kind:'thue', amount:r.T, ky}); pp.tbLot=share;
+    const S={}; Object.keys(share).forEach(id=>{ const y=byId[id]; const st=y && _tbIsSite(y.loc) ? y.loc : ''; S[st]=(S[st]||0)+share[id]; }); pp.site=Object.keys(S).sort((a,b)=>S[b]-S[a])[0]||'';
+    pp.note=(Object.keys(share).map(id=>'• '+((byId[id]||{}).name||'')+': '+fmtVND(share[id])).join('\n')+(r.E?'\n('+(r.E>0?'gồm kèm +':'đã giảm −')+fmtVND(Math.abs(r.E))+', chia theo tỷ lệ)':'')+(note?'\n'+note:'')).slice(0,500); }
+  const up={}; Object.keys(share).forEach(id=>{ const y=byId[id]; const e={ky, date, amount:share[id], ts:Date.now(), by}; if(note) e.note=note; if(pp) e.pid=pp.id; up['pva379/tb/items/'+id+'/accr']=_tbArr(y.accr).concat([e]); });
+  _cashBusySet(true);
+  try{ await db.ref().update(up); if(pp) _tbPropFlush([pp]); const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); showToast('✅ Đã ghi tiền thuê '+_tbKyTxt(ky)+' cả lô '+fmtVND(r.T)+(pp?' · 1 phiếu đề xuất trả tiền thuê — chờ GĐ duyệt':'')); }
+  catch(err){ if(pp){ const i=proposals.indexOf(pp); if(i>=0) proposals.splice(i,1); } showToast('❌ '+(err.code||err.message||'')); }
   _cashBusySet(false);
 }
 // ---- phiếu đề xuất từ thẻ: trả tiền thuê / cọc bị giữ / trả cọc cho bên thuê
@@ -10537,28 +10606,35 @@ function _tbDepAcctLb(old){ return old ? 'Thuê cũ: cọc vào thẳng Cân đ�
 function _tbThueTypeUi(){ const t=document.getElementById('tb-thuetype'), l=document.getElementById('tb-depacct-lb'); if(t && l) l.textContent=_tbDepAcctLb(t.value==='cu'); }
 // ---- trả máy đi thuê: cọc về (đổi TK được)
 function openTbReturn(id){
-  const x=(tbItems||{})[id]; if(!x || !_tbWriter()) return; const dep=_tbDep(x), left = dep ? _tbDepLeft(x) : (x.depPid ? 0 : (+x.depAmount||0));
-  _tbOverlay(_tbX('↩️ Trả máy: '+esc(x.name||'')) + `<div style="font-size:12.5px;margin-bottom:8px">Trả cho <b>${esc(x.from||'')}</b>. Tiền thuê còn nợ: <b>${fmtVND(_tbRentDebt(Object.assign({id},x)))}</b></div>
+  const x0=(tbItems||{})[id]; if(!x0 || !_tbWriter()) return; const X=Object.assign({id},x0), lead=_tbLotLead(X), others = X.lot ? _tbLotItems(X.lot, true).filter(y=>y.id!==id) : [];   // v142: lô thuê
+  const x=lead, dep=_tbDep(x), left = dep ? _tbDepLeft(x) : (x.depPid ? 0 : (+x.depAmount||0)), debt=[X].concat(others).reduce((a,y)=>a+_tbRentDebt(y),0);
+  _tbOverlay(_tbX('↩️ Trả máy: '+esc(X.name||'')) + `<div style="font-size:12.5px;margin-bottom:8px">Trả cho <b>${esc(X.from||'')}</b>. Tiền thuê còn nợ${others.length?' (cả lô)':''}: <b>${fmtVND(debt)}</b></div>
+    ${others.length?`<label style="display:flex;gap:6px;align-items:flex-start;font-size:12.5px;margin-bottom:10px;padding:7px 9px;border-radius:9px;background:#ecfeff"><input type="checkbox" id="tbr2-all" checked onchange="const c=document.getElementById('tbr2-cocw'), t=document.getElementById('tbr2-cocno'); if(c) c.style.display=this.checked?'':'none'; if(t) t.style.display=this.checked?'none':'';" style="width:auto;margin-top:2px"><span>Trả luôn <b>cả lô</b> — ${others.length} món còn lại: ${esc(others.map(y=>y.name).join(', '))}</span></label>
+      <div id="tbr2-cocno" style="display:none;font-size:11.5px;color:#b45309;margin:-4px 0 10px">Lô còn món đang thuê — cọc chung chỉ ghi về khi trả món cuối.</div>`:''}
     <div class="form-group"><label class="form-label">Ngày trả</label><input id="tbr2-date" type="date" class="form-input" value="${ymdLocal()}"></div>
-    ${left>0?`<div class="form-group"><label class="form-label">Cọc về</label><input id="tbr2-amt" class="form-input" type="text" inputmode="numeric" value="${Number(Math.round(left)).toLocaleString('vi-VN')}" oninput="fmtAmountInput(this)">
+    ${left>0?`<div id="tbr2-cocw"><div class="form-group"><label class="form-label">Cọc về</label><input id="tbr2-amt" class="form-input" type="text" inputmode="numeric" value="${Number(Math.round(left)).toLocaleString('vi-VN')}" oninput="fmtAmountInput(this)">
       <div style="font-size:11px;color:var(--text-sub);margin-top:3px">Cọc bao nhiêu ghi về bấy nhiêu. Bên cho thuê giữ lại một phần (hỏng hóc) thì bấm "💸 Phiếu cọc bị giữ" sau.</div></div>
-      <div class="form-group"><label class="form-label">Về tài khoản</label><select id="tbr2-acct" class="form-input form-select">${_ACCT_OPTS}</select></div>`:''}
+      <div class="form-group"><label class="form-label">Về tài khoản</label><select id="tbr2-acct" class="form-input form-select">${_ACCT_OPTS}</select></div></div>`:''}
     <div class="form-group"><label class="form-label">Ghi chú</label><input id="tbr2-note" class="form-input"></div>
     <button type="button" onclick="saveTbReturn('${sid(id)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:#047857;color:#fff;font-weight:800;cursor:pointer">↩️ Trả máy</button>`);
   const a=document.getElementById('tbr2-acct'); if(a){ a.value = (dep && CASH_ACCT[dep.acct]) ? dep.acct : (CASH_ACCT[x.depAcct] ? x.depAcct : _acctDefault()); }
 }
 async function saveTbReturn(id){
-  const x=(tbItems||{})[id]; if(!x || !_tbWriter()) return; if(_cashBusy()) return;
-  const g=k=>document.getElementById(k), date=g('tbr2-date').value||ymdLocal(), nm=getCurrentUserName()||'', amt=g('tbr2-amt')?amtVal(g('tbr2-amt').value||''):0, acct=g('tbr2-acct')?g('tbr2-acct').value:'';
+  const x0=(tbItems||{})[id]; if(!x0 || !_tbWriter()) return; if(_cashBusy()) return;
+  const X=Object.assign({id},x0), x=_tbLotLead(X), others = X.lot ? _tbLotItems(X.lot, true).filter(y=>y.id!==id) : [];   // v142
+  const g=k=>document.getElementById(k), all = others.length ? !!(g('tbr2-all')||{}).checked : false, last = !others.length || all;
+  const date=g('tbr2-date').value||ymdLocal(), nm=getCurrentUserName()||'', amt=(last && g('tbr2-amt'))?amtVal(g('tbr2-amt').value||''):0, acct=g('tbr2-acct')?g('tbr2-acct').value:'';
   if(amt>0 && !CASH_ACCT[acct]){ showToast('⚠️ Chọn tài khoản nhận cọc'); return; }
-  if(!confirm('Trả máy "'+(x.name||'')+'" cho '+(x.from||'')+(amt>0?' · cọc về '+fmtVND(amt)+' ('+acctLabel(acct)+')':'')+'?')) return;
-  const up={}, P='pva379/tb/items/'+id+'/'; const note=(g('tbr2-note').value||'').trim();
-  up[P+'status']='closed'; up[P+'end']=Object.assign({type:'tra', date, ts:Date.now(), byName:nm}, note?{note:note.slice(0,1000)}:{}); up[P+'upd']=Date.now(); up[P+'updBy']=nm;
+  const ids=[id].concat(all ? others.map(y=>y.id) : []);
+  if(!confirm('Trả '+(ids.length>1?ids.length+' món (cả lô)':'máy "'+(X.name||'')+'"')+' cho '+(X.from||'')+(amt>0?' · cọc về '+fmtVND(amt)+' ('+acctLabel(acct)+')':'')+'?')) return;
+  const up={}; const note=(g('tbr2-note').value||'').trim();
+  ids.forEach(k=>{ const Q='pva379/tb/items/'+k+'/'; up[Q+'status']='closed'; up[Q+'end']=Object.assign({type:'tra', date, ts:Date.now(), byName:nm}, note?{note:note.slice(0,1000)}:{}); up[Q+'upd']=Date.now(); up[Q+'updBy']=nm; });
+  const P='pva379/tb/items/'+x.id+'/';   // cọc (chung) ghi ở món đầu
   const dep=_tbDep(x);
   if(amt>0){ up[P+'ret']={amount:amt, acct, date, byName:nm, ts:Date.now()};
     if(_cashWriter() && dep){ _tbRetUp(x, amt, date, nm+' (trả máy thuê)', acct, up); up[P+'ret/okTs']=Date.now(); up[P+'ret/okByName']=nm; } }
   _cashBusySet(true);
-  try{ await db.ref().update(up); const ov=g('tb-ov'); if(ov) ov.remove(); showToast('↩️ Đã trả máy'+(amt>0&&!(_cashWriter()&&dep)?' — cọc về chờ thủ quỹ xác nhận':'')); }catch(e){ showToast('❌ '+(e.code||e.message||'')); }
+  try{ await db.ref().update(up); const ov=g('tb-ov'); if(ov) ov.remove(); showToast('↩️ Đã trả '+(ids.length>1?ids.length+' món':'máy')+(amt>0&&!(_cashWriter()&&dep)?' — cọc về chờ thủ quỹ xác nhận':'')+(!last?' · cọc chung về khi trả món cuối':'')); }catch(e){ showToast('❌ '+(e.code||e.message||'')); }
   _cashBusySet(false);
 }
 // ---- cho thuê: chuyển máy công ty sang cho thuê / sửa thông tin cho thuê
@@ -10766,7 +10842,7 @@ function _tbBuildMove(x, id, lines, meta){
     const q = hasQ ? Math.round((+ln.qty||0)*1000)/1000 : all;
     const m={from:x.loc||'', to:ln.to, date:meta.date||ymdLocal(), ts:now, by:nm}; if(meta.note) m.note=String(meta.note).slice(0,500);
     if(q >= rest-1e-9){ moved={to:ln.to, q:rest, m}; rest=0; }
-    else { const vNew = x.value ? Math.round(x.value*q/all) : 0; const n=JSON.parse(JSON.stringify(x)); delete n.id; delete n.rentTo; delete n.srcId;
+    else { const vNew = x.value ? Math.round(x.value*q/all) : 0; const n=JSON.parse(JSON.stringify(x)); delete n.id; delete n.rentTo; delete n.srcId; _tbSplitThue(n, x, id, up);   // v142
       n.qty=q; n.loc=ln.to; if(vNew>0) n.value=vNew; else delete n.value; if(meta.keeper) n.keeper=String(meta.keeper).slice(0,200);
       n.moves=moves0.concat([Object.assign({}, m, {note:((meta.note?meta.note+' · ':'')+'tách '+fmtQty(q)+' '+(x.unit||'')+' từ '+tbLocLabel(x.loc)).slice(0,500)})]);
       n.src=n.src||'nhap'; n.upd=now; n.updBy=nm; up[P+db.ref(P).push().key]=n; rest=Math.round((rest-q)*1000)/1000; vLeft-=vNew;
@@ -10784,7 +10860,7 @@ function _tbBuildEnd(x, id, e0, eq, by, noCash){
   eq = hasQ ? Math.round(eq*1000)/1000 : all; const part = hasQ && eq < all-1e-9, qTxt = hasQ ? fmtQty(eq)+' '+(x.unit||'') : '';
   const e=Object.assign({ date:ymdLocal() }, e0, { ts:Date.now(), byName:nm }); delete e.qty; let tid=id, tx=x;
   if(part){ const rest=Math.round((all-eq)*1000)/1000, vPart = x.value ? Math.round(x.value*eq/all) : 0;
-    const n=JSON.parse(JSON.stringify(x)); delete n.id; delete n.srcId; n.qty=eq; if(vPart>0) n.value=vPart; else delete n.value; n.status='closed'; n.upd=Date.now(); n.updBy=nm;
+    const n=JSON.parse(JSON.stringify(x)); delete n.id; delete n.srcId; _tbSplitThue(n, x, id, up); n.qty=eq; if(vPart>0) n.value=vPart; else delete n.value; n.status='closed'; n.upd=Date.now(); n.updBy=nm;   // v142
     tid=db.ref(P).push().key; tx=n; up[P+id+'/qty']=rest; if(x.value) up[P+id+'/value']=Math.max(0, x.value-vPart);
     const mv=_tbArr(x.moves); mv.push({from:x.loc||'', to:x.loc||'', date:e.date, ts:Date.now(), by:nm, note:(TB_END[e.type]+' '+qTxt+', còn '+fmtQty(rest)+' '+(x.unit||'')).slice(0,500)});
     up[P+id+'/moves']=mv; up[P+id+'/upd']=Date.now(); up[P+id+'/updBy']=nm; }
