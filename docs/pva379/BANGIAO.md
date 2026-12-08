@@ -55,7 +55,19 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
-## v143 (D 08/12/2026) — phiếu tự lập từ mục gốc: xoá / sửa đi theo nhau
+## v144 (D 08/12/2026) — chốt số thực tế phiếu chuyển một phần
+D chốt: "chốt số là người đề xuất (kế toán), sau đó GĐ duyệt thì thủ quỹ CK. Chỉ xảy ra với phiếu chuyển 1 phần. Không cần giới hạn %. Ảnh thì đương nhiên phải có, không cần thêm."
+- Ví dụ: duyệt 800tr, ứng 200tr, cân thực tế 780 hoặc 820tr.
+- Nút "⚖️ Chốt số thực tế" (`_sfixHtml` trên thẻ phiếu) chỉ hiện cho NGƯỜI LẬP khi phiếu đã có GĐ duyệt, đã chuyển > 0 và chưa đủ (`_sfixCan`); không áp phiếu P.KH.
+- `openSettle` / `saveSettle` → `settleReq {amt, reason, by, byName, ts}`; số chốt ≥ số đã chuyển, khác số đang duyệt, bắt buộc lý do. Người lập huỷ được.
+- GĐ (chỉ vai `hien` — luật chỉ vai này đổi `approvedH`) `approveSettle`: thêm 1 lần duyệt CHÊNH LỆCH (âm / dương, `settle:true`) vào `approvedHHistory` → số duyệt chính thức = số chốt; `settled {amt, from, reason, by, byName, okBy, ts}`; đã chuyển đủ thì `transferred`. Từ chối = `rejectSettle`.
+- Mục gốc cập nhật theo như sửa phiếu (`_srcEditUp`: tiền thuê kỳ, cọc, phí / ký quỹ BL). Phiếu mua máy nhiều món: hộp xác nhận vào thiết bị chia số đã chi theo tỷ lệ từng món.
+- `remainUnapproved` lấy `settled.amt` làm tổng → không đòi duyệt thêm phần chênh. Bỏ lần duyệt chốt (`undoApprove`) → bỏ `settled`, số mục gốc về theo; bỏ toàn bộ phần duyệt GĐ cũng xoá `settled` / `settleReq`.
+- Luật: `proposals/$id/settleReq` (người lập hoặc GĐ, `by` = chính mình; giữ nguyên thì ai ghi cả phiếu cũng qua) và `settled` (chỉ GĐ).
+- `_cardHash` thêm `settleReq.ts` / `settled.ts`. Lưu ý trùng tên cũ: `_settleHtml` / `_settleCan` là của sổ TẠM ỨNG — không dùng lại.
+- Thử: smoke106 (13 mục).
+
+) — phiếu tự lập từ mục gốc: xoá / sửa đi theo nhau
 D chốt: "1 gỡ luôn, 2 phải bỏ chuyển tiền mới xoá được, còn đã chuyển thì chặn xoá, 3 ok, 4 được".
 - Mục gốc = thiết bị (`tbId`, `tbLot`, `depPid`, `accr[].pid`), bảo lãnh (`blId` / `blFee` / `blDep`, `depPid`, `feePid`, `ext[].pid`, `fees[].pid`), khoản vay (`loanId`). `_srcProps(kind,id)` gom phiếu chưa bị từ chối.
 - (1)(2) `_srcDelCheck`: phiếu nào đã chuyển tiền (`_pHasTr`) → CHẶN, báo hoàn tác chuyển tiền trước; còn lại (chưa duyệt / đã duyệt chưa chuyển) gỡ theo vào Thùng rác (`_trashProps`). Không phải GĐ / CT thì chỉ gỡ được phiếu của chính mình chưa duyệt. Chặn thêm: món đầu lô còn món khác, phiếu tiền thuê chung cả lô (xoá phiếu trước), cọc đã về / cọc nhận / tiền thanh lý đã vào TK, ký quỹ / cọc có tiền đi-về, phí BL cũ đã ghi sổ (`feeId`), BL đang chờ thủ quỹ xác nhận. Cọc thuê cũ `tb_<máy>` / ký quỹ BL cũ (old, không trừ tiền) gỡ theo (chỉ GĐ / CT).
