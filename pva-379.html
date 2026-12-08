@@ -2135,7 +2135,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261208-v137';
+const APP_VERSION = '20261208-v138';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -15167,6 +15167,24 @@ async function addAccount(){
 const _ACCT_STD = { 'SH':'SHB', 'LP':'LPBank', 'PG':'PGBank', 'TP':'TPBank', 'Vietin':'VietinBank', 'Vietcom':'Vietcombank', 'Tech':'Techcombank',
   'TP Trang':'TPBank (Trang)', 'Tech Trang':'Techcombank (Trang)', 'Vietin Trang':'VietinBank (Trang)' };   // MSB, MB, BIDV, Vietbank giữ nguyên
 let _blLoaded = false, _bankReqLoaded = false, _acctStdDone = false;
+// v138 (D 08/12 "379 · PG và 379 · PGBank là 1, đợt đã sửa mà lẫn"): v131 chỉ đổi nhãn CÓ LÚC chạy; khoản ghi sau bằng tên cũ
+//  (máy chưa tải tên mới, đề nghị NH khai trước đó…) lại tách nhóm. Nay: nhãn "<công ty> · <tên cũ>" luôn quy về tên chuẩn khi gom nhóm,
+//  và máy CT / GĐ mở tab Vay thì sửa luôn dữ liệu (_lblStdRun).
+const _ACCT_STD_LC = (()=>{ const m={}; Object.keys(_ACCT_STD).forEach(k=>{ m[k.toLowerCase()]=_ACCT_STD[k]; }); return m; })();
+function _lblStd(v){ const t=String(v==null?'':v).trim(); if(!t) return t; const i=t.lastIndexOf(' · '), g=i>=0?t.slice(0,i):'', nm=(i>=0?t.slice(i+3):t).trim(), to=_ACCT_STD_LC[nm.toLowerCase()];
+  return to ? (g?g+' · ':'')+to : t; }
+let _lblStdBusy=false;
+function _lblStdRun(){
+  if(_lblStdBusy || !_isApprover() || (typeof _viewAs!=='undefined' && _viewAs) || !db || !_cashLoaded) return;
+  const a={}, b={}; let n=0; const fix=(o,path,v)=>{ if(typeof v!=='string') return; const t=_lblStd(v); if(t && t!==v.trim()){ o[path]=t; n++; } };
+  (cashflow||[]).forEach(r=>{ if(!r || !r.id) return; fix(a,'pva379/cashflow/'+r.id+'/lenderName', r.lenderName); if(r.type==='bankpay') fix(a,'pva379/cashflow/'+r.id+'/bank', r.bank); });
+  if(_blLoaded) Object.keys(baoLanh||{}).forEach(id=>{ const x=baoLanh[id]; if(x) fix(a,'pva379/baoLanh/'+id+'/bank', x.bank); });
+  if(_bankReqLoaded) Object.keys(bankReq||{}).forEach(id=>{ const q=bankReq[id]; if(q && q.loan) fix(b,'pva379/bankReq/'+id+'/loan/lenderName', q.loan.lenderName); });
+  if(!n) return;
+  _lblStdBusy=true;
+  const go=o=>Object.keys(o).length ? db.ref().update(o).then(()=>Object.keys(o).length).catch(e=>{ console.warn('lblStd', e); return 0; }) : Promise.resolve(0);
+  Promise.all([go(a), go(b)]).then(([x,y])=>{ if(x+y) showToast('✏️ Đã gộp tên ngân hàng cho '+(x+y)+' khoản (VD: PG → PGBank)'); }).finally(()=>{ setTimeout(()=>{ _lblStdBusy=false; }, 5000); });
+}
 function _acctStdPlan(){
   const ren={}, map={};
   Object.keys(CASH_ACCT).forEach(k=>{ const a=CASH_ACCT[k], nm=String(a.name||'').trim(), to=_ACCT_STD[nm]; if(!to || to===nm) return;
@@ -17080,7 +17098,7 @@ function _keGrpTog(st, hd, gid){
 // items: [{g (tên NH), a (số cộng), h (html thẻ)}] — giữ thứ tự sẵn có trong từng nhóm (khoản vay: còn nợ trước); bên Cá nhân không gom
 function _keCards(k, items, lbl, col){
   if(_loanSideNow()!=='nh') return items.map(x=>x.h).join('');
-  const G={}, gs=[]; items.forEach(x=>{ const nm=String(x.g||'').trim()||'(chưa ghi ngân hàng)', key=_mnNorm(nm); if(!G[key]){ G[key]={nm, key, xs:[]}; gs.push(G[key]); } G[key].xs.push(x); });
+  const G={}, gs=[]; items.forEach(x=>{ const nm=_lblStd(x.g)||'(chưa ghi ngân hàng)', key=_mnNorm(nm);/* v138 */ if(!G[key]){ G[key]={nm, key, xs:[]}; gs.push(G[key]); } G[key].xs.push(x); });
   gs.sort((a,b)=>a.nm.localeCompare(b.nm,'vi'));
   const q=_keQ();
   return `<div style="font-size:12px;font-weight:800;color:var(--text-sub);margin:2px 2px 4px">Chi tiết theo ngân hàng</div>` + gs.map(g=>{ const st=k+'|c|'+g.key, op=gs.length===1 || q || _keGrpOpen.has(st), sum=g.xs.reduce((t,x)=>t+(+x.a||0),0);
@@ -17113,7 +17131,7 @@ function _keTableHtml(k, cols, rows, group){
   const sumTr=(lbl, rs, bg)=>{ const S=sumOf(rs); return `<tr style="font-weight:900"><td style="background:${bg}">${lbl}</td>${cols.slice(1).map((c,j)=>show[j+1]?`<td style="${R};background:${bg}">${S[j+1]==null?'':fmtVND(S[j+1])}</td>`:'').join('')}</tr>`; };
   let body='';
   if(group){
-    const G={}; rows.forEach(r=>{ const nm=String(r.g||'').trim()||'(chưa ghi ngân hàng)', key=_mnNorm(nm); (G[key]||(G[key]={nm, key, rs:[]})).rs.push(r); });
+    const G={}; rows.forEach(r=>{ const nm=_lblStd(r.g)||'(chưa ghi ngân hàng)', key=_mnNorm(nm);/* v138: PG gộp vào PGBank */ (G[key]||(G[key]={nm, key, rs:[]})).rs.push(r); });
     const gs=Object.values(G).sort((a,b)=>a.nm.localeCompare(b.nm,'vi')), q=_keQ();
     gs.forEach((g,i)=>{ g.rs.sort(cmp); const st=k+'|t|'+g.key, gid='kg'+k+i, op=gs.length===1 || q || _keGrpOpen.has(st), S=sumOf(g.rs);
       body+=`<tr class="ke-gh" onclick="_keGrpTog('${ejs(st)}',this,'${gid}')" style="cursor:pointer"><td style="background:#e0f2fe"><b style="color:#075985"><span class="ke-ar">${op?'▾':'▸'}</span> 🏦 ${esc(g.nm)}</b><div style="font-size:10px;color:#0369a1">${g.rs.length} dòng · bấm xem chi tiết</div></td>${cols.slice(1).map((c,j)=>show[j+1]?`<td style="${R};background:#e0f2fe;font-weight:900">${S[j+1]==null?'':fmtVND(S[j+1])}</td>`:'').join('')}</tr>`
@@ -17151,6 +17169,7 @@ function renderLoanList(){
   try{ renderOldLoans(allLoansEvery.filter(l=>l.old)); }catch(e){ console.warn(e); }
   try{ _orphanRepayHtml(); }catch(e){ console.warn(e); }   // v20
   try{ _bankNameFix(); }catch(e){}   // v123
+  try{ _lblStdRun(); }catch(e){}   // v138
   try{ renderBankPays(); }catch(e){ console.warn(e); }   // v21
   try{ renderBlFeeSec(); renderNhKhacSec(); }catch(e){ console.warn(e); }   // v119
   try{ renderBankKtPanel(); }catch(e){ console.warn(e); }   // v120

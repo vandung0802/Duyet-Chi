@@ -55,6 +55,13 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v138 (D 08/12/2026) — Gộp "379 · PG" vào "379 · PGBank"
+D (ảnh tab Vay: 2 nhóm "379 · PG" 1 dòng và "379 · PGBank" 14 dòng): "2 ngân hàng này là 1, đợt đã sửa mà lẫn".
+- Nguyên nhân [có khả năng cao]: v131 `_acctStdRun` chỉ đổi nhãn CÓ tại lúc chạy; khoản ghi sau bằng tên cũ (máy chưa tải tên mới / đề nghị NH khai trước) lại tách nhóm.
+- `_lblStd(v)`: nhãn "<công ty> · <tên>" (hoặc tên trần) có tên nằm trong `_ACCT_STD` (không phân biệt hoa thường) → tên chuẩn. Dùng khi gom nhóm bảng kê (`_keTableHtml`) và thẻ (`_keCards`).
+- `_lblStdRun()`: máy CT / GĐ mở tab Vay (cạnh `_bankNameFix`) sửa luôn dữ liệu: cashflow `lenderName`, bankpay `bank`, baoLanh `bank`, bankReq `loan.lenderName` (bankReq ghi riêng một lần — lỗi quyền không chặn phần kia). Không hỏi, báo toast.
+- Thử: smoke100 đủ mục.
+
 ## v137 (D 08/12/2026) — Thiết bị: "🛒 Đề xuất mua mới" → phiếu đề xuất
 D: "ở mục thêm thiết bị thêm đề xuất mua mới, có giá tiền và chi tiết, xong ra phiếu đề xuất hiện lên mục Đề xuất để duyệt và chi tiền — 2 cách nhập: bên đề xuất sang thiết bị hoặc ngược lại".
 - Ô Thuộc loại (`#tb-kindsel`) thêm `mua` → `openTbBuyReq()`: tên, số lượng, đơn vị, đơn giá (tự nhân ra thành tiền, `_tbqCalc`; sửa tay thành tiền thì thôi tự nhân), thành tiền *, nơi để (`tb-loc`), mua của (payee), thuế, chi tiết. Chỉ `_tbWriter()` (kế toán / GĐ / CT).
