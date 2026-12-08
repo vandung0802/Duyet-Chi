@@ -55,6 +55,13 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v139 (D 08/12/2026) — Quyền "📖 Xem sổ quỹ (TK ngân hàng)" cho kế toán
+D: "thêm 1 mục là xem sổ quỹ (các tài khoản ngân hàng, trừ quỹ tiền mặt) để cấp quyền cho các kế toán có thể xem".
+- Cờ `pva379/userRoles/<uid>/bookView` (luật: chỉ `true`, tự ghi hồ sơ phải giữ nguyên — như bankKT). CT bật ô "📖 Xem sổ quỹ (TK ngân hàng)" trong Cài đặt, chỉ hiện cho tài khoản kế toán chưa có bankKT (bankKT đã gồm quyền này). `setUserBookView`.
+- `_isBookView()`: thấy nút Cân đối, chỉ tab Sổ quỹ (+ Sổ tạm ứng vốn ai cũng có), mở vào Sổ quỹ (`_cashTabDef`); `_acctHid` ẩn TK nhóm "Tiền mặt"; tổng ghi "các TK ngân hàng"; không nút ghi / chuyển / sửa / xoá / đề nghị xoá; không số chờ ở Cân đối (`_cashBadgeKeys` rỗng). Bấm dòng vẫn mở hộp "Khoản này từ đâu" / phiếu gốc để xem.
+- Đọc dữ liệu: luật `cashflow` vốn mở đọc cho người đã duyệt → không đổi luật đọc; ghi sổ quỹ vẫn chỉ thủ quỹ / GĐ / CT.
+- Thử: smoke101 đủ mục (cả luật: kế toán không tự bật cờ, không ghi được khoản sổ quỹ).
+
 ## v138 (D 08/12/2026) — Gộp "379 · PG" vào "379 · PGBank"
 D (ảnh tab Vay: 2 nhóm "379 · PG" 1 dòng và "379 · PGBank" 14 dòng): "2 ngân hàng này là 1, đợt đã sửa mà lẫn".
 - Nguyên nhân [có khả năng cao]: v131 `_acctStdRun` chỉ đổi nhãn CÓ tại lúc chạy; khoản ghi sau bằng tên cũ (máy chưa tải tên mới / đề nghị NH khai trước) lại tách nhóm.

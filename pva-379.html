@@ -2135,7 +2135,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261208-v138';
+const APP_VERSION = '20261208-v139';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -2997,6 +2997,7 @@ async function verifyOtp(){
   currentDept = (rv && typeof rv==='object' && (rv.dept==='kehoach'||rv.dept==='both')) ? rv.dept : 'ketoan'; // v124/v125: nhận cả both
   currentRole2 = (rv && typeof rv==='object' && rv.role2==='ketoan') ? 'ketoan' : '';   // v77
   currentBankKT = !!(rv && typeof rv==='object' && rv.bankKT===true);   // v119
+  currentBookView = !!(rv && typeof rv==='object' && rv.bookView===true);   // v139
   try{ _bankListen(); }catch(e){}   // v120
   try{ _applyDeptView(); }catch(e){}
   if(!role){ const em=(user.email||'').toLowerCase(); if(em==='vandung0802@gmail.com') role='dung'; }
@@ -3057,9 +3058,14 @@ let currentRole2 = '';   // v77 (D 29/11 "để 1 người có thể có 2 vai")
 //  Chỉ ẨN trên màn hình — luật máy chủ vẫn cho người đã duyệt đọc cashflow như trước.
 let currentBankKT = false;
 function _isBankKT(){ return !!currentBankKT && _isKT() && !_cashCanSee(); }
-function _acctHid(k){ return _isBankKT() && (CASH_ACCT[k]||{}).icon==='💵'; }   // TK tiền mặt ẩn với kế toán NH
+// v139 (D 08/12 "thêm 1 mục xem sổ quỹ (các TK ngân hàng, trừ quỹ tiền mặt) để cấp quyền cho các kế toán xem"): cờ userRoles/<uid>/bookView (CT bật) —
+//  CHỈ XEM tab Sổ quỹ (+ Sổ tạm ứng sẵn có), không thấy TK tiền mặt, không nút ghi / sửa / xoá. Kế toán NH (bankKT) đã có sẵn quyền này.
+let currentBookView = false;
+function _isBookView(){ return !!currentBookView && !_cashCanSee() && !_isBankKT() && currentRole!=='cbct' && !(typeof _viewAs!=='undefined' && _viewAs); }
+function _cashTabDef(){ return (_cashCanSee() || _isBankKT()) ? 'sum' : _isBookView() ? 'book' : 'adv'; }
+function _acctHid(k){ return (_isBankKT() || _isBookView()) && (CASH_ACCT[k]||{}).icon==='💵'; }   // TK tiền mặt ẩn với kế toán NH / người chỉ xem sổ quỹ
 const BANK_KT_TABS = ['sum','in','dep','loan','adv','book'];
-function _cashTabOk(tab){ return _cashCanSee() || (_isBankKT() ? BANK_KT_TABS.indexOf(tab)>=0 : tab==='adv'); }
+function _cashTabOk(tab){ return _cashCanSee() || (_isBankKT() ? BANK_KT_TABS.indexOf(tab)>=0 : (tab==='adv' || (tab==='book' && _isBookView()))); }
 function _loanIsNh(l){ return !!l && (l.lender||'canhan')!=='canhan'; }
 function _loanDueDays(l){ return _loanIsNh(l) ? 10 : 7; }   // v119: vay ngân hàng nhắc gốc trước 10 ngày; cá nhân giữ 7 ngày
 function _isKT(){ return currentRole==='ketoan' || (currentRole2==='ketoan' && !(typeof _viewAs!=='undefined' && _viewAs)); }
@@ -3112,6 +3118,7 @@ function initAuth(){
       currentDept = (role_val && typeof role_val === 'object' && (role_val.dept==='kehoach'||role_val.dept==='both')) ? role_val.dept : 'ketoan'; // v124/v125: nhận cả both
       currentRole2 = (role_val && typeof role_val === 'object' && role_val.role2==='ketoan') ? 'ketoan' : '';   // v77
       currentBankKT = !!(role_val && typeof role_val === 'object' && role_val.bankKT===true);   // v119
+      currentBookView = !!(role_val && typeof role_val === 'object' && role_val.bookView===true);   // v139
       setTimeout(()=>{ try{ _bankListen(); }catch(e){} }, 0);   // v120
       try{ _applyDeptView(); }catch(e){}
       if(!role || role==='other'){
@@ -4469,7 +4476,7 @@ function showPage(pg, btn){
     renderLuongActive(activeLuongTab);
   }
   if(pg==='kh'){ try{ renderKhActive(); }catch(e){} } // v125
-  if(pg==='cash'){ try{ _applyCashView(); if(_cashTab==='loan' && !_navRestoring){ const t=_cashTabOk('sum')?'sum':'adv'; _cashTabApply(t, document.querySelector('#page-cash .report-subtab[data-tab="'+t+'"]')); } else if(!_cashTabOk(_cashTab)) setCashTab(_isBankKT()?'sum':'adv'); else renderCashActive(); }catch(e){} }
+  if(pg==='cash'){ try{ _applyCashView(); if(_cashTab==='loan' && !_navRestoring){ const t=_cashTabDef(); _cashTabApply(t, document.querySelector('#page-cash .report-subtab[data-tab="'+t+'"]')); } else if(!_cashTabOk(_cashTab)) setCashTab(_cashTabDef()); else renderCashActive(); }catch(e){} }
   if(pg==='report'){
     { const b=document.getElementById('report-subtab-kt'); if(b) b.style.display = ''; }   // v41; v59: mọi vai cùng thấy thống kê rà soát (chỉ Kế toán bấm được)
     renderReportFilters();
@@ -8576,7 +8583,7 @@ async function renderApproveList(){
         <div style="font-size:11px;color:var(--text-sub)">🕐 Đăng nhập gần nhất: ${lastLogin}</div>
         <div style="font-size:11px;color:${ok?'#16a34a':'#c2410c'}">${ok?'✅ đang được xem dữ liệu':'⛔ chưa được xem'}</div>
         ${_otp}
-        <div style="display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap">${roleSel}${u.role==='cbct'?'':role2Sel}${deptBadge}${u.role==='cbct'?'':deptBtn}${renameBtn}${(!_isMe && ok && u.role!=='cbct') ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #94a3b8;border-radius:8px;cursor:pointer"><input type="checkbox" ${ktDir&&ktDir[uid]?'checked':''} onchange="setUserKt('${sid(uid)}', this.checked)" style="width:auto;margin:0">📒 Có sổ thu chi</label>` : ''}${(!_isMe && ok && u.role!=='cbct') ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #94a3b8;border-radius:8px;cursor:pointer"><input type="checkbox" ${u.hdWrite===true?'checked':''} onchange="setUserHd('${sid(uid)}', this.checked)" style="width:auto;margin:0">📑 Nhập app Hợp đồng</label>` : ''}${(currentRole==='dung' && ok && (u.role==='ketoan' || u.role2==='ketoan')) ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #0284c7;color:#075985;border-radius:8px;cursor:pointer"><input type="checkbox" ${u.bankKT===true?'checked':''} onchange="setUserBank('${sid(uid)}', this.checked)" style="width:auto;margin:0">🏦 Phụ trách ngân hàng</label>` : ''}</div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap">${roleSel}${u.role==='cbct'?'':role2Sel}${deptBadge}${u.role==='cbct'?'':deptBtn}${renameBtn}${(!_isMe && ok && u.role!=='cbct') ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #94a3b8;border-radius:8px;cursor:pointer"><input type="checkbox" ${ktDir&&ktDir[uid]?'checked':''} onchange="setUserKt('${sid(uid)}', this.checked)" style="width:auto;margin:0">📒 Có sổ thu chi</label>` : ''}${(!_isMe && ok && u.role!=='cbct') ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #94a3b8;border-radius:8px;cursor:pointer"><input type="checkbox" ${u.hdWrite===true?'checked':''} onchange="setUserHd('${sid(uid)}', this.checked)" style="width:auto;margin:0">📑 Nhập app Hợp đồng</label>` : ''}${(currentRole==='dung' && ok && (u.role==='ketoan' || u.role2==='ketoan')) ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #0284c7;color:#075985;border-radius:8px;cursor:pointer"><input type="checkbox" ${u.bankKT===true?'checked':''} onchange="setUserBank('${sid(uid)}', this.checked)" style="width:auto;margin:0">🏦 Phụ trách ngân hàng</label>` : ''}${(currentRole==='dung' && ok && (u.role==='ketoan' || u.role2==='ketoan') && u.bankKT!==true) ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #7c3aed;color:#6d28d9;border-radius:8px;cursor:pointer"><input type="checkbox" ${u.bookView===true?'checked':''} onchange="setUserBookView('${sid(uid)}', this.checked)" style="width:auto;margin:0">📖 Xem sổ quỹ (TK ngân hàng)</label>` : ''}</div>
       </div>
       ${btn}${delBtn}
     </div>`;
@@ -8699,6 +8706,13 @@ async function saveChangePass(){
 async function setUserBank(uid, on){
   if(currentRole!=='dung') return;
   try{ await db.ref('pva379/userRoles/'+uid+'/bankKT').set(on ? true : null); showToast(on ? '🏦 Đã giao phụ trách ngân hàng' : 'Đã bỏ phụ trách ngân hàng'); }
+  catch(e){ showToast('❌ '+(e.code||e.message||'')); }
+  renderApproveList();
+}
+// v139: cờ XEM SỔ QUỸ (TK ngân hàng, không tiền mặt) — chỉ CT bật, cho tài khoản kế toán
+async function setUserBookView(uid, on){
+  if(currentRole!=='dung') return;
+  try{ await db.ref('pva379/userRoles/'+uid+'/bookView').set(on ? true : null); showToast(on ? '📖 Đã cho xem sổ quỹ (TK ngân hàng)' : 'Đã bỏ quyền xem sổ quỹ'); }
   catch(e){ showToast('❌ '+(e.code||e.message||'')); }
   renderApproveList();
 }
@@ -13081,11 +13095,11 @@ function _isKehoachOnly(){
 // PVA-379 (D chốt 19/11): tab Cân đối (sổ quỹ, số dư tài khoản) chỉ CT, GĐ, thủ quỹ xem (v14: bỏ kế toán) — luật máy chủ cũng chặn đọc.
 function _cashCanSee(){ return currentRole==='dung'||currentRole==='hien'||currentRole==='thuquy'; }   // v14: bỏ kế toán (D 26/11)
 function _applyCashView(){
-  const full=_cashCanSee(), nh=_isBankKT();
-  const nb=document.getElementById('nav-cash'); if(nb) nb.style.display = (full || nh) ? '' : 'none';
+  const full=_cashCanSee(), nh=_isBankKT(), bv=_isBookView();
+  const nb=document.getElementById('nav-cash'); if(nb) nb.style.display = (full || nh || bv) ? '' : 'none';
   document.querySelectorAll('#page-cash .report-subtab').forEach(b=>{ b.style.display = _cashTabOk(b.dataset.tab) ? '' : 'none'; });
   const d=document.querySelector('#page-cash .tab-desc'); if(d) d.style.display = full ? '' : 'none';
-  const h=document.querySelector('#page-cash .card-header'); if(h) h.textContent = full ? '⚖️ Cân đối quỹ công ty' : nh ? '🏦 Cân đối — phần ngân hàng' : '👛 Sổ tạm ứng';
+  const h=document.querySelector('#page-cash .card-header'); if(h) h.textContent = full ? '⚖️ Cân đối quỹ công ty' : nh ? '🏦 Cân đối — phần ngân hàng' : bv ? '📖 Sổ quỹ — tài khoản ngân hàng' : '👛 Sổ tạm ứng';
   // v119: nút ghi sổ quỹ chỉ người ghi sổ (thủ quỹ / GĐ / CT) thấy
   document.querySelectorAll('#page-cash button[onclick^="openCashModal"], #page-cash button[onclick^="openLoanModal"], #page-cash button[onclick^="openBankPayModal"]').forEach(b=>{ b.style.display = _cashWriter() ? '' : 'none'; });   // v53: mọi người thấy sổ tạm ứng của cả công ty
   // v10 (D 25/11): báo cáo cả công ty (Telegram, bảng tính Google) chỉ người xem toàn bộ; nhân viên xuất Excel theo từng công trình ở tab Báo cáo → Công trình
@@ -15236,7 +15250,7 @@ function _refreshAcctSelects(force){
   });
 }
 // Ai thấy từng tài khoản: CT, GĐ, thủ quỹ (= ai xem được Cân đối; v14 bỏ kế toán)
-function _oneAcct(){ return !(currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy' || _isBankKT()); }   // v119: kế toán NH thấy từng TK ngân hàng
+function _oneAcct(){ return !(currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy' || _isBankKT() || _isBookView()); }   // v139: + người xem sổ quỹ   // v119: kế toán NH thấy từng TK ngân hàng
 function _applyOneAcct(){ try{ document.body.classList.toggle('one-acct', _oneAcct()); }catch(e){} }
 function acctLabel(a){ return CASH_ACCT[acctKey(a)].label; }
 // v118 (D 14/11): Thủ quỹ bấm nhầm nguồn tiền thì ĐỔI được — lần chuyển trên phiếu + mọi khoản sổ quỹ (thu/vay/trả nợ/ký quỹ/chuyển nội bộ)
@@ -15482,7 +15496,7 @@ function setCashTab(tab, btn){ _cashTabApply(tab, btn); }
 //  Vào lại trang Cân đối từ thanh dưới (không phải nút ←) thì về Tổng quan để không bị kẹt trong Vay.
 function _cashTabApply(tab, btn){
   try{ _navBadgeSoon(); }catch(e){}   // v136
-  if(!_cashTabOk(tab)){ tab=_isBankKT()?'sum':'adv'; btn=document.querySelector('#page-cash .report-subtab[data-tab="'+tab+'"]'); }
+  if(!_cashTabOk(tab)){ tab=_cashTabDef(); btn=document.querySelector('#page-cash .report-subtab[data-tab="'+tab+'"]'); }
   _cashTab = tab;
   document.querySelectorAll('#page-cash .report-subtab').forEach(t=>t.classList.remove('active'));
   if(btn) btn.classList.add('active');
@@ -16497,6 +16511,7 @@ function _cashDelBtn0(r){
   if(cashLinkedToProposal(r)) return '<span style="font-size:10px;color:var(--text-sub)">🔗 Tự ghi từ phiếu chi — muốn gỡ thì hoàn tác chuyển tiền ở phiếu</span>';
   if(cashDelReq(r)) return '';   // đang có đề nghị xoá → hộp bên dưới lo
   if(_isBankKT() && !_ktOwn(r)) return '';   // v120: kế toán NH chỉ đề nghị xoá khoản mình khai
+  if(_isBookView()) return '';   // v139: chỉ xem
   if(_isApprover()) return `<button onclick="deleteCashRec('${sid(r.id)}')" style="${_CASH_BTN}background:#fef2f2;color:var(--red);border:1px solid #fecaca">🗑 Xóa</button>`;   // v43
   return `<button onclick="requestCashDelete('${sid(r.id)}')" title="Khoản chỉ bị xóa khi GĐ / CT đồng ý" style="${_CASH_BTN}background:#fff7ed;color:#c2410c;border:1px solid #fed7aa">🗑 Đề nghị xóa</button>`;
 }
@@ -16946,8 +16961,8 @@ function renderCashBook(){
     elBal.innerHTML = one ? `<div class="card"><div class="card-body" style="padding:11px 13px;font-size:13px;color:var(--text-sub)">Chỉ CT, GĐ, thủ quỹ xem được số dư từng tài khoản.</div></div>` : `<div class="card"><div class="card-body" style="padding:11px 13px">
       ${(_cashWriter()) ? `<button onclick="openXferModal()" class="btn-sm" style="margin:0 0 10px;width:100%;background:#f0f9ff;color:#0369a1;border:1.5px solid #bae6fd;border-radius:10px;font-weight:700;cursor:pointer">🔁 Ghi chuyển tiền giữa các tài khoản</button>` : ''}
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px">
-        <span style="font-size:13px;font-weight:700;color:var(--text-sub)">${_isBankKT()?'Sổ quỹ tính ra (các TK ngân hàng)':'Sổ quỹ tính ra (mọi tài khoản)'}</span>
-        <span style="font-size:17px;font-weight:900;color:var(--blue-dark);white-space:nowrap;word-break:normal">${fmtVND(_isBankKT() ? Object.keys(CASH_ACCT).filter(k=>!_acctHid(k)).reduce((a,k)=>a+(t.byAcct[k]||0),0) : t.tienTrongTk)}</span>
+        <span style="font-size:13px;font-weight:700;color:var(--text-sub)">${(_isBankKT()||_isBookView())?'Sổ quỹ tính ra (các TK ngân hàng)':'Sổ quỹ tính ra (mọi tài khoản)'}</span>
+        <span style="font-size:17px;font-weight:900;color:var(--blue-dark);white-space:nowrap;word-break:normal">${fmtVND((_isBankKT()||_isBookView()) ? Object.keys(CASH_ACCT).filter(k=>!_acctHid(k)).reduce((a,k)=>a+(t.byAcct[k]||0),0) : t.tienTrongTk)}</span>
       </div>
       ${Object.keys(CASH_ACCT).length ? ACCT_GROUPS.map(g=>{ const ks=_bookAcctSort(_acctsOfGroup(g).filter(k=>!_acctHid(k) && (!CASH_ACCT[k].off || Math.abs(t.byAcct[k]||0)>=1)), t); if(!ks.length) return ''; const sub=ks.reduce((a,k)=>a+(t.byAcct[k]||0),0); const open=_bookAcct==='g:'+g || (_bookAcct && (CASH_ACCT[_bookAcct]||{}).group===g) || (_bookOpen && (CASH_ACCT[_bookOpen]||{}).group===g); return `<details ${open?'open':''} style="margin-top:9px;border:1px solid var(--gray-border);border-radius:10px;padding:6px 9px"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:800"><span style="color:${CASH_ACCT[ks[0]].color}">${esc(g)} <span style="font-weight:600;color:var(--text-sub);font-size:11px">(${ks.length} TK)</span></span><span style="white-space:nowrap">${fmtVND(sub)}</span></summary>${ks.map(acctBox).join('')}</details>`; }).join('') : '<div style="margin-top:8px;font-size:12.5px;color:#b45309">Chưa có danh sách tài khoản — anh Dũng vào <b>Cài đặt → Tài khoản & nguồn tiền</b> để khai.</div>'}
     </div></div>`;
@@ -18458,6 +18473,7 @@ async function cancelCashDelete(id){
 
 // ── Chấm đỏ trên nút Cân đối khi có khoản ký quỹ treo quá 6 tháng ──
 function _cashBadgeKeys(){
+  if(_isBookView()) return [];   // v139: người chỉ xem sổ quỹ không có việc chờ ở Cân đối
   const K = cashflow.filter(r=>{
     if(r.type==='loan'){ const d = daysTo(r.due); if(_isBankKT() && !_loanIsNh(r)) return false; return loanLeft(r) > 0.0001 && d !== null && d <= _loanDueDays(r); }   // v41: sắp đến hạn / quá hạn trả nợ; v119: NH 10 ngày, kế toán NH chỉ vay NH
     if(_isBankKT() && r.type==='dep') return false;
