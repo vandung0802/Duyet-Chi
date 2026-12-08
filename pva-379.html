@@ -2140,7 +2140,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261208-v142';
+const APP_VERSION = '20261208-v143';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -6051,17 +6051,19 @@ function del(id, opts){
   // v77 BẢO MẬT: phiếu ĐÃ có D/GĐ duyệt → Chỉ CT xóa được (máy chủ cũng chặn — khớp luật mới)
   const _frozenDel = p && !!(p.approvedD || p.approvedH || (Array.isArray(p.approvedDHistory)&&p.approvedDHistory.length) || (Array.isArray(p.approvedHHistory)&&p.approvedHHistory.length));
   if(_frozenDel && !_isApprover()){ showToast('🔒 Phiếu đã được duyệt — chỉ CT / GĐ mới xóa được'); return; }   // v27
-  if(!_isApprover() && p && _ownPending(p)){   // v100: phiếu của mình, chưa ai duyệt → xoá thẳng (vào thùng rác)
-    if(!confirm('Xoá đề xuất của bạn (chưa duyệt)? Phiếu vào Thùng rác — CT khôi phục được.')) return;
-    const {imgB64, proofB64, ...rest} = p; moveToTrash('proposals', id, rest);
+  const _sc = p ? _srcCascadeUp(p) : {up:{}, ok:true}, _scN = Object.keys(_sc.up).length;   // v143: gỡ dòng gốc (thiết bị / bảo lãnh) theo phiếu
+  if(!_isApprover() && p && _ownPending(p) && _sc.ok){   // v100: phiếu của mình, chưa ai duyệt → xoá thẳng (vào thùng rác)
+    if(!confirm('Xoá đề xuất của bạn (chưa duyệt)? Phiếu vào Thùng rác — CT khôi phục được.'+(_scN?'\n\nPhiếu này lập từ mục Thiết bị / Bảo lãnh — dòng gốc (tiền thuê kỳ / cọc / phí / ký quỹ) gỡ theo.':''))) return;
+    const {imgB64, proofB64, ...rest} = p; moveToTrash('proposals', id, rest); if(_scN) db.ref().update(_sc.up).catch(e=>showToast('⚠️ Chưa gỡ được dòng gốc: '+(e.code||e.message||'')));
     if(p.costType==='tamung'){ try{ syncAdvDeleteToSheet(id); }catch(e){} }
     proposals = proposals.filter(x=>x.id!==id); save(); syncDeleteToSheet(id); renderAll(); showToast('🗑 Đã xoá đề xuất'); return; }
   if(!_isApprover()){ requestDelete('p', id, p ? ((p.kind==='kh'?'P.KH · ':p.kind==='salary'?'Lương · '+(p.person||'')+' · ':'')+(p.desc||'')+(p.site?' ('+p.site+')':'')) : id, p ? getOfficialApprovedAmount(p)||p.amount : 0); return; }   // v43; v51: chờ GĐ / CT
   const _kq = (p && p.costType==='kyquy' && typeof cashflow!=='undefined') ? cashflow.filter(r=>r.fromProposal===id) : [];
   if(!force && !confirm(_kq.length
       ? 'Xóa đề xuất này? — LƯU Ý: phiếu này là KÝ QUỸ đã chuyển tiền. Khoản ký quỹ bên tab Cân đối VẪN ĐƯỢC GIỮ (vì tiền đã đi thật). Nếu nhập nhầm hoàn toàn, vào Cân đối → Ký quỹ xóa thêm khoản đó.'
-      : 'Xóa đề xuất này? (vào Thùng rác trong Cài đặt — Chỉ CT khôi phục được)')) return;
+      : 'Xóa đề xuất này? (vào Thùng rác trong Cài đặt — Chỉ CT khôi phục được)'+(_scN?'\n\nPhiếu này lập từ mục Thiết bị / Bảo lãnh — dòng gốc (tiền thuê kỳ / cọc / phí / ký quỹ) gỡ theo.':''))) return;
   if(p){ const {imgB64, proofB64, ...rest} = p; moveToTrash('proposals', id, rest); }   // v41: thùng rác (kèm ảnh)
+  if(_scN) db.ref().update(_sc.up).catch(e=>showToast('⚠️ Chưa gỡ được dòng gốc: '+(e.code||e.message||'')));   // v143
   if(p && p.costType==='tamung'){ try{ syncAdvDeleteToSheet(id); }catch(e){} }   // v57
   proposals = proposals.filter(p=>p.id!==id);
   save();
@@ -6946,6 +6948,9 @@ function saveEditProposal(){
     return;
   }
 
+  // v143 (4): sửa số tiền phiếu chưa duyệt lập từ mục gốc → cập nhật số trên thiết bị / bảo lãnh
+  const _se = (_mine && !_frozen && amountRaw !== (p.amount||0)) ? _srcEditUp(p, amountRaw) : null;
+  if(_se && _se.err){ showToast('🔒 '+_se.err); return; }
   // v41: NHẬT KÝ SỬA — ghi gọn cái gì đổi (chỉ khi thật sự đổi)
   const _chg = [];
   if(_mine){
@@ -6964,6 +6969,7 @@ function saveEditProposal(){
     if(_pa.no){ p.payBank = _pa.bank; p.payAcctNo = _pa.no; } else { delete p.payBank; delete p.payAcctNo; }   // v44
     p.desc = desc;
     p.amount = amountRaw;
+    if(_se && _se.tbLot) p.tbLot = _se.tbLot;   // v143: phiếu chung cả lô — chia lại theo tỷ lệ
     p.amountUnit = 'dong';
     p.note = note;
   }
@@ -7002,6 +7008,7 @@ function saveEditProposal(){
 
   _cardCache.delete(p.id); // v126: chắc chắn thẻ vẽ lại ngay với nội dung vừa sửa
   save();
+  if(_se && Object.keys(_se.up).length) db.ref().update(_se.up).catch(e=>showToast('⚠️ Đã sửa phiếu nhưng chưa cập nhật được số trên mục gốc: '+(e.code||e.message||'')));   // v143 (4)
   syncEditToSheet(p);
   renderAll();
   closeEditModal();
@@ -9005,7 +9012,7 @@ async function doChangePassword(){
 }
 
 // ══ v41 THÙNG RÁC ══
-const TRASH_KIND = { tb:{label:'Thiết bị', icon:'🚜', node:'pva379/tb/items/'}, proposals:{label:'Phiếu chi', icon:'📋', node:'pva379/proposals/'}, cashflow:{label:'Khoản Cân đối', icon:'💰', node:'pva379/cashflow/'}, assets:{label:'Vật tư luân chuyển', icon:'🔁', node:'pva379/assets/'}, contracts:{label:'Hợp đồng', icon:'📑', node:'pva379/contracts/'} };
+const TRASH_KIND = { tb:{label:'Thiết bị', icon:'🚜', node:'pva379/tb/items/'}, proposals:{label:'Phiếu chi', icon:'📋', node:'pva379/proposals/'}, cashflow:{label:'Khoản Cân đối', icon:'💰', node:'pva379/cashflow/'}, assets:{label:'Vật tư luân chuyển', icon:'🔁', node:'pva379/assets/'}, contracts:{label:'Hợp đồng', icon:'📑', node:'pva379/contracts/'}, baoLanh:{label:'Bảo lãnh', icon:'🛡', node:'pva379/baoLanh/'} };   // v143: + bảo lãnh
 function _trashTitle(t){
   const r = t.rec || {}, k = t.kind;
   if(k==='proposals') return (r.desc||'')+' · '+fmtVND(r.amount||0)+(r.person?' · '+r.person:'');
@@ -10480,7 +10487,7 @@ function _tbRentHtml(x){
       Tiền thuê: phát sinh <b>${fmtVND(acc)}</b> · đã trả <b>${fmtVND(paid)}</b> · <span style="color:${debt>0.5?'#b91c1c':'#047857'}">còn nợ <b>${fmtVND(debt)}</b></span>${open>0.5?` · phiếu trả thuê đang chờ <b>${fmtVND(open)}</b>`:''}${keep?` · cọc bị giữ ${fmtVND(keep)}`:''}<br>
       ${lot.length>1?`📦 <b>Lô thuê ${lot.length} món</b> cùng hợp đồng${lotAct.length<lot.length?' (đang thuê '+lotAct.length+')':''} · cả lô phát sinh <b>${fmtVND(lot.reduce((a,y)=>a+_tbAccrSum(y),0))}</b> · còn nợ <b>${fmtVND(lot.reduce((a,y)=>a+_tbRentDebt(y),0))}</b><br>`:''}
       ${sub ? `Cọc: chung cả lô — ghi ở món <b>${esc(lead.name||'')}</b>` : `Cọc${lot.length>1?' (chung cả lô)':''}: `}${sub ? '' : +x.depAmount>0 ? `<b>${fmtVND(+x.depAmount)}</b>${tOld?' (thuê cũ — không trừ tiền, đã vào Ký quỹ)':(deps.length&&dAcct?' (đã chuyển từ '+esc(acctLabel(dAcct))+')':'')} · ${deps.length?(depLeft>0.5?'còn ở bên cho thuê '+fmtVND(depLeft):'✅ đã về'):(x.depPid?_tbDepPropTxt(x):(x.depId?'đã ghi':(tOld?'<b style="color:#b45309">⏳ chờ thủ quỹ ghi sổ</b>':'<b style="color:#b45309">chưa có phiếu cọc</b>')))}` : 'không'}${x.ret&&!x.ret.okTs?' · <b style="color:#b45309">⏳ cọc về '+fmtVND(+x.ret.amount||0)+' chờ thủ quỹ xác nhận</b>':''}
-      ${_tbArr(x.accr).length?`<details><summary style="cursor:pointer;font-size:11.5px;color:var(--text-sub)">${_tbArr(x.accr).length} lần ghi tiền thuê theo kỳ</summary>${_tbArr(x.accr).map(e=>`<div style="font-size:11.5px;color:var(--text-sub)">• ${e.ky?'<b>'+esc(_tbKyTxt(e.ky))+'</b> · ':''}${e.date?esc(e.date.split('-').reverse().join('/')):''} · <b style="color:${+e.amount<0?'#047857':'inherit'}">${fmtVND(+e.amount||0)}</b>${e.note?' · '+esc(e.note):''}${e.by?' · '+esc(e.by):''}</div>`).join('')}</details>`:''}
+      ${_tbArr(x.accr).length?`<details><summary style="cursor:pointer;font-size:11.5px;color:var(--text-sub)">${_tbArr(x.accr).length} lần ghi tiền thuê theo kỳ</summary>${_tbArr(x.accr).map((e,i)=>`<div style="font-size:11.5px;color:var(--text-sub)">• ${e.ky?'<b>'+esc(_tbKyTxt(e.ky))+'</b> · ':''}${e.date?esc(e.date.split('-').reverse().join('/')):''} · <b style="color:${+e.amount<0?'#047857':'inherit'}">${fmtVND(+e.amount||0)}</b>${e.note?' · '+esc(e.note):''}${e.by?' · '+esc(e.by):''}${W?` <a href="javascript:void(0)" onclick="delTbAccr('${sid(x.id)}',${i})" title="Xoá dòng này (phiếu chưa chuyển tiền gỡ theo)" style="color:#b91c1c;text-decoration:none">🗑</a>`:''}</div>`).join('')}</details>`:''}
       ${btn.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px">${btn.join('')}</div>`:''}</div>`;
   }
   if(x.loc==='__chothue'){
@@ -10981,12 +10988,121 @@ function renderTbPending(){
 // v88 (D 30/11/2026 "phần thiết bị tạm thời cho thêm nút xóa… để ae nhập sai xóa luôn, sau này khi ổn định ta bỏ nút xóa sau"):
 //   TẠM cho kế toán xoá thẳng máy (vào Thùng rác, CT khôi phục được). Muốn bỏ: đặt TB_DEL_OPEN = false + bỏ "|| KT" ở luật tb/items và trash ($kind tb).
 const TB_DEL_OPEN = true;
+// ══ v143 (D 08/12 "1 gỡ luôn, 2 phải bỏ chuyển tiền mới xoá được, còn đã chuyển thì chặn xoá, 3 ok, 4 được"):
+//  PHIẾU TỰ LẬP TỪ MỤC GỐC (thiết bị, bảo lãnh, khoản vay):
+//  1) xoá mục gốc → phiếu gắn với nó chưa chuyển đồng nào (chưa duyệt hay đã duyệt) gỡ theo vào Thùng rác;
+//  2) có phiếu đã chuyển tiền → chặn xoá, thủ quỹ hoàn tác chuyển tiền trên phiếu trước;
+//  3) xoá phiếu ở Đề xuất (tiền thuê kỳ, cọc, phí BL, ký quỹ BL) → gỡ luôn dòng gốc (_srcCascade);
+//  4) sửa số tiền phiếu chưa duyệt → cập nhật ngược về mục gốc (_srcEditUp).
+function _pHasTr(p){ return !!p && (getTotalTransferred(p)>0 || (Array.isArray(p.transfers) && p.transfers.length>0)); }
+function _srcProps(kind, id){
+  const L=(proposals||[]).filter(p=>p && p.status!=='rejected');
+  if(kind==='tb'){ const x=(tbItems||{})[id]||{}, pids=new Set(); if(x.depPid) pids.add(String(x.depPid)); _tbArr(x.accr).forEach(e=>{ if(e.pid) pids.add(String(e.pid)); });
+    return L.filter(p=>p.tbId===id || (p.tbLot && typeof p.tbLot==='object' && p.tbLot[id]!=null) || pids.has(String(p.id))); }
+  if(kind==='bl'){ const b=(baoLanh||{})[id]||{}, pids=new Set(); [b.depPid, b.feePid].forEach(v=>{ if(v) pids.add(String(v)); });
+    (Array.isArray(b.ext)?b.ext:[]).forEach(e=>{ if(e && e.pid) pids.add(String(e.pid)); }); _blFees(b).forEach(e=>{ if(e && e.pid) pids.add(String(e.pid)); });
+    return L.filter(p=>p.blId===id || p.blFee===id || p.blDep===id || pids.has(String(p.id))); }
+  if(kind==='loan') return L.filter(p=>p.loanId===id);
+  return [];
+}
+function _cfLive(cid){ return !!cid && (cashflow||[]).some(c=>c.id===cid); }
+function _srcDelCheck(kind, id, asReq){
+  const L=_srcProps(kind, id), r={L, dep:null, err:''};
+  const nm=p=>'"'+String(p.desc||'').slice(0,70)+'"';
+  const tr=L.filter(_pHasTr);
+  if(tr.length){ r.err='Có '+tr.length+' phiếu đề xuất gắn với mục này ĐÃ CHUYỂN TIỀN ('+nm(tr[0])+(tr.length>1?'…':'')+').\n\nMuốn xoá thì thủ quỹ hoàn tác các lần chuyển tiền trên phiếu trước.'; return r; }
+  if(!asReq && !_isApprover()){ const bad=L.filter(p=>!_ownPending(p)); if(bad.length){ r.err='Có '+bad.length+' phiếu đề xuất gắn với mục này đã duyệt hoặc do người khác lập ('+nm(bad[0])+') — nhờ GĐ / CT xoá.'; return r; } }
+  if(kind==='tb'){ const x=(tbItems||{})[id]||{};
+    if(x.kind==='thue' && x.lot){ const others=_tbList().filter(y=>y.id!==id && y.kind==='thue' && y.lot===x.lot);
+      if(others.length && (x.lotLead || x.lot===id)){ r.err='Món này giữ cọc chung của lô thuê ('+(others.length+1)+' món) — xoá các món khác trong lô trước.'; return r; }
+      const sh=L.filter(p=>p.tbLot && typeof p.tbLot==='object' && Object.keys(p.tbLot).some(k=>k!==id && (tbItems||{})[k]));
+      if(sh.length){ r.err='Phiếu tiền thuê '+nm(sh[0])+' là phiếu chung cả lô — xoá phiếu đó ở mục Đề xuất trước (dòng tiền thuê của các món tự gỡ theo).'; return r; } }
+    if(x.ret && x.ret.okTs){ r.err='Cọc đã về tài khoản — không xoá được, máy đã trả xong thì để ở "Đã kết thúc".'; return r; }
+    if(_cfLive(x.rDepId)){ r.err='Đã ghi cọc nhận của bên thuê vào tài khoản — không xoá được.'; return r; }
+    if(x.end && _cfLive(x.end.cashId)){ r.err='Đã ghi tiền thanh lý vào tài khoản — không xoá được.'; return r; }
+    const d=x.depId && (cashflow||[]).find(c=>c.id===x.depId);
+    if(d){ if(_tbArr(d.returned).length || !d.old){ r.err='Khoản cọc đã có tiền đi / về trong Ký quỹ — không xoá được.'; return r; }
+      if(!asReq && !_isApprover()){ r.err='Cọc thuê cũ đã vào Ký quỹ — nhờ GĐ / CT xoá (khoản cọc gỡ theo).'; return r; } r.dep=d; } }
+  if(kind==='bl'){ const b=(baoLanh||{})[id]||{};
+    if(b.feeId || _blFees(b).some(f=>f && f.feeId)){ r.err='Bảo lãnh có khoản phí đã ghi sổ quỹ (đã trừ tiền) — xoá khoản phí đó ở Cân đối trước.'; return r; }
+    if(_blRelPend(b).length){ r.err='Bảo lãnh đang có giải toả / chấm dứt chờ thủ quỹ xác nhận — xử lý xong trước.'; return r; }
+    if(b.depId && !String(b.depId).startsWith('p_')){ const d=(cashflow||[]).find(c=>c.id===b.depId);
+      if(d){ if(_tbArr(d.returned).length || !d.old){ r.err='Ký quỹ của bảo lãnh đã có tiền đi / về — không xoá được.'; return r; }
+        if(!asReq && !_isApprover()){ r.err='Ký quỹ BL cũ đã vào sổ — nhờ GĐ / CT xoá.'; return r; } r.dep=d; } } }
+  return r;
+}
+async function _trashProps(L){
+  if(!L || !L.length) return; const S=new Set(L.map(p=>p.id));
+  for(const p of L){ const {imgB64, proofB64, ...rest}=p; try{ await moveToTrash('proposals', p.id, rest); }catch(e){} }
+  proposals=proposals.filter(p=>!S.has(p.id)); save(); L.forEach(p=>{ try{ syncDeleteToSheet(p.id); }catch(e){} }); try{ renderAll(); }catch(e){}
+}
+function _srcDelMsg(r){ return (r.L.length?'\n• Gỡ theo '+r.L.length+' phiếu đề xuất chưa chuyển tiền (vào Thùng rác):'+r.L.slice(0,5).map(p=>'\n   – '+String(p.desc||'').slice(0,60)+' · '+fmtVND(getOfficialApprovedAmount(p)||amtVal(p.amount)||0)).join('')+(r.L.length>5?'\n   …':''):'')+(r.dep?'\n• Gỡ khoản ký quỹ / cọc '+fmtVND(+r.dep.amount||0)+' (không trừ tiền) khỏi sổ quỹ.':''); }
+// (3) Phiếu bị xoá ở Đề xuất → gỡ dòng gốc. Trả về {up, ok}: ok=false khi người này không có quyền ghi vào mục gốc.
+function _srcCascadeUp(p){
+  const up={}; let ok=true; if(!p || _pHasTr(p)) return {up, ok};
+  const pid=String(p.id);
+  Object.keys(tbItems||{}).forEach(k=>{ const x=tbItems[k]; if(!x) return; let hit=false; const A=_tbArr(x.accr);
+    if(A.some(e=>String(e.pid||'')===pid)){ up['pva379/tb/items/'+k+'/accr']=A.filter(e=>String(e.pid||'')!==pid); hit=true; }
+    if(String(x.depPid||'')===pid){ up['pva379/tb/items/'+k+'/depPid']=null; hit=true; }
+    if(hit && !_tbWriter()) ok=false; });
+  Object.keys(baoLanh||{}).forEach(k=>{ const b=baoLanh[k]; if(!b) return; const P='pva379/baoLanh/'+k+'/'; let hit=false;
+    if(String(b.depPid||'')===pid){ up[P+'depPid']=null; hit=true; }
+    if(String(b.feePid||'')===pid){ up[P+'feePid']=null; up[P+'fee']=null; hit=true; }
+    (Array.isArray(b.ext)?b.ext:[]).forEach((e,i)=>{ if(e && String(e.pid||'')===pid){ up[P+'ext/'+i+'/pid']=null; up[P+'ext/'+i+'/fee']=null; hit=true; } });
+    const F=_blFees(b); if(F.some(e=>e && String(e.pid||'')===pid)){ up[P+'fees']=F.filter(e=>!(e && String(e.pid||'')===pid)); hit=true; }
+    if(hit && !_blCanEdit(b)) ok=false; });
+  return {up, ok};
+}
+async function _srcCascade(p){ const c=_srcCascadeUp(p); if(!Object.keys(c.up).length) return; try{ await db.ref().update(c.up); }catch(e){ showToast('⚠️ Đã xoá phiếu nhưng chưa gỡ được dòng gốc: '+(e.code||e.message||'')); } }
+// (4) Sửa số tiền phiếu chưa duyệt → dòng gốc. Trả về {up, err, tbLot}.
+function _srcEditUp(p, amt){
+  const up={}, pid=String(p.id), r={up, err:'', tbLot:null};
+  Object.keys(tbItems||{}).forEach(k=>{ const x=tbItems[k]; if(!x) return;
+    if(p.tbPay==='datcoc' && String(x.depPid||'')===pid) up['pva379/tb/items/'+k+'/depAmount']=amt;
+    if(p.tbPay==='thue'){ const A=_tbArr(x.accr), i=A.findIndex(e=>String(e.pid||'')===pid); if(i<0) return;
+      let v=amt; if(p.tbLot && typeof p.tbLot==='object'){ if(!r.tbLot){ const ks=Object.keys(p.tbLot), S=ks.reduce((a,q)=>a+(+p.tbLot[q]||0),0); let rest=amt; r.tbLot={}; ks.forEach((q,j)=>{ const w = j===ks.length-1 ? rest : Math.round(amt*(S>0?(+p.tbLot[q]||0)/S:1/ks.length)); r.tbLot[q]=w; rest-=w; }); } v=r.tbLot[k]!=null?r.tbLot[k]:0; }
+      A[i]=Object.assign({}, A[i], {amount:v}); up['pva379/tb/items/'+k+'/accr']=A; } });
+  if(Object.keys(up).length && !_tbWriter()){ r.err='Phiếu này lập từ mục Thiết bị — sửa số tiền nhờ kế toán / GĐ.'; return r; }
+  let blHit=null;
+  Object.keys(baoLanh||{}).forEach(k=>{ const b=baoLanh[k]; if(!b) return; const P='pva379/baoLanh/'+k+'/'; let hit=false;
+    if(String(b.depPid||'')===pid){ if(b.depPct){ r.err='Ký quỹ bảo lãnh tính theo % — sửa ở mục Bảo lãnh (GĐ / CT bỏ duyệt BL).'; } up[P+'depAmount']=amt; hit=true; }
+    if(String(b.feePid||'')===pid){ up[P+'fee']=amt; hit=true; }
+    (Array.isArray(b.ext)?b.ext:[]).forEach((e,i)=>{ if(e && String(e.pid||'')===pid){ up[P+'ext/'+i+'/fee']=amt; hit=true; } });
+    _blFees(b).forEach((e,i)=>{ if(e && String(e.pid||'')===pid){ up[P+'fees/'+i+'/amount']=amt; hit=true; } });
+    if(hit && !_blCanEdit(b)) blHit=b; });
+  if(!r.err && blHit) r.err='Phiếu này lập từ bảo lãnh "'+(blHit.name||'')+'" — sửa số tiền nhờ thủ quỹ / GĐ (số trên bảo lãnh đổi theo).';
+  return r;
+}
+async function delTbAccr(id, i){
+  const x=(tbItems||{})[id]; if(!x || !_tbWriter() || _cashBusy() || _chuaTaiXong()) return;
+  const A=_tbArr(x.accr), e=A[i]; if(!e) return;
+  const p=e.pid && (proposals||[]).find(q=>String(q.id)===String(e.pid) && q.status!=='rejected');
+  if(p && _pHasTr(p)){ showToast('⚠️ Phiếu trả tiền thuê kỳ này đã chuyển tiền — thủ quỹ hoàn tác chuyển tiền trước'); return; }
+  if(p && !_isApprover() && !_ownPending(p)){ showToast('🔒 Phiếu trả tiền thuê đã duyệt / người khác lập — nhờ GĐ / CT xoá phiếu ở Đề xuất'); return; }
+  const lotN = p && p.tbLot && typeof p.tbLot==='object' ? Object.keys(p.tbLot).filter(k=>(tbItems||{})[k]).length : 0;
+  if(!confirm('Xoá dòng tiền thuê '+(e.ky?_tbKyTxt(e.ky)+' ':'')+fmtVND(+e.amount||0)+'?'+(p?'\n\n• Gỡ luôn phiếu đề xuất "'+String(p.desc||'').slice(0,60)+'" (vào Thùng rác).'+(lotN>1?'\n• Phiếu chung cả lô — dòng tiền thuê kỳ này của '+lotN+' món cùng gỡ.':''):''))) return;
+  _cashBusySet(true);
+  try{
+    if(p){ const c=_srcCascadeUp(p); if(!c.ok){ showToast('🔒 Không đủ quyền gỡ dòng gốc'); return; } await _trashProps([p]); if(Object.keys(c.up).length) await db.ref().update(c.up); }
+    else await db.ref('pva379/tb/items/'+id+'/accr').set(A.filter((_,j)=>j!==i));
+    showToast('🗑 Đã xoá dòng tiền thuê'+(p?' + phiếu':''));
+  }catch(err){ showToast('❌ '+(err.code||err.message||'')); }
+  finally{ _cashBusySet(false); }
+}
 async function deleteTb(id, opts){
   const x=(tbItems||{})[id]; if(!x) return;
   const label=(x.code?x.code+' · ':'')+(x.name||'');
-  if(!_isApprover() && !(TB_DEL_OPEN && (_isKT() || _isKhTb()))){ await requestDelete('t', id, label); return; }   // v88: + bên kỹ thuật (P.KH)
-  if(!(opts&&opts.force) && !confirm('Xoá thiết bị "'+label+'"? (vào Thùng rác — CT khôi phục được)')) return;
-  try{ await moveToTrash('tb', id, x); await db.ref('pva379/tb/items/'+id).remove(); showToast('🗑 Đã xoá'); }catch(e){ showToast('❌ '+(e.code||e.message||'')); }
+  const asReq = !_isApprover() && !(TB_DEL_OPEN && (_isKT() || _isKhTb()));
+  const chk=_srcDelCheck('tb', id, asReq); if(chk.err){ alert('Không xoá được "'+label+'":\n\n'+chk.err); return; }   // v143
+  if(asReq){ await requestDelete('t', id, label); return; }   // v88: + bên kỹ thuật (P.KH)
+  if(!(opts&&opts.force) && !confirm('Xoá thiết bị "'+label+'"? (vào Thùng rác — CT khôi phục được)'+_srcDelMsg(chk))) return;
+  if((opts&&opts.force) && (chk.L.length || chk.dep) && !confirm('Đồng ý xoá thiết bị "'+label+'":'+_srcDelMsg(chk))) return;
+  try{ await moveToTrash('tb', id, x);
+    if(chk.dep){ const {id:_i, ...rest}=chk.dep; await moveToTrash('cashflow', chk.dep.id, rest); }
+    const up={}; up['pva379/tb/items/'+id]=null; if(chk.dep) up['pva379/cashflow/'+chk.dep.id]=null;
+    await db.ref().update(up); if(chk.dep){ try{ syncCashDeleteToSheet(chk.dep.id); }catch(e){} }
+    await _trashProps(chk.L);
+    showToast('🗑 Đã xoá'+(chk.L.length?' + '+chk.L.length+' phiếu':'')); }catch(e){ showToast('❌ '+(e.code||e.message||'')); }
 }
 // ── Chép 1 lần danh sách máy từ app Thiết bị cũ (thietbi/items): tên công trình trùng → giữ; không trùng → D chọn (mặc định theo D chốt 29/11)
 let _tbImp = null;
@@ -11242,9 +11358,14 @@ function _cbctBlock(){
 }
 async function deleteBl(id){
   const b=(baoLanh||{})[id]; if(!b) return;
-  const live = b.status==='active' || b.status==='closed';
-  if(!confirm('Xoá bảo lãnh "'+(b.name||'')+'"?'+(live && (b.depId||b.feeId) ? '\n\nKhoản ký quỹ / phí đã ghi trong Cân đối VẪN GIỮ — muốn bỏ thì xoá ở Cân đối.' : ''))) return;
-  try{ await db.ref('pva379/baoLanh/'+id).remove(); showToast('🗑 Đã xoá'); }
+  const chk=_srcDelCheck('bl', id); if(chk.err){ alert('Không xoá được bảo lãnh "'+(b.name||'')+'":\n\n'+chk.err); return; }   // v143
+  if(!confirm('Xoá bảo lãnh "'+(b.name||'')+'"? (vào Thùng rác — CT khôi phục được)'+_srcDelMsg(chk))) return;
+  try{ await moveToTrash('baoLanh', id, b);
+    if(chk.dep){ const {id:_i, ...rest}=chk.dep; await moveToTrash('cashflow', chk.dep.id, rest); }
+    const up={}; up['pva379/baoLanh/'+id]=null; if(chk.dep) up['pva379/cashflow/'+chk.dep.id]=null;
+    await db.ref().update(up); if(chk.dep){ try{ syncCashDeleteToSheet(chk.dep.id); }catch(e){} }
+    await _trashProps(chk.L);
+    showToast('🗑 Đã xoá'+(chk.L.length?' + '+chk.L.length+' phiếu':'')); }
   catch(e){ showToast('❌ Không xoá được: '+(e.code||e.message||'')); }
 }
 
@@ -18541,7 +18662,9 @@ async function returnDeposit(id, toAcct){   // v63: toAcct = TK nhận (bảo l�
 async function deleteCashRec(id){
   const r = cashflow.find(x=>x.id===id); if(!r) return;
   if(!cashCanDelete(r)){ showToast('🔒 Chỉ GĐ / CT xóa thẳng được — bấm "Đề nghị xóa" để GĐ / CT duyệt'); return; }
-  if(!confirm('Xóa khoản "'+(r.desc||'')+'" ('+fmtVND(r.amount)+')?\n\nKhoản sẽ vào Thùng rác (Cài đặt), CT khôi phục được.')) return;
+  const _lk = r.type==='loan' ? _srcDelCheck('loan', id) : {L:[], err:''};   // v143: phiếu trả gốc / lãi gắn khoản vay
+  if(_lk.err){ alert('Không xoá được khoản vay "'+(r.desc||'')+'":\n\n'+_lk.err); return; }
+  if(!confirm('Xóa khoản "'+(r.desc||'')+'" ('+fmtVND(r.amount)+')?\n\nKhoản sẽ vào Thùng rác (Cài đặt), CT khôi phục được.'+_srcDelMsg(_lk))) return;
   const kids = r.type==='loan' ? cashflow.filter(x=>x.type==='repay' && x.loanId===id) : [];   // v20: xoá khoản vay thì hỏi xoá luôn các lần trả nợ
   let delKids = false;
   if(kids.length) delKids = confirm('Khoản vay này có '+kids.length+' lần trả nợ ('+fmtVND(kids.reduce((a,x)=>a+(+x.principal||0)+(+x.interest||0),0))+').\n\nOK = xoá luôn các lần trả nợ đó (tiền KHÔNG còn bị trừ).\nHuỷ = chỉ xoá khoản vay, giữ các lần trả nợ (chúng sẽ hiện ở mục "không gắn khoản vay" để xử lý sau).');
@@ -18561,7 +18684,8 @@ async function deleteCashRec(id){
     await db.ref('pva379/cashflow/'+id).remove();
     try{ syncCashDeleteToSheet(id); }catch(e){}
     if(delKids){ for(const x of kids){ try{ await moveToTrash('cashflow', x.id, x); await db.ref('pva379/cashflow/'+x.id).remove(); try{ syncCashDeleteToSheet(x.id); }catch(e){} }catch(e){} } }
-    showToast('🗑 Đã xóa'+(delKids?' (kèm '+kids.length+' lần trả nợ)':''));
+    if(_lk.L.length) await _trashProps(_lk.L);   // v143
+    showToast('🗑 Đã xóa'+(delKids?' (kèm '+kids.length+' lần trả nợ)':'')+(_lk.L.length?' + '+_lk.L.length+' phiếu':''));
   }catch(e){ showToast('❌ Không xóa được: '+(e.message||e.code||'')); }
 }
 

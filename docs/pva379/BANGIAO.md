@@ -55,7 +55,17 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
-## v142 (D 08/12/2026 — LÔ THUÊ: nhiều món của cùng 1 bên cho thuê)
+## v143 (D 08/12/2026) — phiếu tự lập từ mục gốc: xoá / sửa đi theo nhau
+D chốt: "1 gỡ luôn, 2 phải bỏ chuyển tiền mới xoá được, còn đã chuyển thì chặn xoá, 3 ok, 4 được".
+- Mục gốc = thiết bị (`tbId`, `tbLot`, `depPid`, `accr[].pid`), bảo lãnh (`blId` / `blFee` / `blDep`, `depPid`, `feePid`, `ext[].pid`, `fees[].pid`), khoản vay (`loanId`). `_srcProps(kind,id)` gom phiếu chưa bị từ chối.
+- (1)(2) `_srcDelCheck`: phiếu nào đã chuyển tiền (`_pHasTr`) → CHẶN, báo hoàn tác chuyển tiền trước; còn lại (chưa duyệt / đã duyệt chưa chuyển) gỡ theo vào Thùng rác (`_trashProps`). Không phải GĐ / CT thì chỉ gỡ được phiếu của chính mình chưa duyệt. Chặn thêm: món đầu lô còn món khác, phiếu tiền thuê chung cả lô (xoá phiếu trước), cọc đã về / cọc nhận / tiền thanh lý đã vào TK, ký quỹ / cọc có tiền đi-về, phí BL cũ đã ghi sổ (`feeId`), BL đang chờ thủ quỹ xác nhận. Cọc thuê cũ `tb_<máy>` / ký quỹ BL cũ (old, không trừ tiền) gỡ theo (chỉ GĐ / CT).
+- Nối vào: `deleteTb`, `deleteBl` (nay vào Thùng rác, loại `baoLanh` — luật `trash` thêm loại này), `deleteCashRec` (khoản vay).
+- (3) `del()` → `_srcCascadeUp(p)`: gỡ `accr` có `pid`, bỏ `depPid` (thiết bị / BL — nút Lập phiếu cọc / ký quỹ hiện lại), bỏ `feePid`+`fee`, `ext[i].pid`+`fee`, dòng `fees[]`. Người không ghi được mục gốc (kế toán với BL đã hiệu lực) → đi đường đề nghị xoá. Phiếu đã chuyển tiền: không gỡ dòng gốc.
+- 🗑 trên từng dòng tiền thuê kỳ (`delTbAccr`): gỡ dòng + phiếu (chung cả lô thì gỡ dòng của mọi món).
+- (4) `saveEditProposal` → `_srcEditUp(p, amt)`: cọc → `depAmount`; tiền thuê kỳ → `accr.amount` (phiếu lô chia lại `tbLot` theo tỷ lệ); BL → `depAmount` / `fee` / `ext.fee` / `fees.amount`. Không có quyền ghi mục gốc → chặn sửa số (BL ký quỹ theo % → sửa ở Bảo lãnh).
+- Thử: smoke105 (14 mục).
+
+ — LÔ THUÊ: nhiều món của cùng 1 bên cho thuê)
 - D chốt: cọc CHUNG 1 lần cho cả lô, hoàn khi trả hết lô; tiền thuê kỳ cả lô ra 1 phiếu; khoản kèm (vận chuyển) / giảm giá chia theo tỷ lệ.
 - Dữ liệu: máy đi thuê thêm `lot` (= mã món đầu) và món đầu `lotLead:true` (luật `tb/items/$id` thêm 2 trường). Món đầu giữ CỌC CHUNG (`depAmount` / `depPid` / `depId` / `ret`); món khác không có cọc.
 - Thêm máy đi thuê: nút "➕ Thêm món thuê cùng bên này" (`_tbLotAddRow`, dòng `.tbl-row`: `tbl-n/q/u/r/ru-<i>`) → `saveTb` tạo thêm các dòng cùng bên cho thuê / ngày nhận / nơi để / loại thuê, cùng `lot`; phiếu cọc (hoặc ký quỹ thuê cũ) ghi "lô N món (…)". Đơn giá thuê trong lô tính cho 1 đơn vị.
