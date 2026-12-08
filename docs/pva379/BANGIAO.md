@@ -55,6 +55,14 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v140 (D 08/12/2026 — số lượng × đơn giá tự nhân, sửa tay để làm tròn)
+- D: "Các phần nhập số lượng, đơn giá tự nhân ra số cuối cùng, nhưng cũng cho nhập số vào — thực tế làm tròn nên lệch."
+- Hàm chung `_qtyNum` (đọc số đầu ô SL, nhận "12,5 tấn"), `_mulCalc(qId, pId, tId, rate, keep)`, `_mulHint(tId)`, `_mulBack(tId)`; dòng nhỏ `#<ô thành tiền>-mh` (lớp `.mul-hint`).
+- Cách chạy: sửa SL hoặc đơn giá → ô thành tiền LUÔN nhảy theo số tự nhân; gõ thẳng ô thành tiền → giữ số gõ, dòng nhỏ ghi "Đã sửa tay — tự nhân a × b = c (lệch ±d) · ↺ Lấy số tự nhân". Lưu số đang hiện trong ô thành tiền.
+- Áp dụng 3 chỗ: đề xuất mua máy, TB (`tb-qty` × `tbq-price` → `tbq-amt`, bỏ cờ `dataset.hand` v137 — trước gõ tay 1 lần là thôi tự nhân hẳn); tiền thuê kỳ (`tba-n` × đơn giá thuê → `tba-amt`; chọn phiếu sửa chữa / khấu trừ thì bỏ dòng nhắc); đề xuất vật tư thêm ô **Đơn giá** `plan-inp-price` (lưu `plans[].unitPrice`, thẻ hiện "· đơn giá …"; mở sửa thì giữ số tiền đã lưu, chỉ báo lệch).
+- Chưa áp: form Thêm máy công ty / hộp xác nhận mua (chỉ có SL + giá trị, không có đơn giá).
+- Thử: smoke102 (máy giả lập) — 15 mục đúng.
+
 ## v139 (D 08/12/2026) — Quyền "📖 Xem sổ quỹ (TK ngân hàng)" cho kế toán
 D: "thêm 1 mục là xem sổ quỹ (các tài khoản ngân hàng, trừ quỹ tiền mặt) để cấp quyền cho các kế toán có thể xem".
 - Cờ `pva379/userRoles/<uid>/bookView` (luật: chỉ `true`, tự ghi hồ sơ phải giữ nguyên — như bankKT). CT bật ô "📖 Xem sổ quỹ (TK ngân hàng)" trong Cài đặt, chỉ hiện cho tài khoản kế toán chưa có bankKT (bankKT đã gồm quyền này). `setUserBookView`.
