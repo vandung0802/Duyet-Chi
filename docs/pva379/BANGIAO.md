@@ -55,6 +55,17 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v142 (D 08/12/2026 — LÔ THUÊ: nhiều món của cùng 1 bên cho thuê)
+- D chốt: cọc CHUNG 1 lần cho cả lô, hoàn khi trả hết lô; tiền thuê kỳ cả lô ra 1 phiếu; khoản kèm (vận chuyển) / giảm giá chia theo tỷ lệ.
+- Dữ liệu: máy đi thuê thêm `lot` (= mã món đầu) và món đầu `lotLead:true` (luật `tb/items/$id` thêm 2 trường). Món đầu giữ CỌC CHUNG (`depAmount` / `depPid` / `depId` / `ret`); món khác không có cọc.
+- Thêm máy đi thuê: nút "➕ Thêm món thuê cùng bên này" (`_tbLotAddRow`, dòng `.tbl-row`: `tbl-n/q/u/r/ru-<i>`) → `saveTb` tạo thêm các dòng cùng bên cho thuê / ngày nhận / nơi để / loại thuê, cùng `lot`; phiếu cọc (hoặc ký quỹ thuê cũ) ghi "lô N món (…)". Đơn giá thuê trong lô tính cho 1 đơn vị.
+- Tiền thuê kỳ cả lô `openTbLotAccr(lot)` / `saveTbLotAccr`: mỗi món số kỳ × SL × đơn giá (`_mulCalc`, sửa tay được), ô "số ngày chung" (`_tblaAll`), ＋ chi phí kèm / − giảm giá (chia bằng `_tbBuyAlloc`) → mỗi món 1 dòng `accr` (cùng `pid`) + 1 phiếu `tbPay 'thue'`, `tbId` = món đầu, `tbLot {mã món: số tiền}`, `site` = công trình nhiều tiền nhất. Hộp tiền thuê kỳ từng món (`openTbAccr`) với món trong lô cũng nhân SL.
+- Chia tiền đã trả theo món: `_tbPShare(p, id)` — `_tbPaySum` / `_tbThueOpen` tính phiếu có `tbLot` theo tỷ lệ → nợ thuê từng món / theo công trình đúng.
+- Thẻ máy thuê trong lô: dòng "📦 Lô thuê N món · cả lô phát sinh · còn nợ", nút "➕ Tiền thuê kỳ cả lô"; nút cọc (lập phiếu cọc / cọc bị giữ) chỉ ở món đầu.
+- Trả máy: hộp có ô "Trả luôn cả lô" (mặc định chọn); bỏ chọn thì chỉ trả món đó, không ghi cọc; trả món cuối (hoặc cả lô) thì cọc về ghi ở món đầu (`ret`, `_tbRetUp` trên món đầu).
+- `_tbSplitThue`: điều chuyển / kết thúc MỘT PHẦN máy thuê → phần tách ra vào chung lô, KHÔNG chép cọc / tiền thuê / trả máy (trước v142 chép cả `accr` → nợ thuê bị nhân đôi; máy chưa có lô thì món gốc thành món đầu).
+- Thử: smoke104 — 20 mục đúng; smoke79 (v116) vẫn đúng (trừ dòng phiên bản).
+
 ## v141 (D 08/12/2026 — đề xuất mua NHIỀU MÓN trên 1 phiếu)
 - D: "trên 1 đề xuất có thể nhập nhiều món (3 thanh I350, 3 thanh I200, 1 thanh H…), mỗi cái 1 số tiền khác nhau, cộng vận chuyển — tổng ra 1 phiếu". D chốt: vận chuyển CHIA vào giá trị từng món; tổng KHÔNG sửa tay (làm tròn ở từng dòng hoặc dòng giảm giá); mọi dòng đều là máy, TB (vật tư khác lập phiếu riêng); phiếu lập từ mục Đề xuất giữ như cũ.
 - Form Thiết bị → Thêm → 🛒 Đề xuất mua mới: bảng món `#tbq-rows` (dòng `.tbq-row` data-i: `tbq-n/q/u/p/a-<i>`, thành tiền tự nhân kiểu v140) + dòng kèm `#tbq-ext` (`tbq-es/en/ea-<j>`: ＋ cộng thêm / − giảm giá) + tổng `#tbq-tot` (chỉ hiện). Hàm `_tbqAddRow`, `_tbqAddExt`, `_tbqRow`, `_tbqRead`, `_tbqSum`. Đổi loại từ form thêm máy sang mua mang tên / SL / ĐVT vào dòng 1.
