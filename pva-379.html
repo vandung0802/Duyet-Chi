@@ -2140,7 +2140,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261208-v143';
+const APP_VERSION = '20261208-v144';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -4828,7 +4828,7 @@ const _cardCache = new Map();
 function _cardHash(p){
   // v126: thêm desc/person/site vào hash — trước đây SỬA nội dung/người/công trình mà thẻ vẫn hiện
   // bản cũ (cache không biết có thay đổi; lỗi user báo trên phiếu P.KH, nhưng ảnh hưởng mọi loại phiếu)
-  return currentRole+'|'+p.id+'|'+p.status+'|'+p.amount+'|'+p.ts+'|'+approvedAmtOf(p,'D')+'|'+approvedAmtOf(p,'H')+'|'+(p.priority||'')+'|'+(p.tax||'')+'|'+(p.costType||'')+'|'+(p.transfers?p.transfers.length:0)+'|'+(p.imgImages?p.imgImages.length:0)+'|'+(p.proofImages?p.proofImages.length:0)+'|'+(p.remindCount||0)+'|'+(p.lastRemindAt||0)+'|'+(p.note||'')+'|'+(p.opinionD||'')+'|'+(p.opinionH||'')+'|'+(p.urgentReason||'')+'|'+(p.chat?p.chat.length:0)+'|'+(p.chat&&p.chat.length?(p.chat[p.chat.length-1].ts||0):0)+'|'+(p.desc||'')+'|'+(p.person||'')+'|'+(p.site||'')+'|'+(p.costType||'')+'|'+(p.advPerson||'')+'|'+(p.advPosition||'')+'|'+(p.editLog?p.editLog.length:0)+'|'+(p.settlement?(p.settlement.ts||1):0)+'|'+(p.invoiceImages?p.invoiceImages.length:0)+'|'+(p.contractId||'')+'|'+(p.review?(p.review.ts||1):0)+'|'+(p.hd||'')+'|'+(p.contractStage||'')+'|'+((p.rejectedByD&&p.rejectedByD.ts)||0)+'|'+((p.rejectedByH&&p.rejectedByH.ts)||0)+'|'+(p.rejectedBy||'');   // v41; v59 hd; v62 từ chối
+  return (p.settleReq?'sq'+p.settleReq.ts:'')+(p.settled?'sd'+p.settled.ts:'')+'|'+currentRole+'|'+p.id+'|'+p.status+'|'+p.amount+'|'+p.ts+'|'+approvedAmtOf(p,'D')+'|'+approvedAmtOf(p,'H')+'|'+(p.priority||'')+'|'+(p.tax||'')+'|'+(p.costType||'')+'|'+(p.transfers?p.transfers.length:0)+'|'+(p.imgImages?p.imgImages.length:0)+'|'+(p.proofImages?p.proofImages.length:0)+'|'+(p.remindCount||0)+'|'+(p.lastRemindAt||0)+'|'+(p.note||'')+'|'+(p.opinionD||'')+'|'+(p.opinionH||'')+'|'+(p.urgentReason||'')+'|'+(p.chat?p.chat.length:0)+'|'+(p.chat&&p.chat.length?(p.chat[p.chat.length-1].ts||0):0)+'|'+(p.desc||'')+'|'+(p.person||'')+'|'+(p.site||'')+'|'+(p.costType||'')+'|'+(p.advPerson||'')+'|'+(p.advPosition||'')+'|'+(p.editLog?p.editLog.length:0)+'|'+(p.settlement?(p.settlement.ts||1):0)+'|'+(p.invoiceImages?p.invoiceImages.length:0)+'|'+(p.contractId||'')+'|'+(p.review?(p.review.ts||1):0)+'|'+(p.hd||'')+'|'+(p.contractStage||'')+'|'+((p.rejectedByD&&p.rejectedByD.ts)||0)+'|'+((p.rejectedByH&&p.rejectedByH.ts)||0)+'|'+(p.rejectedBy||'');   // v41; v59 hd; v62 từ chối
 }
 function renderCard(p){
   const hash = _cardHash(p);
@@ -4948,7 +4948,7 @@ function _buildCard(p){
       <img src="${esc(thumbSrc(src))}" loading="lazy" decoding="async" onclick="openImg('${sid(p.id)}','proof',${idx})" alt="Chứng từ ${idx+1}">
     </div>`).join('')}</div>` : '';
   const noteHtml  = p.note     ? `<div class="proposal-note">💬 ${esc(p.note)}</div>` : '';
-  const tbBuyHtml = _tbBuyTbl(p);   // v141
+  const tbBuyHtml = _tbBuyTbl(p) + _sfixHtml(p);   // v141; v144: chốt số thực tế
   // v41: HÓA ĐƠN / PHIẾU MUA HÀNG — người lập thêm; ai cũng xem/copy; nhắc khi đã chuyển tiền mà chưa có
   const invoiceImages = Array.isArray(p.invoiceImages) ? p.invoiceImages : [];
   const _invMine = _isMyProposal(p);
@@ -5251,7 +5251,88 @@ function renderBtnShare(p){
 // v96 (D 14/10): phần ĐỀ XUẤT còn chưa được duyệt (tổng đề xuất − số duyệt chính thức). Phiếu đã chuyển đủ
 // số duyệt mà vẫn còn phần này thì KHÔNG mất — người đề xuất bấm Giục (kèm lý do) để xin duyệt thêm,
 // rồi quy trình D → H → Thủ quỹ lặp lại cho phần đó (chia nhỏ bao nhiêu lần cũng vậy).
-function remainUnapproved(p){ const total=parseFloat(p.amount)||0; const off=getOfficialApprovedAmount(p)||0; return (total-off) > 0.0001 ? total-off : 0; }
+// ══ v144 (D 08/12 "chốt số là người đề xuất (kế toán), sau đó GĐ duyệt thì thủ quỹ CK. Chỉ xảy ra với phiếu chuyển 1 phần.
+//    Không cần giới hạn %. Ảnh thì đương nhiên phải có, không cần thêm"): CHỐT SỐ THỰC TẾ.
+//  Phiếu đã duyệt, đã chuyển MỘT PHẦN (VD duyệt 800tr, ứng 200tr, cân thực tế 780 / 820tr): người lập bấm ⚖️ Chốt số thực tế
+//  → settleReq {amt, reason, by, byName, ts}; GĐ (vai hien — chỉ vai này đổi được số duyệt) duyệt → thêm 1 lần duyệt CHÊNH LỆCH
+//  (âm hoặc dương, settle:true) vào approvedHHistory → số duyệt chính thức = số chốt; settled {amt, from, reason, …}; chuyển đủ thì
+//  thành "đã chuyển". Số chốt không được nhỏ hơn số đã chuyển. Mục gốc (thiết bị / BL) cập nhật theo như sửa phiếu (_srcEditUp).
+function _sfixCan(p){ if(!p || p.status==='rejected' || p.status==='transferred' || p.kind==='kh') return false; const off=getOfficialApprovedAmount(p)||0, tr=getTotalTransferred(p)||0; return approvedAmtOf(p,'H')>0 && tr>0 && tr < off-0.0001; }
+function _sfixHtml(p){
+  if(!p || p.kind==='kh') return '';
+  const st=p.settled, q=p.settleReq, mine=_isMyProposal(p) && !!p.createdByUid;
+  const B='padding:4px 10px;font-size:12px;font-weight:700;border-radius:8px;cursor:pointer;border:1px solid #d1d5db;background:#fff';
+  let h='';
+  if(st) h+=`<div style="margin:4px 10px 0;padding:6px 8px;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:12px">⚖️ <b>Đã chốt số thực tế ${fmtVND(+st.amt||0)}</b> (duyệt trước ${fmtVND(+st.from||0)}, ${(+st.amt||0)>=(+st.from||0)?'+':'−'}${fmtVND(Math.abs((+st.amt||0)-(+st.from||0)))})${st.reason?' · '+esc(st.reason):''}<br><span style="color:var(--text-sub)">${esc(st.byName||'')} đề nghị · ${esc(st.okBy||'GĐ')} duyệt ${st.ts?fmtFull(st.ts):''}</span></div>`;
+  if(q){ const tr=getTotalTransferred(p)||0;
+    h+=`<div style="margin:4px 10px 0;padding:6px 8px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;font-size:12px">⏳ <b>Đề nghị chốt số thực tế ${fmtVND(+q.amt||0)}</b> — đang duyệt ${fmtVND(getOfficialApprovedAmount(p)||0)}, đã chuyển ${fmtVND(tr)} → duyệt thì còn phải chuyển <b>${fmtVND(Math.max(0,(+q.amt||0)-tr))}</b>${q.reason?'<br>Lý do: '+esc(q.reason):''}<br><span style="color:var(--text-sub)">${esc(q.byName||'')} · ${q.ts?fmtFull(q.ts):''}</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px">${currentRole==='hien'?`<button onclick="approveSettle('${sid(p.id)}')" style="${B};background:#047857;color:#fff;border:none">✅ Duyệt số chốt</button><button onclick="rejectSettle('${sid(p.id)}')" style="${B};color:#b91c1c">✖ Từ chối</button>`:''}${mine && currentRole!=='hien'?`<button onclick="rejectSettle('${sid(p.id)}')" style="${B};color:#b91c1c">Huỷ đề nghị</button>`:''}</div></div>`; }
+  else if(mine && _sfixCan(p)) h+=`<div style="margin:4px 10px 0"><button onclick="openSettle('${sid(p.id)}')" style="${B};color:#7c3aed;border-color:#c4b5fd">⚖️ Chốt số thực tế</button> <span style="font-size:11px;color:var(--text-sub)">hàng cân / đo thực tế khác số duyệt</span></div>`;
+  return h;
+}
+function openSettle(id){
+  const p=proposals.find(x=>x.id===id); if(!p || !_sfixCan(p) || !(_isMyProposal(p) && p.createdByUid)) return;
+  const off=getOfficialApprovedAmount(p)||0, tr=getTotalTransferred(p)||0;
+  const old=document.getElementById('settle-ov'); if(old) old.remove();
+  const ov=document.createElement('div'); ov.id='settle-ov'; ov.className='modal-overlay open'; ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;display:flex;align-items:flex-end;justify-content:center';
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  ov.innerHTML=`<div style="background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px;max-height:90vh;overflow:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:15px">⚖️ Chốt số thực tế</b><button onclick="document.getElementById('settle-ov').remove()" style="border:none;background:none;font-size:20px;cursor:pointer">✕</button></div>
+    <div style="font-size:12.5px;line-height:1.55;margin-bottom:8px"><b>${esc(p.desc||'')}</b><br>Đề xuất ${fmtVND(amtVal(p.amount)||0)} · đang duyệt <b>${fmtVND(off)}</b> · đã chuyển <b>${fmtVND(tr)}</b></div>
+    <div class="form-group"><label class="form-label">Số tiền thực tế (theo phiếu cân / nghiệm thu)</label><input id="settle-amt" class="form-input" type="text" inputmode="numeric" oninput="fmtAmountInput(this);_settleHint()" data-tr="${Math.round(tr)}" data-off="${Math.round(off)}"></div>
+    <div id="settle-hint" style="font-size:12px;margin:-4px 0 8px;color:var(--text-sub)"></div>
+    <div class="form-group"><label class="form-label">Lý do</label><input id="settle-reason" class="form-input" type="text" maxlength="300" placeholder="VD: phiếu cân ngày 10/12 — 41,3 tấn"></div>
+    <div style="font-size:11.5px;color:var(--text-sub);margin-bottom:10px">Gửi GĐ duyệt. Duyệt xong số duyệt của phiếu thành số chốt, thủ quỹ chuyển nốt phần còn lại (bằng số đã chuyển thì phiếu đóng luôn). Ảnh phiếu cân đính vào phiếu như thường.</div>
+    <button type="button" onclick="saveSettle('${sid(p.id)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:800;cursor:pointer">📨 Gửi GĐ duyệt</button></div>`;
+  document.body.appendChild(ov); setTimeout(()=>{ const i=document.getElementById('settle-amt'); if(i) i.focus(); },50);
+}
+function _settleHint(){ const i=document.getElementById('settle-amt'), h=document.getElementById('settle-hint'); if(!i || !h) return;
+  const a=parseAmountInput(i)||0, tr=+i.dataset.tr||0, off=+i.dataset.off||0; if(!a){ h.textContent=''; return; }
+  if(a < tr-0.0001){ h.innerHTML='<b style="color:#b91c1c">Nhỏ hơn số đã chuyển '+fmtVND(tr)+' — không chốt được (bên bán phải trả lại tiền thừa: ghi khoản thu)</b>'; return; }
+  h.innerHTML=(a>=off?'Tăng ':'Giảm ')+'<b>'+fmtVND(Math.abs(a-off))+'</b> so với số duyệt · còn phải chuyển <b>'+fmtVND(a-tr)+'</b>'+(a-tr<0.5?' → phiếu đóng luôn':''); }
+function saveSettle(id){
+  if(_chuaTaiXong()) return; const p=proposals.find(x=>x.id===id); if(!p || !_sfixCan(p) || !(_isMyProposal(p) && p.createdByUid)) return;
+  const a=parseAmountInput(document.getElementById('settle-amt'))||0, reason=((document.getElementById('settle-reason')||{}).value||'').trim();
+  const off=getOfficialApprovedAmount(p)||0, tr=getTotalTransferred(p)||0;
+  if(!(a>0)){ showToast('⚠️ Nhập số tiền thực tế'); return; }
+  if(a < tr-0.0001){ showToast('⚠️ Số chốt nhỏ hơn số đã chuyển '+fmtVND(tr)); return; }
+  if(Math.abs(a-off)<0.5){ showToast('Số chốt bằng số đang duyệt — không cần chốt'); return; }
+  if(!reason){ showToast('⚠️ Ghi lý do (VD: theo phiếu cân)'); return; }
+  const chk=_srcEditUp(p, a); if(chk.err){ showToast('🔒 '+chk.err); return; }
+  p.settleReq={ amt:a, reason:reason.slice(0,300), by:(currentUser&&currentUser.uid)||'', byName:(getCurrentUserName()||'').slice(0,200), ts:Date.now() };
+  save(); _cardCache.delete(id); renderAll(); const ov=document.getElementById('settle-ov'); if(ov) ov.remove();
+  showToast('📨 Đã gửi GĐ duyệt số chốt '+fmtVND(a));
+  try{ sendPushNotif('⚖️ Đề nghị chốt số thực tế', (p.desc||'')+': '+fmtVND(off)+' → '+fmtVND(a)+' — '+reason.slice(0,80), ['hien']); }catch(e){}
+}
+async function approveSettle(id){
+  if(_chuaTaiXong() || currentRole!=='hien') return; const p=proposals.find(x=>x.id===id); const q=p&&p.settleReq; if(!q) return;
+  const a=+q.amt||0, off=getOfficialApprovedAmount(p)||0, tr=getTotalTransferred(p)||0, h=approvedAmtOf(p,'H');
+  if(!(h>0)){ showToast('⚠️ Phiếu chưa có GĐ duyệt'); return; }
+  if(a < tr-0.0001){ showToast('⚠️ Số chốt '+fmtVND(a)+' nhỏ hơn số đã chuyển '+fmtVND(tr)+' — từ chối đề nghị này'); return; }
+  const src=_srcEditUp(p, a);
+  if(!confirm('Duyệt chốt số thực tế '+fmtVND(a)+'?\n\n• Số duyệt phiếu: '+fmtVND(off)+' → '+fmtVND(a)+'\n• Đã chuyển '+fmtVND(tr)+' → còn phải chuyển '+fmtVND(Math.max(0,a-tr))+(a-tr<0.5?' (phiếu đóng luôn)':'')+(src.err?'\n\n⚠️ '+src.err+' — mục gốc KHÔNG cập nhật, sửa tay.':(Object.keys(src.up).length?'\n• Số trên thiết bị / bảo lãnh cập nhật theo.':'')))) return;
+  const ts=Date.now(), nm=getCurrentUserName()||'';
+  if(!Array.isArray(p.approvedHHistory)) p.approvedHHistory=[];
+  p.approvedHHistory.push({ amount:a-h, ts, by:nm, settle:true });
+  p.approvedHAmount=a-h+h; p.approvedH=ts;
+  p.settled={ amt:a, from:off, reason:q.reason||'', by:q.by||'', byName:q.byName||'', okBy:nm.slice(0,200), ts };
+  delete p.settleReq;
+  if(tr >= a-0.0001){ p.status='transferred'; delete p.payDue; } else p.status='approved';
+  if(!src.err && src.tbLot) p.tbLot=src.tbLot;
+  save(); _cardCache.delete(id);
+  if(!src.err && Object.keys(src.up).length){ try{ await db.ref().update(src.up); }catch(e){ showToast('⚠️ Đã chốt nhưng chưa cập nhật được mục gốc: '+(e.code||e.message||'')); } }
+  try{ syncStatusToSheet(id, p.status); syncApprovalAmountToSheet(p); }catch(e){}
+  renderAll(); showToast('✅ Đã chốt '+fmtVND(a)+(tr>=a-0.0001?' — phiếu đã đủ':' — chờ thủ quỹ chuyển '+fmtVND(a-tr)));
+  try{ sendPushNotif('⚖️ GĐ đã duyệt số chốt thực tế', (p.desc||'')+': '+fmtVND(a)+(tr<a-0.0001?' — còn chuyển '+fmtVND(a-tr):''), ['thuquy','dung'], _ownerNames(p)); }catch(e){}
+}
+function rejectSettle(id){
+  const p=proposals.find(x=>x.id===id); const q=p&&p.settleReq; if(!q) return;
+  const mine=_isMyProposal(p) && !!p.createdByUid; if(currentRole!=='hien' && !mine) return;
+  if(!confirm(currentRole==='hien' ? 'Từ chối đề nghị chốt số '+fmtVND(+q.amt||0)+'?' : 'Huỷ đề nghị chốt số?')) return;
+  delete p.settleReq; save(); _cardCache.delete(id); renderAll();
+  if(currentRole==='hien'){ try{ sendPushNotif('✖ GĐ không duyệt số chốt', (p.desc||'')+': '+fmtVND(+q.amt||0), [], _ownerNames(p)); }catch(e){} }
+}
+function remainUnapproved(p){ const total=(p && p.settled && +p.settled.amt>0) ? +p.settled.amt : (parseFloat(p.amount)||0); /* v144: đã chốt số thực tế → lấy số chốt */ const off=getOfficialApprovedAmount(p)||0; return (total-off) > 0.0001 ? total-off : 0; }
 // v29 (D 26/11/2026): "đề xuất duyệt 1 phần thì số còn lại vẫn xuất hiện ở Chờ duyệt để người duyệt duyệt tiếp hoặc từ chối".
 // Phần còn lại coi là ĐÓNG khi người duyệt bấm "Không duyệt phần còn lại" (remainRej) và sau đó không có lượt duyệt / lời xin thêm nào mới hơn.
 function _lastApproveTsP(p){ let t=0; ['approvedDHistory','approvedHHistory'].forEach(k=>{ const a=p[k]; (Array.isArray(a)?a:Object.values(a||{})).forEach(x=>{ if(x && x.ts>t) t=x.ts; }); }); return t; }
@@ -5537,6 +5618,7 @@ function undoApproveFromModal(){
   p[amountField]  = null;
   p[historyField] = [];
   p[field]        = null; // mốc thời gian duyệt
+  if(field==='approvedH'){ delete p.settled; delete p.settleReq; }   // v144
   // Nếu không còn ai duyệt và chưa chuyển đồng nào → đưa về "chờ duyệt"
   if(getOfficialApprovedAmount(p) <= 0 && getTotalTransferred(p) <= 0 && p.status !== 'rejected') p.status = 'pending';
   // v77: không còn ai duyệt → xoá luôn "ảnh nội dung lúc duyệt" cũ (sửa hợp lệ xong duyệt lại sẽ chụp ảnh mới)
@@ -5667,6 +5749,11 @@ function undoApprove(id, field){
   const newTotal = hist.reduce((s, t) => s + (t.amount || 0), 0);
   p[amountField] = newTotal > 0 ? newTotal : null;
   p[field] = hist.length > 0 ? hist[hist.length - 1].ts : null;
+  if(lastEntry && lastEntry.settle){   // v144: bỏ lần CHỐT SỐ THỰC TẾ → về số duyệt trước, số trên mục gốc về theo
+    delete p.settled; const off=getOfficialApprovedAmount(p);
+    if(p.status==='transferred' && getTotalTransferred(p) < off-0.0001) p.status='approved';
+    try{ const r=_srcEditUp(p, off); if(!r.err){ if(r.tbLot) p.tbLot=r.tbLot; if(Object.keys(r.up).length) db.ref().update(r.up).catch(()=>{}); } }catch(e){}
+  }
 
   if(p.status==='approved' && getOfficialApprovedAmount(p)<=0){
     p.status = 'pending';
@@ -10355,7 +10442,9 @@ function openTbBuy(pid){
     <button type="button" onclick="_tbBuyAddRow()" style="margin:2px 0 8px;padding:7px 12px;border:1.5px dashed #0e7490;background:#ecfeff;color:#0e7490;border-radius:9px;font-weight:800;font-size:13px;cursor:pointer">➕ Thêm dòng (phiếu mua nhiều loại)</button>
     <div id="tbb-sum" data-tot="${Math.round(tot)}" style="font-size:12px;color:var(--text-sub);margin-bottom:10px"></div>
     <button type="button" onclick="saveTbBuy('${sid(pid)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:#0e7490;color:#fff;font-weight:800;cursor:pointer">✅ Vào thiết bị</button>`);
-  if(b && Array.isArray(b.items) && b.items.length) _tbBuyAlloc(b).forEach(x=>_tbBuyAddRow(String(x.name||'').slice(0,200), b.items.length===1 ? tot : x.val, x.qty, x.unit));   // v141: nhiều món
+  if(b && Array.isArray(b.items) && b.items.length){ const AL=_tbBuyAlloc(b), S=AL.reduce((a,x)=>a+(+x.val||0),0);
+    if(p.settled && S>0 && Math.abs(S-tot)>0.5){ let rest=Math.round(tot); AL.forEach((x,i)=>{ const v = i===AL.length-1 ? rest : Math.round(tot*(+x.val||0)/S); x.val=v; rest-=v; }); }   // v144: đã chốt số thực tế → chia số đã chi theo tỷ lệ từng món
+    AL.forEach(x=>_tbBuyAddRow(String(x.name||'').slice(0,200), b.items.length===1 ? tot : x.val, x.qty, x.unit)); }   // v141: nhiều món
   else if(b && b.name) _tbBuyAddRow(String(b.name).slice(0,200), tot, b.qty, b.unit);   // v137: điền sẵn tên / số lượng / đơn vị
   else _tbBuyAddRow(String(p.desc||'').replace(/^mua\s+/i,'').slice(0,200), tot);
 }
