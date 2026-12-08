@@ -274,7 +274,7 @@ body.kb-open .bottom-nav{display:none}   /* v72: đang gõ ô nhập trên đi�
 .xl-tbl th,.xl-tbl td{border:1px solid #d9dee5 !important;padding:5px 7px !important;white-space:nowrap;vertical-align:middle}
 .xl-tbl thead th{background:#eef2f6 !important;font-weight:800;font-size:11px}
 .xl-tbl th:first-child,.xl-tbl td:first-child{position:sticky;left:0;z-index:1;background:#fff;text-align:left;white-space:normal;min-width:112px;max-width:150px;line-height:1.3;box-shadow:1px 0 0 #cbd5e1}
-.dd-c{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}.dd-row{padding:7px 8px;border-bottom:1px solid #f1f5f9;touch-action:manipulation}.dd-row[data-pid]:active{background:#fff7ed}tr.cb-row{cursor:pointer}tr.cb-row:active td{background:#fff7ed}.ke-row{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}tr.dd-row{cursor:pointer;-webkit-user-select:none;user-select:none}   /* v129: ô số chạm 2 lần xem chi tiết */
+.dd-c{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}.dd-row{padding:7px 8px;border-bottom:1px solid #f1f5f9;touch-action:manipulation}.dd-row[data-pid]:active{background:#fff7ed}#todo-strip{flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}#todo-strip .td-lbl{font-size:12px;font-weight:800;color:#9a3412}#todo-strip .td-chip{border:1.5px solid #fdba74;background:#fff7ed;color:#9a3412;border-radius:999px;padding:5px 10px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;line-height:1.2}#todo-strip .td-chip b{display:inline-block;min-width:18px;padding:0 5px;margin-left:2px;border-radius:9px;background:#dc2626;color:#fff;font-size:11.5px;text-align:center}#todo-strip .td-chip:active{background:#fed7aa}tr.cb-row{cursor:pointer}tr.cb-row:active td{background:#fff7ed}.ke-row{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}tr.dd-row{cursor:pointer;-webkit-user-select:none;user-select:none}   /* v129: ô số chạm 2 lần xem chi tiết */
 .xl-tbl thead th:first-child{background:#eef2f6 !important;z-index:2}
 .xl-tbl tr.xl-sec td{position:static;background:#f8fafc;max-width:none;box-shadow:none}
 .xl-tbl tr.xl-sec td>span{position:sticky;left:8px;display:inline-block}
@@ -698,6 +698,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
 <!-- PAGE: HOME -->
 <div id="page-home" class="main" style="display: block;">
   <!-- v93 GỬI ẢNH ZALO: 2 banner nhắc — ẩn mặc định, chỉ hiện đúng người (T / người đề xuất). MODULE THÊM MỚI, không đụng gì cũ. -->
+  <div id="todo-strip" style="display:none"></div>
   <div id="zalo-t-banner" onclick="openZaloListModal('t')" style="display:none;background:#fef2f2;border:1.5px solid #fecaca;color:#b91c1c;border-radius:10px;padding:9px 12px;font-size:13px;font-weight:700;margin-bottom:8px;cursor:pointer"></div>
   <div id="zalo-p-banner" onclick="openZaloListModal('p')" style="display:none;background:#eff6ff;border:1.5px solid #bfdbfe;color:#1d4ed8;border-radius:10px;padding:9px 12px;font-size:13px;font-weight:700;margin-bottom:8px;cursor:pointer"></div>
   <div class="stats-grid" id="stats-grid">
@@ -2042,7 +2043,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
 
 <nav class="bottom-nav">
   <!-- Thứ tự do D chốt: Đề xuất · Vật tư · Lương · Báo cáo · Cân đối · Cài đặt. v79: chỉ hiện Đề xuất · Báo cáo · Cân đối · Khác; nút ẩn vẫn giữ cho code cũ -->
-  <button class="nav-item active" id="nav-home" onclick="showPage('home',this)">
+  <button class="nav-item active" id="nav-home" onclick="showPage('home',this);_todoSee('home')">
     <span class="nav-badge" id="nav-badge-home" style="display:none"></span>
     <span class="nav-icon">📋</span><span>Đề xuất</span>
   </button>
@@ -2134,7 +2135,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261205-v135';
+const APP_VERSION = '20261208-v136';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -4341,6 +4342,7 @@ if ('serviceWorker' in navigator) {
 // Xóa badge + đóng hết notification cũ khi mở/quay lại app
 function clearAllNotifs(){
   if (navigator.clearAppBadge) navigator.clearAppBadge();
+  try{ _appBadgeLast=-1; if(typeof currentUser!=='undefined' && currentUser) _navBadgeSoon(); }catch(e){}   // v136: đặt lại đúng số món mới
   if ('serviceWorker' in navigator) {
     (window._gbSwReg || Promise.resolve(null)).then(reg => {
       if (!reg) return;
@@ -4576,7 +4578,7 @@ function updateNotifBadge(){
   const badge = document.getElementById('notif-badge');
   if(badge){ badge.textContent = n>99?'99+':n; badge.style.display = n>0?'block':'none'; }
   document.title = n>0 ? `(${n}) PVA-379 ${VER_LABEL}` : `PVA-379 ${VER_LABEL}`;
-  if(navigator.setAppBadge){ n>0 ? navigator.setAppBadge(n) : navigator.clearAppBadge(); }
+  // v136: số trên biểu tượng app = tổng món mới chờ mình (renderTodoStrip → _appBadge), không theo chuông nữa
 }
 
 function toggleNotifPanel(){
@@ -12602,6 +12604,7 @@ function renderZaloBanners(){
   const tB=document.getElementById('zalo-t-banner');
   const pB=document.getElementById('zalo-p-banner');
   if(!tB||!pB) return;
+  if(_isApprover()){ tB.style.display='none'; pB.style.display='none'; return; }   // v136 (D 08/12 "những dòng này là ko cần thiết"): CT / GĐ không hiện, thay bằng dải món mới chờ duyệt
   const miss=_zaloTMissing();
   tB.style.display = miss.length ? 'block':'none';
   if(miss.length) tB.textContent = `📷 Bạn chưa upload ảnh chuyển tiền cho ${miss.length} món — bấm để xem`;
@@ -13110,10 +13113,12 @@ function _navOnPage(sec){ const el=document.getElementById('page-'+_NAV_SEC_PAGE
 // số CHƯA XEM của một mục; đang mở mục đó → ghi nhớ hết là đã xem
 function _navUnread(sec){
   const keys=_navSecKeys(sec);
-  if(_navOnPage(sec)){ _seenSet2(sec, keys); return 0; }
+  if(sec!=='home' && _navOnPage(sec)){   // v136: trang Đề xuất là màn mở app → KHÔNG tự tính đã xem (bấm dải món mới / nút Đề xuất mới tính)
+    if(sec==='cash'){ const seen=_seenGet2('cash'), inLoan=(typeof _cashTab!=='undefined' && _cashTab==='loan'); const nk=keys.filter(k=>seen.has(k) || _cashVayKey(k)===inLoan); _seenSet2('cash', nk); const s2=new Set(nk); return keys.filter(k=>!s2.has(k)).length; }   // v136: tab Vay → món vay; tab khác → món còn lại
+    _seenSet2(sec, keys); return 0; }
   const seen=_seenGet2(sec); let n=0; keys.forEach(k=>{ if(!seen.has(k)) n++; }); return n;
 }
-function _navSeeNow(pg){ Object.keys(_NAV_SEC_PAGE).forEach(sec=>{ if(_NAV_SEC_PAGE[sec]===pg) _seenSet2(sec, _navSecKeys(sec)); }); _navBadgeSoon(); }
+function _navSeeNow(pg){ Object.keys(_NAV_SEC_PAGE).forEach(sec=>{ if(sec!=='home' && sec!=='cash' && _NAV_SEC_PAGE[sec]===pg) _seenSet2(sec, _navSecKeys(sec)); }); _navBadgeSoon(); }
 function _setMoreBadge(id, n){ const t=document.getElementById(id); if(t){ t.textContent=n>99?'99+':n; t.style.display=n>0?'block':'none'; } }
 function updateNavBadges(){
   _setNavBadge('nav-badge-home',  _navUnread('home'));
@@ -13123,6 +13128,64 @@ function updateNavBadges(){
   try{ updateCashBadge(); }catch(e){}
   _setMoreBadge('more-badge-bl', _navUnread('bl')); _setMoreBadge('more-badge-tb', _navUnread('tb'));
   _syncMoreBadges();
+  try{ renderTodoStrip(); }catch(e){}
+}
+// ══ v136 (D 08/12/2026 "hiện: đề xuất 2, Kế hoạch 3, lương nhân công 4, thiết bị 2, vay 3, bảo lãnh… các khoản còn chờ GĐ duyệt,
+//    mục mới chưa bấm xem — bấm xem thì mất, đã xem mà không duyệt thì không hiện nữa; gọn 1–2 dòng đầu màn hình;
+//    số này hiện cả ngoài biểu tượng app") ══
+//  Dùng đúng bộ mã "chưa xem" của v114 (số đỏ trên từng mục). Cân đối tách Vay (trả nợ chờ duyệt, đề nghị NH, cần bù, sắp đến hạn)
+//  và phần còn lại. Số trên biểu tượng app = tổng các món trong dải.
+function _cashVayKey(k){ return /^(rp|bkq|bup|buo|bkr|due):/.test(k); }
+function _todoSee(sec){ _seenSet2(sec, _navSecKeys(sec)); _navBadgeSoon(); }
+function _cashUnreadKeys(){ const seen=_seenGet2('cash'); return _navSecKeys('cash').filter(k=>!seen.has(k)); }
+const _TODO_SECS = [ ['home','📋 Đề xuất'], ['kh','📐 P.KH'], ['luong','💵 Lương, NC'], ['plan','📦 Vật tư'], ['vay','🏦 Vay'], ['cash','⚖️ Cân đối'], ['bl','🛡 Bảo lãnh'], ['tb','🚜 Thiết bị'] ];
+function _todoCounts(){
+  const C={}; let cu=[];
+  try{ cu=_cashUnreadKeys(); }catch(e){}
+  _TODO_SECS.forEach(([k])=>{
+    if(k==='vay') C[k]=cu.filter(_cashVayKey).length;
+    else if(k==='cash') C[k]=cu.filter(x=>!_cashVayKey(x)).length;
+    else if(k==='kh' && typeof _khCanSee==='function' && !_khCanSee()) C[k]=0;
+    else if(k==='home' && typeof _isKehoachOnly==='function' && _isKehoachOnly()) C[k]=0;
+    else { const seen=_seenGet2(k); C[k]=_navSecKeys(k).filter(x=>!seen.has(x)).length; }
+  });
+  return C;
+}
+function renderTodoStrip(){
+  const el=document.getElementById('todo-strip'); if(!el) return;
+  const C=_todoCounts(); let tot=0;
+  const chips=_TODO_SECS.filter(([k])=>C[k]>0).map(([k,l])=>{ tot+=C[k]; return `<button type="button" class="td-chip" onclick="_todoGo('${k}')">${l} <b>${C[k]>99?'99+':C[k]}</b></button>`; });
+  el.innerHTML = chips.length ? `<span class="td-lbl">🔔 Mới</span>${chips.join('')}` : '';
+  el.style.display = chips.length ? 'flex' : 'none';
+  _appBadge(tot);
+}
+let _appBadgeLast=-1;
+function _appBadge(n){
+  if(n===_appBadgeLast) return; _appBadgeLast=n;
+  try{ if(navigator.setAppBadge){ n>0 ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } }catch(e){}
+  try{ (window._gbSwReg||Promise.resolve(null)).then(reg=>{ if(reg && reg.active) reg.active.postMessage({type:'SET_BADGE', count:n}); }).catch(()=>{}); }catch(e){}
+}
+function _todoGo(k){
+  const g=id=>document.getElementById(id);
+  if(k==='home'){
+    _todoSee('home');
+    const f=currentRole==='thuquy'?'approved':'pending'; const box=document.querySelector('#stats-grid .stat-box[data-f="'+f+'"]');
+    try{ if(box) setFilter(f, box); }catch(e){}
+    try{ const l=g('stats-grid'); if(l) l.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){}
+    return;
+  }
+  if(k==='kh') return showPage('kh', g('nav-kh'));
+  if(k==='luong') return showPage('luong', g('nav-luong'));
+  if(k==='plan') return showPage('plan', g('nav-plan'));
+  if(k==='bl') return moreGo('baolanh');
+  if(k==='tb') return moreGo('tb');
+  if(k==='vay'){
+    const u=_cashUnreadKeys().filter(_cashVayKey);
+    let side='nh'; if(u.length && u.every(x=>/^(rp|due):/.test(x))){ const id=u[0].split(':')[1]; const r=(cashflow||[]).find(x=>x.id===id); const l=r && (r.type==='loan'?r:(cashflow||[]).find(x=>x.id===r.loanId)); if(l && !_loanIsNh(l)) side='cn'; }
+    showPage('cash', g('nav-cash')); _loanSide=side;
+    return setCashTab('loan', document.querySelector('#page-cash .report-subtab[data-tab="loan"]'));
+  }
+  if(k==='cash') return showPage('cash', g('nav-cash'));
 }
 let _navBadgeT=null;
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible'){ try{ if(currentUser) _navBadgeSoon(); }catch(e){} } });   // v114: quay lại app đang mở mục nào → món mới ở mục đó tính đã xem
@@ -15336,6 +15399,7 @@ function setCashTab(tab, btn){ _cashTabApply(tab, btn); }
 //  tab Vay ẩn khung đầu trang Cân đối (tiêu đề + hàng tab con); nút ← (setCashTab có bước quay lại) về tab trước, khung hiện lại.
 //  Vào lại trang Cân đối từ thanh dưới (không phải nút ←) thì về Tổng quan để không bị kẹt trong Vay.
 function _cashTabApply(tab, btn){
+  try{ _navBadgeSoon(); }catch(e){}   // v136
   if(!_cashTabOk(tab)){ tab=_isBankKT()?'sum':'adv'; btn=document.querySelector('#page-cash .report-subtab[data-tab="'+tab+'"]'); }
   _cashTab = tab;
   document.querySelectorAll('#page-cash .report-subtab').forEach(t=>t.classList.remove('active'));

@@ -55,6 +55,15 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v136 (D 08/12/2026) — Dải "🔔 Mới" đầu trang Đề xuất + số trên biểu tượng app
+D: "dòng nhắc ảnh chuyển tiền / chưa gửi Zalo là ko cần thiết. Muốn hiện: đề xuất 2, Kế hoạch 3, lương nhân công 4, thiết bị 2, vay 3, bảo lãnh… các khoản chờ GĐ duyệt, mục mới chưa bấm xem — bấm xem thì mất, đã xem mà không duyệt thì không hiện nữa; gọn 1–2 dòng đầu màn hình; số này hiện cả ngoài biểu tượng app".
+- `#todo-strip` đầu `#page-home`: chip theo mục (`_TODO_SECS`: Đề xuất, P.KH, Lương NC, Vật tư, Vay, Cân đối, Bảo lãnh, Thiết bị), chỉ mục có món CHƯA XEM — dùng đúng bộ mã v114 (`_navSecKeys` + `pv_seen2_<mục>_<uid>`). Cân đối tách `_cashVayKey` (rp / bkq / bup / buo / bkr / due) = Vay, còn lại = Cân đối.
+- Bấm chip → `_todoGo`: Đề xuất đánh dấu đã xem + lọc Chờ duyệt (thủ quỹ: Đã duyệt); Vay → Cân đối tab Vay (bên NH, trừ khi chỉ có trả nợ / đến hạn của vay cá nhân); mục khác mở trang.
+- Trang Đề xuất là màn mở app → KHÔNG tự tính đã xem nữa (`_navUnread` / `_navSeeNow` bỏ qua `home`); chỉ bấm chip hoặc nút Đề xuất thanh dưới (`_todoSee('home')`). Cân đối tính đã xem theo tab: tab Vay → món vay, tab khác → phần còn lại (`_cashTabApply` gọi `_navBadgeSoon`).
+- CT / GĐ (`_isApprover`) không hiện 2 dòng nhắc ảnh / Zalo; thủ quỹ và người khác giữ nguyên.
+- Số trên biểu tượng app = tổng dải (`_appBadge` → `setAppBadge` + `SET_BADGE` cho sw), chuông không đặt số nữa. `sw-pva379.js` nhớ số trong Cache `pv-badge`; app đóng mà có thông báo đẩy thì +1, bấm thông báo không tự trừ; mở app đặt lại đúng số.
+- Thử: smoke98 (máy giả lập) đủ mục.
+
 ## v135 (D 05/12/2026 "mình muốn bấm xem khoản 523tr là ở đâu, nhấp vào số 523 hay nhấp vào dòng đó, hiện tại mình ko xem được")
 - Sổ quỹ: MỌI dòng sinh từ khoản sổ quỹ mang `cid` (mã khoản gốc, gắn trong `cashBookRows`). BẤM 1 LẦN vào bất kỳ chỗ nào của dòng (`tr.cb-row`, `_cbRowClick`; nút trong dòng tự lo):
   - dòng phiếu → mở phiếu gốc (`_ddOpenPid`);
