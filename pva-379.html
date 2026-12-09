@@ -2140,7 +2140,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261209-v145';
+const APP_VERSION = '20261209-v146';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -18235,7 +18235,7 @@ async function buUndo(id, del){
 }
 // ── KHUNG CẦN BÙ VÀO TK ──
 function _buPaid(b){ const P=(b&&b.paid)||{}; const ids=new Set((cashflow||[]).map(r=>r.id)); return Object.keys(P).reduce((t,k)=>t+(ids.has(k)?(+P[k]||0):0),0); }
-function _buLeft(b){ return Math.max(0,(+b.amount||0)-_buPaid(b)); }
+function _buLeft(b){ if(b && b.done && _buPaid(b)>0.5) return 0; return Math.max(0,(+b.amount||0)-_buPaid(b)); }   // v146: thủ quỹ đóng khung khi bù ít hơn
 function _buList(){ return Object.keys(bankBu||{}).map(id=>Object.assign({id}, bankBu[id])).filter(b=>b && b.acct); }
 function _buOpen(){ return _buList().filter(b=>b.ok && _buLeft(b)>0.5); }
 function _buPend(){ return _buList().filter(b=>!b.ok && !b.rej); }
@@ -18471,7 +18471,7 @@ function openBkApprove(id){
         <span style="flex:1"><b>${esc(BK_KIND[x.kind]||x.kind)}</b>${x.ky?' tháng '+esc(x.ky.slice(5)+'/'+x.ky.slice(0,4)):''}${l?' · '+esc(_loanShort(l)):''} · ${esc(x.date||'')} · ${esc((CASH_ACCT[x.acct]||{}).label||'')}${x.note?' · '+esc(x.note):''}${dup?`<br><b style="color:#b45309">⚠️ ${esc(dup)}</b>`:''}</span><b style="white-space:nowrap">${fmtVND(+x.amount||0)}</b></label>`; }).join('')}
     <div style="margin-top:10px;padding:10px;background:#fef2f2;border-radius:10px">
       <div style="font-size:13px;font-weight:900;color:#b91c1c">🆘 Số tiền thủ quỹ phải bù vào từng TK</div>
-      <div style="font-size:11px;color:var(--text-sub);margin:2px 0 6px">Sẵn bằng tổng bị trích; sửa nếu không cần bù đủ (để 0 = không bù).</div>
+      <div style="font-size:11px;color:var(--text-sub);margin:2px 0 6px">TK thiếu mới bù: ô sẵn bằng đúng số thiếu sau khi trích (TK đủ tiền thì để trống = không bù). Sửa được.</div>
       <div id="bka-bu"></div></div>
     <div id="bka-sum" style="margin-top:8px;font-size:13px;font-weight:800"></div>
     <button type="button" onclick="bkApproveKe()" style="width:100%;margin-top:8px;padding:11px;border:none;border-radius:10px;background:#047857;color:#fff;font-weight:800;cursor:pointer">✅ Duyệt và ghi sổ</button></div>`;
@@ -18481,7 +18481,8 @@ function bkaSum(){
   const by={}; let tot=0; document.querySelectorAll('#bka-ov .bka-ln').forEach(c=>{ if(!c.checked) return; const a=c.dataset.acct, v=+c.dataset.amt||0; by[a]=(by[a]||0)+v; tot+=v; });
   const box=document.getElementById('bka-bu'); if(!box) return;
   const keep={}; box.querySelectorAll('.bka-buin').forEach(i=>{ if(i.dataset.touched) keep[i.dataset.acct]=i.value; });
-  box.innerHTML = Object.keys(by).length ? Object.keys(by).map(a=>`<div style="display:flex;gap:8px;align-items:center;margin-top:5px"><span style="flex:1;font-size:12.5px;font-weight:700">${esc(acctLabel(a))} <span style="font-weight:400;color:var(--text-sub)">(trích ${fmtVND(by[a])})</span></span><input class="form-input bka-buin" data-acct="${esc(a)}" ${keep[a]!==undefined?'data-touched="1"':''} type="text" inputmode="numeric" value="${keep[a]!==undefined?esc(keep[a]):Number(by[a]).toLocaleString('vi-VN')}" oninput="fmtAmountInput(this);this.dataset.touched=1" style="width:150px;margin:0"></div>`).join('') : '<div style="font-size:12px;color:var(--text-sub)">Không còn dòng nào được tick</div>';
+  const T=cashTotals(), bal=a=>+((T.byAcct||{})[a]||0), need=a=>Math.max(0, Math.round(by[a]-bal(a)));   // v146 (D 09/12): TK thiếu mới bù, số bù = đúng số thiếu sau khi trích
+  box.innerHTML = Object.keys(by).length ? Object.keys(by).map(a=>{ const af=bal(a)-by[a], n=need(a); return `<div style="display:flex;gap:8px;align-items:center;margin-top:7px"><span style="flex:1;font-size:12.5px;font-weight:700">${esc(acctLabel(a))}<br><span style="font-weight:400;color:var(--text-sub);font-size:11.5px">trích ${fmtVND(by[a])} · đang có ${fmtVND(bal(a))} · sau trích <b style="color:${af<-0.5?'#b91c1c':'#047857'}">${af<0?'−':''}${fmtVND(Math.abs(af))}</b>${n?' → thiếu, cần bù':' → đủ, không bù'}</span></span><input class="form-input bka-buin" data-acct="${esc(a)}" ${keep[a]!==undefined?'data-touched="1"':''} type="text" inputmode="numeric" placeholder="0 = không bù" value="${keep[a]!==undefined?esc(keep[a]):(n?Number(n).toLocaleString('vi-VN'):'')}" oninput="fmtAmountInput(this);this.dataset.touched=1" style="width:150px;margin:0"></div>`; }).join('') : '<div style="font-size:12px;color:var(--text-sub)">Không còn dòng nào được tick</div>';
   const s=document.getElementById('bka-sum'); if(s) s.textContent='Duyệt '+fmtVND(tot);
 }
 async function bkApproveKe(){
@@ -18567,6 +18568,8 @@ function openBuPay(id){
     <div class="form-group"><label class="form-label">Lấy tiền từ TK *</label><select id="bup-from" class="form-input form-select"><option value="">— Chọn —</option>${opts}</select></div>
     <div style="display:flex;gap:8px"><div class="form-group" style="flex:1"><label class="form-label">Số tiền *</label><input id="bup-amt" class="form-input" type="text" inputmode="numeric" value="${Number(left).toLocaleString('vi-VN')}" oninput="fmtAmountInput(this)"></div>
       <div class="form-group" style="flex:1"><label class="form-label">Ngày</label><input id="bup-date" class="form-input" type="date" value="${ymdLocal()}"></div></div>
+    <div style="font-size:11.5px;color:var(--text-sub);margin:-4px 0 8px">Số tiền sửa được — ít hơn hoặc nhiều hơn số GĐ duyệt.</div>
+    <label style="display:flex;gap:7px;align-items:flex-start;font-size:12.5px;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="bup-done" style="width:17px;height:17px;margin-top:1px"> Bù lần này là xong — đóng khung dù chưa đủ số GĐ duyệt</label>
     <button type="button" onclick="saveBuPay()" style="width:100%;padding:11px;border:none;border-radius:10px;background:#047857;color:#fff;font-weight:800;cursor:pointer">Ghi chuyển bù</button></div>`;
   document.body.appendChild(ov);
 }
@@ -18574,11 +18577,12 @@ async function saveBuPay(){
   if(_cashBusy()) return; const ov=document.getElementById('bup-ov'); if(!ov) return; const id=ov.dataset.id, b=bankBu[id]; if(!b || !b.ok) return;
   const g=x=>document.getElementById(x), from=g('bup-from').value, amount=parseAmountInput(g('bup-amt')), date=g('bup-date').value||ymdLocal(), left=_buLeft(b);
   if(!CASH_ACCT[from]){ showToast('⚠️ Chọn TK lấy tiền'); return; } if(!(amount>0)){ showToast('⚠️ Nhập số tiền'); return; }
-  if(amount>left+0.5){ showToast('⚠️ Nhiều hơn số còn phải bù ('+fmtVND(left)+')'); return; }
+  if(amount>left+0.5 && !confirm('Bù '+fmtVND(amount)+' — NHIỀU HƠN số còn phải bù '+fmtVND(left)+'. Vẫn ghi?')) return;   // v146: thủ quỹ bù số khác được
+  const done = amount<left-0.5 && !!(g('bup-done')||{}).checked;
   const k=db.ref('pva379/cashflow').push().key, rec={ type:'xfer', from, to:b.acct, amount, desc:('Bù TK ngân hàng: '+(b.reason||'')).slice(0,300), date, ts:Date.now(), by:_uidMe(), byName:getCurrentUserName()||'' };
-  const up={}; up['pva379/cashflow/'+k]=rec; up['pva379/bankBu/'+id+'/paid/'+k]=amount;
+  const up={}; up['pva379/cashflow/'+k]=rec; up['pva379/bankBu/'+id+'/paid/'+k]=amount; if(done) up['pva379/bankBu/'+id+'/done']={ by:_uidMe(), name:(getCurrentUserName()||'').slice(0,200), ts:Date.now() };
   _cashBusySet(true);
-  try{ await db.ref().update(up); ov.remove(); try{ syncCashToSheet(Object.assign({id:k}, rec)); }catch(e){} showToast(amount>=left-0.5 ? '✅ Đã bù đủ — khung đóng' : '✅ Đã bù '+fmtVND(amount)+' — còn '+fmtVND(left-amount)); }
+  try{ await db.ref().update(up); ov.remove(); try{ syncCashToSheet(Object.assign({id:k}, rec)); }catch(e){} showToast(amount>=left-0.5 ? '✅ Đã bù đủ — khung đóng' : done ? '✅ Đã bù '+fmtVND(amount)+' — khung đóng' : '✅ Đã bù '+fmtVND(amount)+' — còn '+fmtVND(left-amount)); }
   catch(e){ showToast('❌ Không ghi được: '+(e.code||e.message||'')); } finally{ _cashBusySet(false); }
 }
 // ô chọn khế ước trên phiếu đề xuất (Trả nợ vay / Phí và lãi NH)

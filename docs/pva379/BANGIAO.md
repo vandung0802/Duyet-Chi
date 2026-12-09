@@ -55,6 +55,14 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v146 (D 09/12/2026) — ô bù khi duyệt bảng kê NH: TK thiếu mới bù, số bù = số thiếu
+Lý do: 3 bảng kê ngày 09/12 (TPBank gốc + lãi 2 khế ước ≈ 1,424 tỷ; SHB phí giải toả 1.612.764) — hộp duyệt tự điền số bù = TỔNG TRÍCH dù TK còn tiền (thiết kế v120), không phải người nhập sai.
+D chốt: "Nếu TK thiếu mới cần bù, và số bù bằng đúng số thiếu. Thủ quỹ khi bấm bù có thể bấm số khác đi."
+- `bkaSum`: mỗi TK hiện "trích · đang có (`cashTotals().byAcct`) · sau trích"; ô bù sẵn = `max(0, trích − đang có)`, đủ tiền thì để trống (= không bù). GĐ vẫn sửa được. Duyệt bảng kê thứ hai trên cùng TK tính theo số dư đã trừ bảng trước.
+- Thủ quỹ `openBuPay` / `saveBuPay`: số tiền sửa tự do — nhiều hơn số còn phải bù thì hỏi xác nhận rồi ghi (khung đóng); ít hơn thì có ô "Bù lần này là xong — đóng khung" → `bankBu/<id>/done {by, name, ts}`; `_buLeft` = 0 khi có `done` và đã bù > 0.
+- Luật: `bankBu/$id/done` (by = chính mình).
+- Thử: `smoke108.js` 8 mục đúng; `smoke83.js` (v120) chỉ khác mục ô bù mặc định (cố ý) + 2 mục giao diện đã sai sẵn từ các bản sau.
+
 ## v145 (D 09/12/2026) — nhận hàng máy, TB mua: GĐ bấm, giá trị theo số duyệt, nợ người bán vào chi phí
 D chốt: "a, nút nhận hàng ngay khi hàng về, GĐ bấm nhận là hàng về ctr — vẫn là GĐ bấm để không có trường hợp phiếu bị từ chối. b, giá trị máy lấy theo số tiền được duyệt (còn nợ coi như máy 0 đồng, duyệt đến đâu máy tăng giá trị đến đó). c, nợ có tính vào chi phí."
 - Thay khung v73 "đã chi xong — kế toán xác nhận": khung Thiết bị "🛒 N phiếu mua máy, TB chưa nhận hàng" liệt kê MỌI phiếu `thietbi` (từ 29/11, không bị từ chối, chưa có máy gắn) — `_tbBuyPending()`. Nút "📦 Đã nhận hàng" chỉ GĐ / CT (`_isApprover()`), người khác thấy "chờ GĐ / CT bấm nhận hàng"; kế toán / GĐ / CT vẫn "Bỏ qua". Thẻ phiếu đề xuất có nút "📦 Đã nhận hàng → vào thiết bị" cho GĐ / CT (`_tbRecvHtml`), nhận rồi thì ghi "📦 Đã nhận hàng vào Thiết bị (N dòng)".
