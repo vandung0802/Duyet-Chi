@@ -55,6 +55,18 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v145 (D 09/12/2026) — nhận hàng máy, TB mua: GĐ bấm, giá trị theo số duyệt, nợ người bán vào chi phí
+D chốt: "a, nút nhận hàng ngay khi hàng về, GĐ bấm nhận là hàng về ctr — vẫn là GĐ bấm để không có trường hợp phiếu bị từ chối. b, giá trị máy lấy theo số tiền được duyệt (còn nợ coi như máy 0 đồng, duyệt đến đâu máy tăng giá trị đến đó). c, nợ có tính vào chi phí."
+- Thay khung v73 "đã chi xong — kế toán xác nhận": khung Thiết bị "🛒 N phiếu mua máy, TB chưa nhận hàng" liệt kê MỌI phiếu `thietbi` (từ 29/11, không bị từ chối, chưa có máy gắn) — `_tbBuyPending()`. Nút "📦 Đã nhận hàng" chỉ GĐ / CT (`_isApprover()`), người khác thấy "chờ GĐ / CT bấm nhận hàng"; kế toán / GĐ / CT vẫn "Bỏ qua". Thẻ phiếu đề xuất có nút "📦 Đã nhận hàng → vào thiết bị" cho GĐ / CT (`_tbRecvHtml`), nhận rồi thì ghi "📦 Đã nhận hàng vào Thiết bị (N dòng)".
+- Hộp nhận hàng (`openTbBuy` / `saveTbBuy`, chỉ GĐ / CT): mỗi dòng nhập GIÁ MUA (điền sẵn từ `tbBuy`, chia theo tỷ lệ nếu giá mua cả phiếu khác tổng các món). Giá mua cả phiếu `_tbBuyT(p)` = số chốt thực tế (v144) / số đã duyệt nếu phần còn lại đã bị từ chối / số đề xuất.
+- Máy ghi `buy {pid, ub = giá mua / 1 đơn vị, t0 = tổng giá mua các dòng}`, giữ `srcId p_<phiếu>_<i>`. Giá trị = `ub × SL × số GĐ đã duyệt / t0` (`_tbBuyVal`); máy kế toán / GĐ / CT tự ghi lại `value` khi số duyệt đổi (`_tbBuySync`, chạy theo `_tbRepSyncSoon`). Tách / điều chuyển một phần chép `buy` → giá trị chia đúng theo SL. Máy đã kết thúc giữ giá trị cuối. Hộp Sửa khoá ô Giá trị với máy có `buy`.
+- Nợ người bán = giá mua − đã chuyển của phiếu ĐÃ nhận hàng (`_tbBuyDebtList` / `_tbBuyDebtBySite`, theo công trình của phiếu) → cộng vào cột Nợ treo (= vào Tổng chi phí) bảng Theo công trình, dòng "Nợ treo" ở Cân đối (tham khảo, không trừ Còn được tiêu), hộp chi tiết ô (dòng "Mua máy (đã nhận hàng)", 📄 mở phiếu), Excel từng CT ("NỢ MUA MÁY TREO"). Thẻ máy: "🛒 Theo phiếu mua: giá mua · GĐ đã duyệt · đã trả · còn nợ người bán" (phần của dòng máy đó).
+- Đã nhận hàng thì phiếu KHÔNG từ chối / xoá được (`rejectBy`, `del` báo xoá các dòng máy trong Thiết bị trước). Phiếu mất / bị từ chối → thẻ máy cảnh báo, giá trị 0.
+- Số đỏ ô Thiết bị: khoá `buy:` chỉ còn cho GĐ / CT và chỉ phiếu đã chi đủ mà chưa bấm nhận hàng (kế toán không còn việc này).
+- Máy mua cũ (có `srcId`, không `buy`) giữ nguyên giá trị đã nhập. Thẻ phiếu vẽ lại khi danh sách máy về (`_tbBuyRecvKey` trong `_cardHash`, `_tbBuyRerender`).
+- Luật: `tb/items/$id/buy` (`pid` chuỗi ≤ 60, `ub` số ≥ 0, `t0` số > 0, không trường khác).
+- Thử: `smoke107.js` (máy giả lập) — 19 mục đúng.
+
 ## v144 (D 08/12/2026) — chốt số thực tế phiếu chuyển một phần
 D chốt: "chốt số là người đề xuất (kế toán), sau đó GĐ duyệt thì thủ quỹ CK. Chỉ xảy ra với phiếu chuyển 1 phần. Không cần giới hạn %. Ảnh thì đương nhiên phải có, không cần thêm."
 - Ví dụ: duyệt 800tr, ứng 200tr, cân thực tế 780 hoặc 820tr.

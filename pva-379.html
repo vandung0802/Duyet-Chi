@@ -2140,7 +2140,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261208-v144';
+const APP_VERSION = '20261209-v145';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -4828,7 +4828,7 @@ const _cardCache = new Map();
 function _cardHash(p){
   // v126: thêm desc/person/site vào hash — trước đây SỬA nội dung/người/công trình mà thẻ vẫn hiện
   // bản cũ (cache không biết có thay đổi; lỗi user báo trên phiếu P.KH, nhưng ảnh hưởng mọi loại phiếu)
-  return (p.settleReq?'sq'+p.settleReq.ts:'')+(p.settled?'sd'+p.settled.ts:'')+'|'+currentRole+'|'+p.id+'|'+p.status+'|'+p.amount+'|'+p.ts+'|'+approvedAmtOf(p,'D')+'|'+approvedAmtOf(p,'H')+'|'+(p.priority||'')+'|'+(p.tax||'')+'|'+(p.costType||'')+'|'+(p.transfers?p.transfers.length:0)+'|'+(p.imgImages?p.imgImages.length:0)+'|'+(p.proofImages?p.proofImages.length:0)+'|'+(p.remindCount||0)+'|'+(p.lastRemindAt||0)+'|'+(p.note||'')+'|'+(p.opinionD||'')+'|'+(p.opinionH||'')+'|'+(p.urgentReason||'')+'|'+(p.chat?p.chat.length:0)+'|'+(p.chat&&p.chat.length?(p.chat[p.chat.length-1].ts||0):0)+'|'+(p.desc||'')+'|'+(p.person||'')+'|'+(p.site||'')+'|'+(p.costType||'')+'|'+(p.advPerson||'')+'|'+(p.advPosition||'')+'|'+(p.editLog?p.editLog.length:0)+'|'+(p.settlement?(p.settlement.ts||1):0)+'|'+(p.invoiceImages?p.invoiceImages.length:0)+'|'+(p.contractId||'')+'|'+(p.review?(p.review.ts||1):0)+'|'+(p.hd||'')+'|'+(p.contractStage||'')+'|'+((p.rejectedByD&&p.rejectedByD.ts)||0)+'|'+((p.rejectedByH&&p.rejectedByH.ts)||0)+'|'+(p.rejectedBy||'');   // v41; v59 hd; v62 từ chối
+  return (p.costType==='thietbi' && typeof _tbBuyRecvKey==='function' ? _tbBuyRecvKey(p) : '')+(p.settleReq?'sq'+p.settleReq.ts:'')+(p.settled?'sd'+p.settled.ts:'')+'|'+currentRole+'|'+p.id+'|'+p.status+'|'+p.amount+'|'+p.ts+'|'+approvedAmtOf(p,'D')+'|'+approvedAmtOf(p,'H')+'|'+(p.priority||'')+'|'+(p.tax||'')+'|'+(p.costType||'')+'|'+(p.transfers?p.transfers.length:0)+'|'+(p.imgImages?p.imgImages.length:0)+'|'+(p.proofImages?p.proofImages.length:0)+'|'+(p.remindCount||0)+'|'+(p.lastRemindAt||0)+'|'+(p.note||'')+'|'+(p.opinionD||'')+'|'+(p.opinionH||'')+'|'+(p.urgentReason||'')+'|'+(p.chat?p.chat.length:0)+'|'+(p.chat&&p.chat.length?(p.chat[p.chat.length-1].ts||0):0)+'|'+(p.desc||'')+'|'+(p.person||'')+'|'+(p.site||'')+'|'+(p.costType||'')+'|'+(p.advPerson||'')+'|'+(p.advPosition||'')+'|'+(p.editLog?p.editLog.length:0)+'|'+(p.settlement?(p.settlement.ts||1):0)+'|'+(p.invoiceImages?p.invoiceImages.length:0)+'|'+(p.contractId||'')+'|'+(p.review?(p.review.ts||1):0)+'|'+(p.hd||'')+'|'+(p.contractStage||'')+'|'+((p.rejectedByD&&p.rejectedByD.ts)||0)+'|'+((p.rejectedByH&&p.rejectedByH.ts)||0)+'|'+(p.rejectedBy||'');   // v41; v59 hd; v62 từ chối
 }
 function renderCard(p){
   const hash = _cardHash(p);
@@ -4948,7 +4948,7 @@ function _buildCard(p){
       <img src="${esc(thumbSrc(src))}" loading="lazy" decoding="async" onclick="openImg('${sid(p.id)}','proof',${idx})" alt="Chứng từ ${idx+1}">
     </div>`).join('')}</div>` : '';
   const noteHtml  = p.note     ? `<div class="proposal-note">💬 ${esc(p.note)}</div>` : '';
-  const tbBuyHtml = _tbBuyTbl(p) + _sfixHtml(p);   // v141; v144: chốt số thực tế
+  const tbBuyHtml = _tbBuyTbl(p) + _sfixHtml(p) + _tbRecvHtml(p);   // v141; v144: chốt số thực tế
   // v41: HÓA ĐƠN / PHIẾU MUA HÀNG — người lập thêm; ai cũng xem/copy; nhắc khi đã chuyển tiền mà chưa có
   const invoiceImages = Array.isArray(p.invoiceImages) ? p.invoiceImages : [];
   const _invMine = _isMyProposal(p);
@@ -5974,6 +5974,7 @@ function rejectBy(id, who){
   if(_chuaTaiXong()) return;
   const p = proposals.find(x=>x.id===id);
   if(!p) return;
+  if(_tbBuyIsP(p) && _tbBuyRecv(p.id).length){ showToast('🔒 Phiếu mua này đã nhận hàng vào Thiết bị — không từ chối được. Cần thì xoá các dòng máy đó trong Thiết bị trước'); return; }   // v145
   const name = who==='D' ? 'CT' : hlMe();
   const reason = prompt(`${name} từ chối phiếu này.\nNhập lý do từ chối (hoặc bỏ trống):`);
   if(reason === null) return; // người dùng bấm Cancel
@@ -6138,6 +6139,7 @@ function del(id, opts){
   // v77 BẢO MẬT: phiếu ĐÃ có D/GĐ duyệt → Chỉ CT xóa được (máy chủ cũng chặn — khớp luật mới)
   const _frozenDel = p && !!(p.approvedD || p.approvedH || (Array.isArray(p.approvedDHistory)&&p.approvedDHistory.length) || (Array.isArray(p.approvedHHistory)&&p.approvedHHistory.length));
   if(_frozenDel && !_isApprover()){ showToast('🔒 Phiếu đã được duyệt — chỉ CT / GĐ mới xóa được'); return; }   // v27
+  if(p && _tbBuyIsP(p) && _tbBuyRecv(p.id).length){ showToast('🔒 Phiếu mua này đã nhận hàng vào Thiết bị — xoá các dòng máy đó trong Thiết bị trước'); return; }   // v145
   const _sc = p ? _srcCascadeUp(p) : {up:{}, ok:true}, _scN = Object.keys(_sc.up).length;   // v143: gỡ dòng gốc (thiết bị / bảo lãnh) theo phiếu
   if(!_isApprover() && p && _ownPending(p) && _sc.ok){   // v100: phiếu của mình, chưa ai duyệt → xoá thẳng (vào thùng rác)
     if(!confirm('Xoá đề xuất của bạn (chưa duyệt)? Phiếu vào Thùng rác — CT khôi phục được.'+(_scN?'\n\nPhiếu này lập từ mục Thiết bị / Bảo lãnh — dòng gốc (tiền thuê kỳ / cọc / phí / ký quỹ) gỡ theo.':''))) return;
@@ -9976,13 +9978,13 @@ function _tbLocOpts(cur, opts){ const o=opts||{}; const L=(Array.isArray(sites)?
   return L.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>🏗 ${esc(n)}</option>`).join('') + ['__kho','__vpct','__vphn','__chuaro'].concat(o.rent?['__chothue']:[]).map(k=>`<option value="${k}"${k===cur?' selected':''}>${TB_SPECIAL[k]}</option>`).join(''); }
 function _tbListen(){
   if(_tbListening || typeof db==='undefined' || !db || !currentUser || !currentRole) return; _tbListening = true;   // v74: chỉ nghe sau khi đăng nhập (trước đó máy chủ từ chối → lượt nghe bị huỷ hẳn)
-  db.ref('pva379/tb/skip').on('value', snap=>{ tbSkip = snap.val() || {}; }, ()=>{});   // v73
+  db.ref('pva379/tb/skip').on('value', snap=>{ tbSkip = snap.val() || {}; try{ _tbBuyRerender(); }catch(e){} }, ()=>{});   // v73
   db.ref('pva379/tb/req').on('value', snap=>{ tbReq = snap.val() || {}; _navBadgeSoon(); try{ renderTbReqBox(); }catch(e){} }, ()=>{});   // v80
   db.ref('pva379/tb/act').on('value', snap=>{ tbAct = snap.val() || {}; _navBadgeSoon(); try{ _tbActAuto(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v83
   db.ref('pva379/tb/editReq').on('value', snap=>{ tbEditReq = snap.val() || {}; _navBadgeSoon(); try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v82
   db.ref('pva379/tb/thu').on('value', snap=>{ tbThu = snap.val() || {}; _navBadgeSoon(); try{ renderTbThuAlert(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, ()=>{});   // v74
   db.ref('pva379/tb/rep').on('value', snap=>{ tbRep = snap.val() || {}; _tbRepLoaded = true; try{ _tbRepSyncSoon(); }catch(e){} }, ()=>{});   // v102
-  db.ref('pva379/tb/items').on('value', snap=>{ tbItems = snap.val() || {}; _tbLoaded = true; _navBadgeSoon(); try{ _tbRepSyncSoon(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, e=>{ console.warn('tb', e && e.code); _tbListening = false; try{ db.ref('pva379/tb/skip').off(); db.ref('pva379/tb/thu').off(); }catch(x){} });   // bị từ chối → lần sau thử lại
+  db.ref('pva379/tb/items').on('value', snap=>{ tbItems = snap.val() || {}; _tbLoaded = true; _navBadgeSoon(); try{ _tbRepSyncSoon(); }catch(e){} try{ _tbBuyRerender(); }catch(e){} try{ const pg=document.getElementById('page-tb'); if(pg && pg.style.display!=='none') renderTb(); }catch(e){} }, e=>{ console.warn('tb', e && e.code); _tbListening = false; try{ db.ref('pva379/tb/skip').off(); db.ref('pva379/tb/thu').off(); }catch(x){} });   // bị từ chối → lần sau thử lại
 }
 function setTbTab(t, btn){ _tbTab = t; document.querySelectorAll('#page-tb .report-subtab').forEach(b=>b.classList.toggle('active', b.dataset.tab===t)); renderTb(); }
 // v117 (D 03/12 "thiết bị thuê cũng sắp theo cụm các công trình, bấm vào sẽ hiện"): tab Đi thuê gom theo vị trí (công trình theo danh sách → Kho → VP → Chưa rõ → Đã kết thúc),
@@ -10053,7 +10055,7 @@ function _tbCard(x){
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><div style="font-size:14px;font-weight:800;word-break:break-word">${x.code?`<span style="font-size:11px;font-weight:800;color:#475569;background:#f1f5f9;border-radius:6px;padding:1px 6px;margin-right:4px">${esc(x.code)}</span>`:''}${esc(x.name||'')}${qt?` <span style="font-size:12.5px;font-weight:800;color:#0e7490;white-space:nowrap">· ${esc(qt)}</span>`:''}</div>
     <div style="font-size:11px;font-weight:700;white-space:nowrap">${closed?esc(TB_END[e.type]||'⚫ Đã kết thúc'):x.cond&&TB_COND[x.cond]?TB_COND[x.cond]:'🟢 Đang dùng'}</div></div>
     <div style="font-size:12px;color:var(--text-sub);margin-top:2px">${esc(tbLocLabel(x.loc, x))}${x.keeper?' · 👤 '+esc(x.keeper):''}${x.kind==='lc'&&x.from?' · 🔁 từ <b>'+esc(x.from)+'</b>':''}</div>
-    ${x.kind!=='thue'?(()=>{ const rs=_tbRepairSum(x), ry=_tbRepairSum(x, new Date().getFullYear()); return `<div style="font-size:12.5px;margin-top:3px">Giá trị: <b>${(x.value||rs)?fmtVND((+x.value||0)+rs):'<span style="color:#b45309">chưa nhập</span>'}</b>${rs?` <span style="font-size:11.5px;color:var(--text-sub)">(${x.value?fmtVND(x.value):'chưa nhập giá'} + sửa chữa ${fmtVND(rs)})</span>`:''}</div>${rs?`<div style="font-size:11.5px;color:#be123c">🔧 Sửa chữa năm nay ${fmtVND(ry)} · ${_tbRepairList(x).length} phiếu</div>`:''}`; })():''}
+    ${x.kind!=='thue'?(()=>{ const rs=_tbRepairSum(x), ry=_tbRepairSum(x, new Date().getFullYear()); return `<div style="font-size:12.5px;margin-top:3px">Giá trị: <b>${(x.value||rs)?fmtVND((+x.value||0)+rs):'<span style="color:#b45309">chưa nhập</span>'}</b>${rs?` <span style="font-size:11.5px;color:var(--text-sub)">(${x.value?fmtVND(x.value):'chưa nhập giá'} + sửa chữa ${fmtVND(rs)})</span>`:''}</div>${rs?`<div style="font-size:11.5px;color:#be123c">🔧 Sửa chữa năm nay ${fmtVND(ry)} · ${_tbRepairList(x).length} phiếu</div>`:''}`; })():''}${x.buy?_tbBuyLine(x):''}
     ${(()=>{ try{ return _tbRepHtml(x); }catch(e){ return ''; } })()}
     ${x.note?`<div style="font-size:12px;color:var(--text-sub);margin-top:2px;white-space:pre-wrap">${esc(x.note)}</div>`:''}
     ${_tbRentHtml(x)}
@@ -10190,12 +10192,6 @@ async function saveTbBuyReq(){
   }catch(e){ const k=proposals.indexOf(pr); if(k>=0) proposals.splice(k,1); showToast('❌ Không lưu được: '+(e.code||e.message||'')); }
   _cashBusySet(false);
 }
-// phiếu mua máy, TB đang chờ duyệt / chờ chuyển (để kế toán / GĐ / CT thấy ngay trong Thiết bị)
-function _tbBuyOpen(){
-  return (proposals||[]).filter(p=>{ if(!p || p.costType!=='thietbi' || p.status==='rejected' || p.kind==='kh' || p.kind==='salary') return false;
-    if((+p.ts||0) < TB_BUY_SINCE) return false; const off=getOfficialApprovedAmount(p), tr=getTotalTransferred(p); return !(off>0 && tr>=off-0.5); })
-    .sort((a,b)=>(+b.ts||0)-(+a.ts||0));
-}
 function _tbBuyStat(p){ const off=getOfficialApprovedAmount(p)||0, tr=getTotalTransferred(p);
   if(tr>0.5) return '<b style="color:#047857">💸 đã chuyển '+fmtVND(tr)+' / '+fmtVND(off)+'</b>';
   return off>0 ? '<b style="color:#1d4ed8">✅ đã duyệt — chờ thủ quỹ chuyển</b>' : '<b style="color:#b45309">⏳ chờ duyệt</b>'; }
@@ -10217,7 +10213,7 @@ function openTbModal(id, kind){
     ${!x && k==='thue'?`<div id="tbl-rows"></div><button type="button" id="tbl-add" onclick="_tbLotAddRow()" style="margin:0 0 6px;padding:7px 12px;border:1.5px dashed #0e7490;background:#ecfeff;color:#0e7490;border-radius:9px;font-weight:800;font-size:12.5px;cursor:pointer">➕ Thêm món thuê cùng bên này (1 hợp đồng, cọc chung)</button>
       <div style="font-size:11px;color:var(--text-sub);margin-bottom:10px;line-height:1.45">Thuê nhiều món của cùng bên cho thuê thì thêm ở đây → thành <b>lô thuê</b>: cọc chung (ghi ở món đầu, hoàn khi trả hết lô), tiền thuê kỳ nhập 1 lần cho cả lô ra 1 phiếu. Đơn giá thuê tính cho <b>1 đơn vị</b>.</div>`:''}
     <div class="form-group"><label class="form-label">Người phụ trách</label><input id="tb-keeper" class="form-input" value="${esc(v('keeper'))}" list="tb-people"><datalist id="tb-people">${_tbPeople().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
-    ${k!=='thue'?`<div class="form-group"><label class="form-label">Giá trị</label><input id="tb-value" class="form-input" type="text" inputmode="numeric" value="${x&&x.value?fmt(x.value):''}" oninput="fmtAmountInput(this)" placeholder="Máy, TB cũ: kế toán / GĐ / CT nhập"></div>`:''}
+    ${k!=='thue'?`<div class="form-group"><label class="form-label">Giá trị</label><input id="tb-value" class="form-input" type="text" inputmode="numeric" value="${x&&x.value?fmt(x.value):''}" oninput="fmtAmountInput(this)" placeholder="Máy, TB cũ: kế toán / GĐ / CT nhập"${x&&x.buy?' disabled':''}>${x&&x.buy?'<div style="font-size:11.5px;color:var(--text-sub);margin-top:3px">Máy mua theo phiếu — giá trị tự tính theo số GĐ duyệt trên phiếu mua</div>':''}</div>`:''}
  ${x && !_isApprover() ? '' : `<div class="form-group"><label class="form-label">Tình trạng</label><select id="tb-cond" class="form-input form-select">${Object.keys(TB_COND).map(c=>`<option value="${c}"${c===v('cond','run')?' selected':''}>${TB_COND[c]}</option>`).join('')}</select></div>`}
     <div class="form-group"><label class="form-label">Ghi chú</label><textarea id="tb-note" class="form-input" rows="2">${esc(v('note'))}</textarea></div>
     <button type="button" id="tb-save" onclick="saveTb(${x?`'${sid(id)}'`:'null'}, '${ejs(k)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:var(--blue);color:#fff;font-weight:800;font-size:14px;cursor:pointer">${x && !_isApprover() ? '📨 Gửi đề nghị sửa (GĐ / CT duyệt)' : 'Lưu'}</button>`);
@@ -10246,7 +10242,7 @@ async function saveTb(id, kind){
     if(!(old && (old.depId || old.depPid))){ const tOld = (g('tb-thuetype')||{}).value==='cu'; if(tOld) rec.thueOld=true; else delete rec.thueOld;   // v115: loại thuê
       // v116 (D 03/12): KHÔNG chọn TK nữa. Thuê mới → phiếu đề xuất cọc (Ký quỹ) — duyệt, thủ quỹ chuyển mới trừ TK + vào Ký quỹ. Thuê cũ → vào thẳng Ký quỹ (không trừ tiền).
       const d=amtVal(g('tb-dep').value||''); if(d>0){ rec.depAmount=d; rec.depOld=tOld; delete rec.depAcct; if(!(old && +old.depAmount>0)) depNew=d; } else { delete rec.depAmount; delete rec.depAcct; delete rec.depOld; } } }
-  if(rec.kind!=='thue'){ const val=amtVal((g('tb-value')||{}).value||''); if(val>0) rec.value=val; else delete rec.value; }
+  if(rec.kind!=='thue' && !(old && old.buy)){ const val=amtVal((g('tb-value')||{}).value||''); if(val>0) rec.value=val; else delete rec.value; }   // v145: máy mua theo phiếu — giá trị theo số duyệt
   if(!old){ rec.loc=g('tb-loc').value||'__kho'; rec.status='active'; rec.src='nhap'; rec.by=(currentUser&&currentUser.uid)||''; rec.byName=getCurrentUserName()||''; rec.ts=Date.now(); }
   const lotRows=[];   // v142: các món thuê thêm cùng hợp đồng
   if(!old && rec.kind==='thue'){ for(const r of [...document.querySelectorAll('#tbl-rows .tbl-row')]){ const i=r.dataset.i, nm=String((g('tbl-n-'+i)||{}).value||'').trim().slice(0,200); if(!nm) continue;
@@ -10387,7 +10383,7 @@ function _tbRepLast(tbId){ let best=null; (proposals||[]).forEach(p=>{ if(p && p
 function _tbRepHtml(x){ const p=_tbRepLast(x.id); if(!p){ const r=(tbRep||{})[x.id]; return (r && TB_REP_LBL[r.st]) ? `<div style="font-size:12px;margin-top:3px;font-weight:700;color:#1d4ed8">${TB_REP_LBL[r.st]}</div>` : ''; } const st=_tbRepSt(p);
   const col = st==='chuyen'?'#047857':st==='duyet'||st==='motphan'?'#1d4ed8':st==='tuchoi'?'#b91c1c':'#b45309';
   return `<div style="font-size:12px;margin-top:3px;font-weight:700;color:${col}">${TB_REP_LBL[st]||''} <a href="#" onclick="jumpToProposal('${sid(p.id)}');return false" style="font-weight:600;font-size:11.5px">xem phiếu</a></div>`; }
-function _tbRepSyncSoon(){ clearTimeout(_tbRepT); _tbRepT=setTimeout(()=>{ try{ _tbRepSync(); }catch(e){} }, 2500); }
+function _tbRepSyncSoon(){ clearTimeout(_tbRepT); _tbRepT=setTimeout(()=>{ try{ _tbRepSync(); }catch(e){} }, 2500); try{ _tbBuySyncSoon(); }catch(e){} }   // v145: + giá trị máy mua theo số duyệt
 async function _tbRepSync(){   // máy kế toán / thủ quỹ / GĐ / CT ghi trạng thái (không có tiền) sang pva379/tb/rep để app TC CT đọc
   if(!(_tbWriter() || currentRole==='thuquy') || !_tbLoaded || !_tbRepLoaded || !_proposalsLoaded) return; if(typeof _viewAs!=='undefined' && _viewAs) return;
   const up={}; Object.keys(tbItems||{}).forEach(id=>{ const p=_tbRepLast(id), cur=(tbRep||{})[id];
@@ -10412,65 +10408,107 @@ function createProposalFromTb(id){
 // ══ v73: MÁY, TB MUA MỚI — phiếu loại "Máy, TB mua mới" (thietbi) đã chuyển đủ, lập từ 29/11/2026 → chờ kế toán xác nhận thành máy, TB công ty
 const TB_BUY_SINCE = new Date('2026-11-29T00:00:00+07:00').getTime();
 let tbSkip = {};
-function _tbBuyPending(){
+// ══ v145 (D 09/12): NHẬN HÀNG — GĐ / CT bấm "📦 Đã nhận hàng" ngay khi hàng về (phiếu duyệt / chuyển đến đâu cũng được; đã nhận thì không từ chối / xoá phiếu được nữa)
+//  → máy vào thiết bị, giữ buy {pid, ub = giá mua / 1 đơn vị, t0 = giá mua cả phiếu lúc nhận}. Giá trị máy = phần của nó trong SỐ GĐ ĐÃ DUYỆT (ub·SL·duyệt/t0),
+//  duyệt thêm đến đâu giá trị tăng đến đó (máy kế toán / GĐ / CT tự ghi lại value — _tbBuySync). Còn nợ người bán = giá mua − đã chuyển → cột Nợ treo, tính vào Tổng chi phí công trình.
+function _tbBuyT(p){ if(!p) return 0; if(p.settled && +p.settled.amt>0) return +p.settled.amt; if(remainClosed(p)) return getOfficialApprovedAmount(p)||0; return typeof p.amount==='number' ? p.amount : amtVal(p.amount); }
+function _tbBuyIsP(p){ return !!(p && p.costType==='thietbi' && p.kind!=='kh' && p.kind!=='salary' && (+p.ts||0) >= TB_BUY_SINCE); }
+function _tbBuyLinked(){ const S=new Set(); _tbList().forEach(x=>{ const m=/^p_(.+)_\d+$/.exec(x.srcId||''); if(m) S.add(m[1]); if(x.buy && x.buy.pid) S.add(String(x.buy.pid)); }); return S; }
+function _tbBuyRecv(pid){ return _tbList().filter(x=>(x.buy && x.buy.pid===pid) || (x.srcId||'').indexOf('p_'+pid+'_')===0); }
+function _tbBuyRecvKey(p){ return 'tb'+(_tbLoaded?1:0)+'.'+_tbBuyRecv(p.id).length+'.'+((tbSkip||{})[p.id]?1:0); }   // thẻ phiếu vẽ lại khi danh sách máy về / nhận hàng
+let _tbBuySig=null, _tbBuyRT=null;
+function _tbBuyRerender(){ const sig=[..._tbBuyLinked()].sort().join(',')+'|'+Object.keys(tbSkip||{}).length; if(sig===_tbBuySig) return; _tbBuySig=sig;
+  clearTimeout(_tbBuyRT); _tbBuyRT=setTimeout(()=>{ try{ renderAll(); }catch(e){} }, 400); }
+function _tbBuyPending(){   // phiếu mua máy, TB chưa nhận hàng (mọi trạng thái trừ bị từ chối)
   if(!_tbLoaded) return [];
-  const linked=new Set(); _tbList().forEach(x=>{ const m=/^p_(.+)_\d+$/.exec(x.srcId||''); if(m) linked.add(m[1]); });
-  return (proposals||[]).filter(p=>{ if(!p || p.costType!=='thietbi' || p.status==='rejected' || p.kind==='kh' || p.kind==='salary') return false;
-    if((+p.ts||0) < TB_BUY_SINCE || linked.has(String(p.id)) || (tbSkip||{})[p.id]) return false;
-    const off=getOfficialApprovedAmount(p), tr=getTotalTransferred(p); return off>0 && tr>=off-0.5; });
+  const linked=_tbBuyLinked();
+  return (proposals||[]).filter(p=>_tbBuyIsP(p) && p.status!=='rejected' && !linked.has(String(p.id)) && !(tbSkip||{})[p.id]).sort((a,b)=>(+b.ts||0)-(+a.ts||0));
+}
+function _tbBuyFull(p){ const off=getOfficialApprovedAmount(p), tr=getTotalTransferred(p); return off>0 && tr>=off-0.5; }
+function _tbBuyVal(x){ const b=x&&x.buy; if(!b || !(+b.t0>0)) return +((x&&x.value)||0); const p=(proposals||[]).find(y=>y && y.id===b.pid);
+  if(!p || p.status==='rejected') return 0; const q=+x.qty>0 ? +x.qty : 1; return Math.max(0, Math.round((+b.ub||0)*q*(getOfficialApprovedAmount(p)||0)/(+b.t0))); }
+function _tbBuyLine(x){ const b=x.buy, p=(proposals||[]).find(y=>y && y.id===b.pid);
+  if(!p || p.status==='rejected') return '<div style="font-size:11.5px;color:#b91c1c;margin-top:2px">⚠️ Phiếu mua không còn (đã xoá / bị từ chối) — giá trị máy tính 0</div>';
+  const q=+x.qty>0 ? +x.qty : 1, fr=(+b.t0>0) ? (+b.ub||0)*q/(+b.t0) : 0, T=_tbBuyT(p), off=getOfficialApprovedAmount(p)||0, tr=getTotalTransferred(p), d=Math.max(0, T-tr);
+  return `<div style="font-size:11.5px;color:var(--text-sub);margin-top:2px;line-height:1.45">🛒 Theo phiếu mua: giá mua <b>${fmtVND(T*fr)}</b> · GĐ đã duyệt <b>${fmtVND(off*fr)}</b> · đã trả ${fmtVND(tr*fr)}${d*fr>0.5?` · <b style="color:#4338ca">còn nợ người bán ${fmtVND(d*fr)}</b>`:''} <span onclick="event.stopPropagation();_ddOpenPid('${sid(p.id)}')" style="color:#7c3aed;font-weight:700;cursor:pointer">📄 phiếu</span></div>`; }
+// nợ người bán của phiếu mua đã nhận hàng: giá mua − đã chuyển, theo công trình của phiếu (như chi phí của phiếu)
+function _tbBuyDebtList(){ const linked=_tbBuyLinked(); return (proposals||[]).filter(p=>p && p.costType==='thietbi' && p.status!=='rejected' && linked.has(String(p.id)))
+  .map(p=>({p, d:Math.max(0, _tbBuyT(p)-getTotalTransferred(p))})).filter(r=>r.d>0.5); }
+function _tbBuyDebtBySite(){ const M={}; if(!_tbLoaded) return M; _tbBuyDebtList().forEach(r=>{ const k=r.p.site||''; M[k]=(M[k]||0)+r.d; }); return M; }
+let _tbBuyT1=null;
+function _tbBuySyncSoon(){ clearTimeout(_tbBuyT1); _tbBuyT1=setTimeout(()=>{ try{ _tbBuySync(); }catch(e){} }, 2600); }
+async function _tbBuySync(){   // máy kế toán / GĐ / CT ghi lại giá trị máy mua theo số đã duyệt
+  if(!_tbWriter() || !_tbLoaded || !_proposalsLoaded) return; if(typeof _viewAs!=='undefined' && _viewAs) return;
+  const up={}; _tbList().forEach(x=>{ if(!x.buy || x.status==='closed') return; const v=_tbBuyVal(x), cur=+x.value||0; if(Math.abs(v-cur)>0.5) up['pva379/tb/items/'+x.id+'/value']= v>0 ? v : null; });
+  if(Object.keys(up).length){ try{ await db.ref().update(up); }catch(e){ console.warn('tb buy value', e.code||e.message); } } }
+// nút trên thẻ phiếu đề xuất
+function _tbRecvHtml(p){
+  if(!_tbBuyIsP(p) || p.status==='rejected' || typeof _tbLoaded==='undefined' || !_tbLoaded) return '';
+  const R=_tbBuyRecv(p.id);
+  if(R.length) return `<div style="margin-top:5px;font-size:12px;color:#047857;font-weight:700">📦 Đã nhận hàng vào Thiết bị (${R.length} dòng)</div>`;
+  if((tbSkip||{})[p.id] || !_isApprover()) return '';
+  return `<button onclick="event.stopPropagation();openTbBuy('${sid(p.id)}')" style="margin-top:6px;padding:6px 11px;font-size:12.5px;font-weight:800;border-radius:9px;cursor:pointer;background:#0e7490;color:#fff;border:none">📦 Đã nhận hàng → vào thiết bị</button>`;
 }
 function renderTbBuyBox(){
-  const L=_tbWriter() ? _tbBuyPending() : [];
   _navBadgeSoon();   // v112: số trên ô Thiết bị tính ở updateNavBadges (_todoTb)
-  const O=(_tbWriter() || _cashCanSee()) ? _tbBuyOpen() : [];   // v137: phiếu mua đang chờ duyệt / chờ chuyển
-  const openBox = O.length ? `<details class="card" style="border-left:4px solid #7c3aed;margin-bottom:10px"${O.length<=3?' open':''}><summary style="cursor:pointer;padding:10px 12px;font-size:13px;font-weight:800;color:#6d28d9">🛒 ${O.length} phiếu đề xuất mua máy, TB đang chờ duyệt / chuyển tiền</summary><div style="padding:0 12px 10px">
-    ${O.map(p=>`<div onclick="_ddOpenPid('${sid(p.id)}')" style="cursor:pointer;border-top:1px dashed #e9d5ff;padding:6px 0;font-size:12.5px;line-height:1.45"><b>${esc(p.desc||'')}</b> · ${fmtVND(getOfficialApprovedAmount(p)||amtVal(p.amount))}<br><span style="color:var(--text-sub)">${esc(p.site||'Chung công ty')}${p.payee?' · '+esc(p.payee):''} · ${esc(p.person||'')}</span> · ${_tbBuyStat(p)} <span style="color:#7c3aed;font-weight:700">📄 mở phiếu</span></div>`).join('')}</div></details>` : '';
-  if(!L.length) return openBox;
-  return openBox + `<div class="card" style="border-left:4px solid #0e7490;margin-bottom:10px"><div class="card-body" style="padding:10px 12px"><div style="font-size:13px;font-weight:800;color:#0e7490">🛒 ${L.length} phiếu mua máy, TB mới đã chi xong — kế toán xác nhận vào thiết bị</div>
-    ${L.map(p=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:6px;font-size:12.5px;flex-wrap:wrap"><span style="min-width:0;flex:1 1 180px">${esc(p.desc||'')} · ${esc(p.site||'Chung')} · <b>${fmtVND(getTotalTransferred(p))}</b></span>
-      <span style="display:flex;gap:5px"><button onclick="openTbBuy('${sid(p.id)}')" style="padding:5px 10px;font-size:12px;font-weight:700;border-radius:8px;cursor:pointer;background:#0e7490;color:#fff;border:none;white-space:nowrap">✅ Xác nhận</button><button onclick="skipTbBuy('${sid(p.id)}')" title="Phiếu này không phải mua máy, thiết bị" style="padding:5px 9px;font-size:12px;border-radius:8px;cursor:pointer;background:#f1f5f9;border:none;white-space:nowrap">Bỏ qua</button></span></div>`).join('')}</div></div>`;
+  if(!(_tbWriter() || _cashCanSee())) return '';
+  const L=_tbBuyPending(); if(!L.length) return '';
+  const A=_isApprover(), W=_tbWriter();
+  return `<details class="card" style="border-left:4px solid #0e7490;margin-bottom:10px"${L.length<=3?' open':''}><summary style="cursor:pointer;padding:10px 12px;font-size:13px;font-weight:800;color:#0e7490">🛒 ${L.length} phiếu mua máy, TB chưa nhận hàng</summary><div style="padding:0 12px 10px">
+    <div style="font-size:11.5px;color:var(--text-sub);margin-bottom:4px">Hàng về công trình thì ${A?'anh / chị':'GĐ / CT'} bấm <b>📦 Đã nhận hàng</b> — máy vào danh sách thiết bị; giá trị máy theo số GĐ đã duyệt, phần chưa trả là nợ người bán (tính vào chi phí công trình).</div>
+    ${L.map(p=>`<div style="border-top:1px dashed #a5f3fc;padding:6px 0;font-size:12.5px;line-height:1.45"><div onclick="_ddOpenPid('${sid(p.id)}')" style="cursor:pointer"><b>${esc(p.desc||'')}</b> · ${fmtVND(_tbBuyT(p))}<br><span style="color:var(--text-sub)">${esc(p.site||'Chung công ty')}${p.payee?' · '+esc(p.payee):''} · ${esc(p.person||'')}</span> · ${_tbBuyStat(p)} <span style="color:#7c3aed;font-weight:700">📄 mở phiếu</span></div>
+      <div style="display:flex;gap:5px;margin-top:4px;flex-wrap:wrap">${A?`<button onclick="openTbBuy('${sid(p.id)}')" style="padding:5px 10px;font-size:12px;font-weight:700;border-radius:8px;cursor:pointer;background:#0e7490;color:#fff;border:none;white-space:nowrap">📦 Đã nhận hàng</button>`:`<span style="font-size:11.5px;color:#b45309">chờ GĐ / CT bấm nhận hàng</span>`}${W?`<button onclick="skipTbBuy('${sid(p.id)}')" title="Phiếu này không phải mua máy, thiết bị" style="padding:5px 9px;font-size:12px;border-radius:8px;cursor:pointer;background:#f1f5f9;border:none;white-space:nowrap">Bỏ qua</button>`:''}</div></div>`).join('')}</div></details>`;
 }
 let _tbBuyRows = 0;
 function openTbBuy(pid){
-  const p=(proposals||[]).find(x=>x.id===pid); if(!p || !_tbWriter()) return;
-  const tot=getTotalTransferred(p), b=p.tbBuy||null, siteOk=n=>(Array.isArray(sites)?sites:[]).some(s=>(typeof s==='string'?s:s&&s.name)===n);
+  const p=(proposals||[]).find(x=>x.id===pid); if(!p) return;
+  if(!_isApprover()){ showToast('🔒 GĐ / CT bấm nhận hàng'); return; }
+  if(p.status==='rejected'){ showToast('Phiếu đã bị từ chối'); return; }
+  if(_tbBuyRecv(pid).length){ showToast('Phiếu này đã nhận hàng rồi'); return; }
+  const T=Math.round(_tbBuyT(p)), off=getOfficialApprovedAmount(p)||0, tr=getTotalTransferred(p), b=p.tbBuy||null, siteOk=n=>(Array.isArray(sites)?sites:[]).some(s=>(typeof s==='string'?s:s&&s.name)===n);
   const loc = b && b.loc && (TB_SPECIAL[b.loc] || siteOk(b.loc)) ? b.loc : (siteOk(p.site) ? p.site : '__kho');   // v137: phiếu lập từ Thiết bị → nơi để đã chọn
   _tbBuyRows=0;
-  _tbOverlay(_tbX('🛒 Xác nhận máy, TB mua mới') + `<div style="font-size:12.5px;line-height:1.5;margin-bottom:8px">Phiếu: <b>${esc(p.desc||'')}</b><br>${esc(p.site||'Chung công ty')} · đã chi <b>${fmtVND(tot)}</b>${p.payee?' · '+esc(p.payee):''}</div>
+  _tbOverlay(_tbX('📦 Nhận hàng — vào thiết bị') + `<div style="font-size:12.5px;line-height:1.5;margin-bottom:8px">Phiếu: <b>${esc(p.desc||'')}</b><br>${esc(p.site||'Chung công ty')}${p.payee?' · '+esc(p.payee):''}<br>Giá mua <b>${fmtVND(T)}</b> · GĐ đã duyệt <b>${fmtVND(off)}</b> · đã chuyển ${fmtVND(tr)}</div>
+    <div style="font-size:11.5px;color:#0e7490;background:#ecfeff;border-radius:8px;padding:6px 8px;margin-bottom:8px;line-height:1.45">Giá trị máy = phần của nó trong số GĐ đã duyệt (duyệt thêm đến đâu tăng đến đó). Phần chưa trả là nợ người bán, tính vào chi phí công trình. Đã nhận hàng thì phiếu không từ chối / xoá được nữa.</div>
     <div class="form-group"><label class="form-label">Để ở</label><select id="tbb-loc" class="form-input form-select">${_tbLocOpts(loc)}</select></div>
     <div id="tbb-rows"></div>
     <button type="button" onclick="_tbBuyAddRow()" style="margin:2px 0 8px;padding:7px 12px;border:1.5px dashed #0e7490;background:#ecfeff;color:#0e7490;border-radius:9px;font-weight:800;font-size:13px;cursor:pointer">➕ Thêm dòng (phiếu mua nhiều loại)</button>
-    <div id="tbb-sum" data-tot="${Math.round(tot)}" style="font-size:12px;color:var(--text-sub);margin-bottom:10px"></div>
-    <button type="button" onclick="saveTbBuy('${sid(pid)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:#0e7490;color:#fff;font-weight:800;cursor:pointer">✅ Vào thiết bị</button>`);
+    <div id="tbb-sum" data-tot="${T}" style="font-size:12px;color:var(--text-sub);margin-bottom:10px"></div>
+    <button type="button" onclick="saveTbBuy('${sid(pid)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:#0e7490;color:#fff;font-weight:800;cursor:pointer">📦 Đã nhận hàng — vào thiết bị</button>`);
   if(b && Array.isArray(b.items) && b.items.length){ const AL=_tbBuyAlloc(b), S=AL.reduce((a,x)=>a+(+x.val||0),0);
-    if(p.settled && S>0 && Math.abs(S-tot)>0.5){ let rest=Math.round(tot); AL.forEach((x,i)=>{ const v = i===AL.length-1 ? rest : Math.round(tot*(+x.val||0)/S); x.val=v; rest-=v; }); }   // v144: đã chốt số thực tế → chia số đã chi theo tỷ lệ từng món
-    AL.forEach(x=>_tbBuyAddRow(String(x.name||'').slice(0,200), b.items.length===1 ? tot : x.val, x.qty, x.unit)); }   // v141: nhiều món
-  else if(b && b.name) _tbBuyAddRow(String(b.name).slice(0,200), tot, b.qty, b.unit);   // v137: điền sẵn tên / số lượng / đơn vị
-  else _tbBuyAddRow(String(p.desc||'').replace(/^mua\s+/i,'').slice(0,200), tot);
+    if(S>0 && Math.abs(S-T)>0.5){ let rest=T; AL.forEach((x,i)=>{ const v = i===AL.length-1 ? rest : Math.round(T*(+x.val||0)/S); x.val=v; rest-=v; }); }   // v144/v145: giá mua cả phiếu khác tổng các món (chốt số / bỏ phần còn lại) → chia theo tỷ lệ
+    AL.forEach(x=>_tbBuyAddRow(String(x.name||'').slice(0,200), b.items.length===1 ? T : x.val, x.qty, x.unit)); }   // v141: nhiều món
+  else if(b && b.name) _tbBuyAddRow(String(b.name).slice(0,200), T, b.qty, b.unit);   // v137: điền sẵn tên / số lượng / đơn vị
+  else _tbBuyAddRow(String(p.desc||'').replace(/^mua\s+/i,'').slice(0,200), T);
 }
 function _tbBuyAddRow(name, val, qty, unit){
   const box=document.getElementById('tbb-rows'); if(!box) return; const i=_tbBuyRows++;
   const d=document.createElement('div'); d.className='tbb-row'; d.style.cssText='border:1px solid var(--gray-border);border-radius:9px;padding:7px;margin-bottom:6px';
   d.innerHTML=`<input class="form-input tbb-name" placeholder="Tên máy / thiết bị" value="${esc(name||'')}" style="margin:0 0 5px">
-    <div style="display:flex;gap:5px"><input class="form-input tbb-qty" type="number" inputmode="decimal" step="any" min="0" value="${+qty>0?esc(qty):'1'}" style="margin:0;flex:0 0 70px"><input class="form-input tbb-unit" list="tb-units2" value="${esc(unit||'cái')}" style="margin:0;flex:0 0 70px"><input class="form-input tbb-val" type="text" inputmode="numeric" placeholder="Giá trị" value="${val?fmt(val):''}" oninput="fmtAmountInput(this);_tbBuySum()" style="margin:0;flex:1"></div>${i?'<button type="button" onclick="this.closest(\'.tbb-row\').remove();_tbBuySum()" style="margin-top:5px;border:none;background:#fef2f2;color:#b91c1c;border-radius:7px;padding:4px 9px;cursor:pointer;font-size:12px">✕ Bỏ dòng</button>':''}<datalist id="tb-units2">${TB_UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>`;
+    <div style="display:flex;gap:5px"><input class="form-input tbb-qty" type="number" inputmode="decimal" step="any" min="0" value="${+qty>0?esc(qty):'1'}" style="margin:0;flex:0 0 70px"><input class="form-input tbb-unit" list="tb-units2" value="${esc(unit||'cái')}" style="margin:0;flex:0 0 70px"><input class="form-input tbb-val" type="text" inputmode="numeric" placeholder="Giá mua" value="${val?fmt(val):''}" oninput="fmtAmountInput(this);_tbBuySum()" style="margin:0;flex:1"></div>${i?'<button type="button" onclick="this.closest(\'.tbb-row\').remove();_tbBuySum()" style="margin-top:5px;border:none;background:#fef2f2;color:#b91c1c;border-radius:7px;padding:4px 9px;cursor:pointer;font-size:12px">✕ Bỏ dòng</button>':''}<datalist id="tb-units2">${TB_UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>`;
   box.appendChild(d); _tbBuySum();
 }
 function _tbBuySum(){ const s=[...document.querySelectorAll('#tbb-rows .tbb-val')].reduce((a,el)=>a+amtVal(el.value||''),0); const el=document.getElementById('tbb-sum'); if(!el) return; const t=+el.dataset.tot||0, d=s-t;
-  el.innerHTML='Tổng giá trị các dòng: <b>'+fmtVND(s)+'</b>'+(t? (Math.abs(d)<1 ? ' · <span style="color:#047857">khớp số đã chi</span>' : ' · <b style="color:#b91c1c">lệch '+(d>0?'+':'−')+fmtVND(Math.abs(d))+' so với số đã chi '+fmtVND(t)+'</b> — sửa giá trị từng dòng cho khớp') : ''); }
+  el.innerHTML='Tổng giá mua các dòng: <b>'+fmtVND(s)+'</b>'+(t? (Math.abs(d)<1 ? ' · <span style="color:#047857">khớp giá mua của phiếu</span>' : ' · <b style="color:#b91c1c">lệch '+(d>0?'+':'−')+fmtVND(Math.abs(d))+' so với giá mua '+fmtVND(t)+'</b> — sửa từng dòng cho khớp') : ''); }
 async function saveTbBuy(pid){
-  const p=(proposals||[]).find(x=>x.id===pid); if(!p || !_tbWriter()) return; if(_cashBusy()) return;
+  const p=(proposals||[]).find(x=>x.id===pid); if(!p || !_isApprover()) return; if(_cashBusy()) return;
+  if(p.status==='rejected'){ showToast('Phiếu đã bị từ chối'); return; } if(_tbBuyRecv(pid).length){ showToast('Phiếu này đã nhận hàng rồi'); return; }
   const loc=(document.getElementById('tbb-loc')||{}).value||'__kho', rows=[...document.querySelectorAll('#tbb-rows .tbb-row')];
-  const uid=(currentUser&&currentUser.uid)||'', nm=getCurrentUserName()||'', up={}; let n=0;
+  const uid=(currentUser&&currentUser.uid)||'', nm=getCurrentUserName()||'', up={}, L=[];
   for(const [i,r] of rows.entries()){ const name=(r.querySelector('.tbb-name').value||'').trim(); if(!name){ showToast('⚠️ Dòng '+(i+1)+': nhập tên'); return; }
     const q=parseFloat(String(r.querySelector('.tbb-qty').value||'1').replace(',','.')); if(!(q>0)){ showToast('⚠️ Dòng '+(i+1)+': số lượng'); return; }
-    const rec={ kind:'cty', name:name.slice(0,200), loc, qty:Math.round(q*1000)/1000, unit:(r.querySelector('.tbb-unit').value||'').trim().slice(0,20), status:'active', cond:'run', src:'mua', srcId:('p_'+pid+'_'+i).slice(0,80), note:('Mua theo phiếu: '+(p.desc||'')).slice(0,2000), by:uid, byName:nm, ts:Date.now()+i };
-    const v=amtVal(r.querySelector('.tbb-val').value||''); if(v>0) rec.value=v; if(!rec.unit) delete rec.unit;
-    up['pva379/tb/items/'+db.ref('pva379/tb/items').push().key]=rec; n++; }
-  if(!n) return;
-  { const el=document.getElementById('tbb-sum'), t=+(el&&el.dataset.tot)||0, sm=rows.reduce((a,r)=>a+amtVal(r.querySelector('.tbb-val').value||''),0);   // v141
-    if(t && Math.abs(sm-t)>=1 && !confirm('Tổng giá trị các dòng '+fmtVND(sm)+' LỆCH số đã chi '+fmtVND(t)+'. Vẫn lưu?')) return; }
+    const v=amtVal(r.querySelector('.tbb-val').value||''); if(!(v>0)){ showToast('⚠️ Dòng '+(i+1)+': nhập giá mua'); return; }
+    L.push({name, q:Math.round(q*1000)/1000, v, unit:(r.querySelector('.tbb-unit').value||'').trim().slice(0,20)}); }
+  if(!L.length) return;
+  const T=Math.round(_tbBuyT(p)), sm=L.reduce((a,x)=>a+x.v,0);
+  if(T && Math.abs(sm-T)>=1 && !confirm('Tổng giá mua các dòng '+fmtVND(sm)+' LỆCH giá mua của phiếu '+fmtVND(T)+'.\nGiá trị máy vẫn chia theo tỷ lệ từng dòng. Vẫn lưu?')) return;
+  const t0 = sm, off=getOfficialApprovedAmount(p)||0;   // chia theo tỷ lệ giá mua từng dòng trên tổng các dòng
+  L.forEach((x,i)=>{ const rec={ kind:'cty', name:x.name.slice(0,200), loc, qty:x.q, unit:x.unit, status:'active', cond:'run', src:'mua', srcId:('p_'+pid+'_'+i).slice(0,80), note:('Mua theo phiếu: '+(p.desc||'')).slice(0,2000),
+      buy:{ pid:String(pid).slice(0,60), ub:Math.round(x.v/x.q*10000)/10000, t0 }, by:uid, byName:nm, ts:Date.now()+i };
+    const val=Math.round(x.v*off/t0); if(val>0) rec.value=val; if(!rec.unit) delete rec.unit;
+    up['pva379/tb/items/'+db.ref('pva379/tb/items').push().key]=rec; });
   _cashBusySet(true);
-  try{ await db.ref().update(up); const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); showToast('✅ Đã đưa '+n+' dòng vào thiết bị'); }catch(e){ showToast('❌ '+(e.code||e.message||'')); }
+  try{ await db.ref().update(up); const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); showToast('📦 Đã nhận hàng — '+L.length+' dòng vào thiết bị'); try{ renderAll(); }catch(e){} }catch(e){ showToast('❌ '+(e.code||e.message||'')); }
   _cashBusySet(false);
 }
 async function skipTbBuy(pid){
@@ -13525,7 +13563,7 @@ function _todoTbKeys(){
     if(a.rej){ if(a.by===me) K.push('act:'+k+':rej'); return; }
     if(A || (KT && a.side==='cb') || (KH && a.side==='kt' && !a.ok2)) K.push('act:'+k+(a.ok2?':ok2':'')); });
   if(KT || A) Object.keys(tbReq||{}).forEach(k=>{ if(tbReq[k] && !tbReq[k].rej) K.push('req:'+k); });
-  if(KT || A){ try{ _tbBuyPending().forEach(p=>K.push('buy:'+p.id)); }catch(e){} }
+  if(A){ try{ _tbBuyPending().filter(_tbBuyFull).forEach(p=>K.push('buy:'+p.id)); }catch(e){} }   // v145: GĐ / CT — phiếu mua đã chi đủ mà chưa bấm nhận hàng
   if(A){ Object.keys(tbEditReq||{}).forEach(k=>K.push('te:'+k+':'+((tbEditReq[k]||{}).ts||''))); Object.keys(delReqs||{}).filter(k=>/^t_/.test(k)).forEach(k=>K.push('del:'+k));
     try{ _tbThuList().filter(t=>t.status==='pending').forEach(t=>K.push('thu:'+t.id+':p')); }catch(e){} }
   if(P){ try{ _tbThuList().filter(t=>t.status==='approved').forEach(t=>K.push('thu:'+t.id+':a')); _tbMoneyPending().forEach(m=>K.push('mon:'+m.x.id+':'+m.what));
@@ -15968,7 +16006,7 @@ function renderCashSummary(){
     ${_siteTableHtml()}
     ${t.chiTuVay ? row('NH giải ngân thẳng theo phiếu (không qua TK)', t.chiTuVay, {color:'#4338ca', sub:'đã tính vào "Đã chi" của công trình và vào "Còn nợ vay"; không cộng / không trừ tài khoản nào — tab Vay'}) : ''}
     ${t.chiRieng ? row('Chi riêng (thủ quỹ kê, không qua duyệt)', -t.chiRieng, {color:'#dc2626', sub:'Dũng '+fmtVND(t.chiRiengBy.dung)+' · Hiền '+fmtVND(t.chiRiengBy.hien)+(t.chiRiengBy.trang?' · Trang '+fmtVND(t.chiRiengBy.trang):'')+' — đã trừ trong "Tiền trong tài khoản"; tab Chi riêng'}) : ''}
-    ${(()=>{ try{ const D=_blDebtBySite(), tt=Object.values(D).reduce((x,y)=>x+y,0)+Object.values(_tbRentDebtBySite()).reduce((x,y)=>x+y,0); return tt>0.5 ? row('Nợ treo: bảo lãnh TT + tiền thuê máy (tham khảo)', -tt, {color:'#4338ca', sub:'KHÔNG trừ vào Còn được tiêu — phiếu trả NCC khi duyệt đã vào "Đã hứa chi"; từng công trình xem bảng Theo công trình'}) : ''; }catch(e){ return ''; } })()}
+    ${(()=>{ try{ const D=_blDebtBySite(), tt=Object.values(D).reduce((x,y)=>x+y,0)+Object.values(_tbRentDebtBySite()).reduce((x,y)=>x+y,0)+Object.values(_tbBuyDebtBySite()).reduce((x,y)=>x+y,0); return tt>0.5 ? row('Nợ treo: bảo lãnh TT + thuê máy + mua máy còn nợ (tham khảo)', -tt, {color:'#4338ca', sub:'KHÔNG trừ vào Còn được tiêu — phiếu trả NCC khi duyệt đã vào "Đã hứa chi"; từng công trình xem bảng Theo công trình'}) : ''; }catch(e){ return ''; } })()}
     ${t.cocPhaiTra>0.5 ? row('Cọc nhận phải trả lại (bên thuê máy)', t.cocPhaiTra, {color:'#9a3412', sub:'đã nằm trong "Tiền trong tài khoản" nhưng KHÔNG phải tiền của mình; trả lại bằng phiếu "Trả cọc bên thuê" — không trừ vào Còn được tiêu'}) : ''}
     ${t.noVay ? row('Còn nợ vay (gốc + lãi còn nợ)', t.noVay, {color:'#7c2d12', sub:_noVaySplitTxt()+' · gốc '+fmtVND(t.noVayGoc)+' + lãi còn nợ '+fmtVND(t.laiConNo)+' (lãi kỳ đã ghi trừ lãi đã trả) — không trừ vào Còn được tiêu; tab Vay'}) : ''}
     ${t.noVayCu ? row('Trong đó nợ tồn đọng cũ (trước sổ mới)', t.noVayCu, {color:'#9a3412', sub:'gốc '+fmtVND(t.noVayCuGoc)+' + lãi còn nợ '+fmtVND(t.laiConNoCu)+'; đã tính trong "Còn nợ vay" '+fmtVND(t.noVay)+'; tab Vay → Nợ tồn đọng cũ'}) : ''}
@@ -16017,6 +16055,7 @@ function cashBySite(){
   try{ _ktSiteAdjust(row); }catch(e){}   // v80   // v74: trả cọc bên thuê không là chi phí
   try{ const D=_blDebtBySite(); Object.keys(D).forEach(k=>{ row(k).blno = D[k]; }); }catch(e){}   // v69: nợ NCC treo (BL TT)
   try{ const R=_tbRentDebtBySite(); Object.keys(R).forEach(k=>{ row(k).blno = (row(k).blno||0) + R[k]; }); }catch(e){}   // v74: + tiền thuê máy còn nợ
+  try{ const R=_tbBuyDebtBySite(); Object.keys(R).forEach(k=>{ row(k).blno = (row(k).blno||0) + R[k]; }); }catch(e){}   // v145: + mua máy đã nhận hàng còn nợ người bán
   return M;
 }
 function _siteTableHtml(opts){
@@ -16058,6 +16097,7 @@ function _ddItems(site){
     (cashflow||[]).forEach(r=>{ if(r && r.type==='ktthu' && _inLedgerRec(r) && (+r.ts||0) > _ktLockTs(r.ktUid) && hit(KT_HOLD_KEY)) O.chi.push({d:r.date||ymdLocal(r.ts), t:r.desc||'Thủ quỹ thu lại tiền CB CT giữ', s:sl(KT_HOLD_KEY), a:-N(r.amount)}); }); }catch(e){}
   try{ _blList().forEach(b=>{ const d=_blDebt(b); if(d>0.5 && hit(b.site)) O.no.push({d:b.issueDate||'', t:'BL thanh toán '+(b.name||''), s:[b.benef, b.bank, sl(b.site)].filter(Boolean).join(' · '), a:d}); }); }catch(e){}
   try{ _tbList().forEach(x=>{ const d=_tbRentDebt(x), k=_tbIsSite(x.loc)?x.loc:''; if(d>0.5 && hit(k)) O.no.push({d:'', t:'Thuê máy: '+(x.name||''), s:[x.from, sl(k)].filter(Boolean).join(' · '), a:d}); }); }catch(e){}
+  try{ _tbBuyDebtList().forEach(r=>{ const k=r.p.site||''; if(hit(k)) O.no.push({d:ymdLocal(r.p.ts), t:'Mua máy (đã nhận hàng): '+(r.p.desc||''), s:[r.p.payee, sl(k)].filter(Boolean).join(' · '), a:r.d, pid:r.p.id}); }); }catch(e){}   // v145
   Object.keys(O).forEach(k=>O[k].sort((a,b)=>String(b.d).localeCompare(String(a.d))));
   return O;
 }
@@ -16745,6 +16785,7 @@ function _siteRows(site){
   rows.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
   try{ _blList().forEach(b=>{ const d=_blDebt(b); if(d>0.5 && hit(b.site)) rows.push([b.issueDate||'', b.site||'', 'NỢ NCC TREO (BL TT)', (b.name||'')+(b.benef?' — '+b.benef:''), b.bank||'', '', '', d]); }); }catch(e){}   // v69: cuối bảng, không cộng vào TỔNG CHI
   try{ _tbList().forEach(x=>{ const d=_tbRentDebt(x), k=_tbIsSite(x.loc)?x.loc:''; if(d>0.5 && hit(k)) rows.push(['', k, 'NỢ THUÊ MÁY TREO', x.name||'', x.from||'', '', '', d]); }); }catch(e){}   // v127: như cột Nợ treo của bảng Theo công trình
+  try{ _tbBuyDebtList().forEach(r=>{ const k=r.p.site||''; if(hit(k)) rows.push([ymdLocal(r.p.ts), k, 'NỢ MUA MÁY TREO', r.p.desc||'', r.p.payee||'', '', '', r.d]); }); }catch(e){}   // v145
   return rows;
 }
 async function exportSiteExcel(){
