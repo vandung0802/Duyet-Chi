@@ -55,6 +55,9 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v147 (D 10/12/2026) — hướng dẫn cài app trên máy tính
+D: "thêm hướng dẫn cài trên máy tính vào app". Cài đặt → khung "📲 Cài app lên điện thoại / máy tính": thêm dòng Chrome (biểu tượng ⬇ cuối thanh địa chỉ → Cài đặt, hoặc ⋮ → Truyền, lưu và chia sẻ → Cài đặt trang dưới dạng ứng dụng), Edge (⋯ → Ứng dụng → Cài đặt trang web này dưới dạng ứng dụng), ghim thanh tác vụ / lối tắt màn hình, máy dùng chung thì đăng xuất. Chỉ đổi chữ, không đổi chức năng.
+
 ## v146 (D 09/12/2026) — ô bù khi duyệt bảng kê NH: TK thiếu mới bù, số bù = số thiếu
 Lý do: 3 bảng kê ngày 09/12 (TPBank gốc + lãi 2 khế ước ≈ 1,424 tỷ; SHB phí giải toả 1.612.764) — hộp duyệt tự điền số bù = TỔNG TRÍCH dù TK còn tiền (thiết kế v120), không phải người nhập sai.
 D chốt: "Nếu TK thiếu mới cần bù, và số bù bằng đúng số thiếu. Thủ quỹ khi bấm bù có thể bấm số khác đi."
