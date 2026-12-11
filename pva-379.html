@@ -1575,10 +1575,12 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
     <div class="card-body" style="padding:0">
       <div class="report-subtabs" style="padding:0 12px 10px">
         <button class="report-subtab active" data-tab="adv" onclick="setLuongTab('adv',this)">💵 Lương</button>
-        <button class="report-subtab" data-tab="nc" onclick="setLuongTab('nc',this)">👷 Nhân công / khoán</button>
-        <button class="report-subtab" data-tab="emp" onclick="setLuongTab('emp',this)">👥 DS nhân viên</button>
-        <button class="report-subtab" data-tab="stats" onclick="setLuongTab('stats',this)">📊 TK nhóm</button>
-        <button class="report-subtab" data-tab="statsName" onclick="setLuongTab('statsName',this)">👤 TK theo tên</button>
+        <button class="report-subtab" data-tab="nc" onclick="setLuongTab('nc',this)">👷 NC / khoán</button>
+        <button class="report-subtab" id="lg-more-btn" onclick="lgMoreMenu()" style="flex:0 0 auto" title="DS nhân viên, thống kê">⋯</button>
+        <!-- v151 (D 11/12): 3 mục ít dùng vào ⋯ — nút giữ trong DOM (ẩn) cho setLuongTab / nút quay lại -->
+        <button class="report-subtab" data-tab="emp" onclick="setLuongTab('emp',this)" style="display:none">👥 DS nhân viên</button>
+        <button class="report-subtab" data-tab="stats" onclick="setLuongTab('stats',this)" style="display:none">📊 TK nhóm</button>
+        <button class="report-subtab" data-tab="statsName" onclick="setLuongTab('statsName',this)" style="display:none">👤 TK theo tên</button>
       </div>
     </div>
   </div>
@@ -1588,33 +1590,39 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
     <div id="lg-stats-bar"></div>
     <div class="card">
       <div class="card-body" style="padding:10px 12px">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px">
-          <button onclick="salaryMonthShift(-1)" style="width:38px;height:38px;border-radius:10px;border:1.5px solid var(--gray-border);background:#fff;font-size:18px;color:var(--text);cursor:pointer">‹</button>
-          <div style="text-align:center;flex:1;min-width:0">
-            <div id="sal-month-label" style="font-size:15px;font-weight:800;color:var(--text)">Tháng —</div>
-            <div id="sal-month-sub" style="font-size:11px;color:var(--text-sub)">&nbsp;</div>
+        <!-- v151 (D 11/12): tháng gọn 1 bên + ⋯ (Thẻ / Bảng, sắp xếp, tìm, lọc nhóm / tên, nhập Excel) -->
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
+          <button onclick="salaryMonthShift(-1)" style="width:34px;height:36px;border-radius:10px;border:1.5px solid var(--gray-border);background:#fff;font-size:18px;color:var(--text);cursor:pointer;flex:0 0 auto">‹</button>
+          <div style="flex:0 1 auto;min-width:0;text-align:center;padding:0 4px">
+            <div id="sal-month-label" style="font-size:15px;font-weight:800;color:var(--text);white-space:nowrap">Tháng —</div>
+            <div id="sal-month-sub" style="font-size:10.5px;color:var(--text-sub)">&nbsp;</div>
           </div>
-          <button onclick="salaryMonthShift(1)" style="width:38px;height:38px;border-radius:10px;border:1.5px solid var(--gray-border);background:#fff;font-size:18px;color:var(--text);cursor:pointer">›</button>
+          <button onclick="salaryMonthShift(1)" style="width:34px;height:36px;border-radius:10px;border:1.5px solid var(--gray-border);background:#fff;font-size:18px;color:var(--text);cursor:pointer;flex:0 0 auto">›</button>
+          <div style="flex:1"></div>
+          <button id="sal-opt-btn" onclick="optPanelToggle('sal')" title="Thẻ / Bảng, sắp xếp, tìm kiếm, lọc, nhập Excel" style="padding:0 12px;height:36px;border-radius:10px;border:1.5px solid var(--gray-border);background:#fff;font-size:18px;font-weight:900;color:var(--text);cursor:pointer;flex:0 0 auto">⋯</button>
         </div>
-        <!-- v141: bộ lọc 2 ô Người + Nhóm (giống tab P.KH) thay ô gõ tìm tên -->
-        <div style="display:flex;gap:6px;margin-bottom:8px">
-          <select id="sal-filter-person" onchange="renderSalaryAdvances()" style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;font-weight:600;color:var(--text);background:#fff">
-            <option value="">👤 Tất cả người</option>
-          </select>
-          <select id="sal-filter-group" onchange="renderSalaryAdvances()" style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;font-weight:600;color:var(--text);background:#fff">
-            <option value="">🏗 Tất cả nhóm</option>
-          </select>
+        <div id="sal-opt-panel" style="display:none;border:1.5px solid var(--gray-border);border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc">
+          <div style="display:flex;gap:6px;margin-bottom:6px;align-items:center">
+            <button id="sal-view-card" onclick="salSetView('card')">🗂 Thẻ</button>
+            <button id="sal-view-table" onclick="salSetView('table')">📊 Bảng</button>
+            <select id="sal-adv-sort" onchange="renderSalaryAdvances()" style="flex:1;min-width:0;padding:7px 8px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:12px;font-weight:600;color:var(--text);background:#fff">
+              <option value="time">⏱ Mới nhất trên cùng</option>
+              <option value="name">🔤 Tên A→Z</option>
+            </select>
+          </div>
+          <input id="sal-search" type="text" autocomplete="off" placeholder="🔍 Tìm tên, nội dung..." oninput="renderSalaryAdvances()" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;margin-bottom:6px">
+          <div style="display:flex;gap:6px;margin-bottom:6px">
+            <select id="sal-filter-group" onchange="renderSalaryAdvances()" style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;font-weight:600;color:var(--text);background:#fff">
+              <option value="">🏗 Tất cả nhóm</option>
+            </select>
+            <select id="sal-filter-person" onchange="renderSalaryAdvances()" style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;font-weight:600;color:var(--text);background:#fff">
+              <option value="">👤 Tất cả người</option>
+            </select>
+          </div>
+          <button class="btn-sm" id="sal-xl-btn" onclick="openLuongExcelPick()" style="width:100%;margin:0;background:#0f766e;color:#fff;border:none;font-weight:800">📥 Nhập nhiều từ Excel</button>
         </div>
-        <div style="display:flex;gap:6px;margin-bottom:10px">
-          <select id="sal-adv-sort" onchange="renderSalaryAdvances()" style="flex:1;padding:7px 8px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:12px;font-weight:600;color:var(--text);background:#fff">
-            <option value="time">⏱ Mới nhất trên cùng</option>
-            <option value="name">🔤 Tên A→Z</option>
-          </select>
-          <button id="sal-view-card" onclick="salSetView('card')" style="padding:7px 14px;font-size:12px;font-weight:700;border-radius:16px;border:none;background:var(--blue);color:#fff;cursor:pointer">🗂 Thẻ</button>
-          <button id="sal-view-table" onclick="salSetView('table')" style="padding:7px 14px;font-size:12px;font-weight:700;border-radius:16px;border:1.5px solid var(--gray-border);background:#fff;color:var(--text-sub);cursor:pointer">📊 Bảng</button>
-        </div>
+        <div id="sal-filter-chips"></div>
         <button class="btn-sm btn-primary-full" id="sal-add-btn" onclick="openAdvModal()">➕ Đề xuất Lương</button>
-        <button class="btn-sm" id="sal-xl-btn" onclick="openLuongExcelPick()" style="margin-left:6px;background:#0f766e;color:#fff;border:none;font-weight:800">📥 Nhập nhiều từ Excel</button>
         <input id="luong-excel-file" type="file" accept=".xlsx,.xls" style="display:none" onchange="onLuongExcelFile(event)">
       </div>
     </div>
@@ -1973,17 +1981,24 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
   <!-- Tab con: danh sách đề xuất -->
   <div id="kh-tab-list">
     <div id="kh-stats-bar"></div>
-    <button class="btn-sm btn-primary-full" id="kh-new-btn" onclick="openKhModal()" style="margin-bottom:8px">➕ Đề xuất chi phí Kế hoạch</button>
-    <!-- v126: lọc theo NGƯỜI + CÔNG TRÌNH; v109: thêm nút nhỏ 📊 sang thống kê tháng -->
-    <div style="display:flex;gap:6px;margin-bottom:8px">
-      <select id="kh-filter-person" onchange="renderKhList()" style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;font-weight:600;color:var(--text);background:#fff">
-        <option value="">👤 Tất cả người</option>
-      </select>
-      <select id="kh-filter-site" onchange="renderKhList()" style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;font-weight:600;color:var(--text);background:#fff">
-        <option value="">🏗 Tất cả CT</option>
-      </select>
-      <button id="kh-stats-btn" onclick="setKhTab('stats')" title="Thống kê theo tháng" style="flex:0 0 auto;padding:0 10px;border-radius:8px;border:1.5px solid var(--gray-border);background:#fff;font-size:15px;cursor:pointer">📊</button>
+    <!-- v151 (D 11/12): gọn như tab Lương — nút ➕ + ⋯ (tìm, lọc người / công trình, thống kê tháng) -->
+    <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center">
+      <button class="btn-sm btn-primary-full" id="kh-new-btn" onclick="openKhModal()" style="flex:1;margin:0">➕ Đề xuất chi phí Kế hoạch</button>
+      <button id="kh-opt-btn" onclick="optPanelToggle('kh')" title="Tìm kiếm, lọc, thống kê tháng" style="padding:0 12px;height:36px;border-radius:10px;border:1.5px solid var(--gray-border);background:#fff;font-size:18px;font-weight:900;color:var(--text);cursor:pointer;flex:0 0 auto">⋯</button>
     </div>
+    <div id="kh-opt-panel" style="display:none;border:1.5px solid var(--gray-border);border-radius:10px;padding:8px;margin-bottom:8px;background:#f8fafc">
+      <input id="kh-search" type="text" autocomplete="off" placeholder="🔍 Tìm nội dung, người, đơn vị nhận..." oninput="renderKhList()" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;margin-bottom:6px">
+      <div style="display:flex;gap:6px;margin-bottom:6px">
+        <select id="kh-filter-site" onchange="renderKhList()" style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;font-weight:600;color:var(--text);background:#fff">
+          <option value="">🏗 Tất cả CT</option>
+        </select>
+        <select id="kh-filter-person" onchange="renderKhList()" style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1.5px solid var(--gray-border);font-size:13px;font-weight:600;color:var(--text);background:#fff">
+          <option value="">👤 Tất cả người</option>
+        </select>
+      </div>
+      <button id="kh-stats-btn" onclick="setKhTab('stats')" style="width:100%;padding:8px;border-radius:8px;border:1.5px solid var(--gray-border);background:#fff;font-size:13px;font-weight:700;color:var(--blue-dark);cursor:pointer">📊 Thống kê theo tháng</button>
+    </div>
+    <div id="kh-filter-chips"></div>
     <div id="kh-list"></div>
   </div>
 
@@ -2162,7 +2177,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261211-v150';
+const APP_VERSION = '20261211-v151';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -4499,7 +4514,7 @@ function showPage(pg, btn){
     if(activePlanTab==='list') renderPlans(); else if(activePlanTab==='rotate') renderAssets(); else renderPlanStats();   // v62
   }
   if(pg==='luong'){
-    const activeLuongTab = document.querySelector('#page-luong .report-subtab.active')?.dataset.tab || 'adv';
+    const activeLuongTab = document.querySelector('#page-luong .report-subtab.active[data-tab]')?.dataset.tab || 'adv';
     renderLuongActive(activeLuongTab);
   }
   if(pg==='kh'){ try{ renderKhActive(); }catch(e){} } // v125
@@ -9054,7 +9069,7 @@ function _navObserve(){
   [..._navModalSet].forEach(el=>{ if(!now.has(el)){ _navModalSet.delete(el); const e=_navStack.find(x=>x.kind==='modal' && x.el===el && !x.dead); if(e){ e.dead=true; if(!_navRestoring) _navFlushDead(); } } });
 }
 function _navWrap(name, before){ const f=window[name]; if(typeof f!=='function' || f._navWrapped) return; const w=function(...a){ let e=null; if(_navReady && !_navRestoring){ try{ e=before.apply(this,a); }catch(_){} } const r=f.apply(this,a); if(e) _navPush(e); return r; }; w._navWrapped=true; window[name]=w; }
-function _navTabWrap(fn, page){ _navWrap(fn, (tab)=>{ const act=document.querySelector('#page-'+page+' .report-subtab.active'); const prev=act && act.dataset.tab; if(!prev || prev===tab) return null; return {kind:'nav', undo:()=>{ const b=document.querySelector('#page-'+page+' .report-subtab[data-tab="'+prev+'"]'); window[fn](prev, b); }}; }); }
+function _navTabWrap(fn, page){ _navWrap(fn, (tab)=>{ const act=document.querySelector('#page-'+page+' .report-subtab.active[data-tab]'); const prev=act && act.dataset.tab; if(!prev || prev===tab) return null; return {kind:'nav', undo:()=>{ const b=document.querySelector('#page-'+page+' .report-subtab[data-tab="'+prev+'"]'); window[fn](prev, b); }}; }); }
 function _navInit(){
   if(window._navInited) return; window._navInited=true;
   const b=document.createElement('button'); b.id='nav-back'; b.type='button'; b.title='Quay lại'; b.textContent='←'; b.onclick=navBack;
@@ -13480,6 +13495,9 @@ function renderKhList(){
   let items=all;
   if(fP) items=items.filter(p=>(p.person||'')===fP);
   if(fS) items=items.filter(p=>(p.site||'Chi phí chung')===fS);
+  { const _q=_optFold((document.getElementById('kh-search')||{}).value);   // v151: ô tìm
+    if(_q) items=items.filter(p=>_optFold([p.person,p.desc,p.note,p.site,p.payee].join(' ')).indexOf(_q)>=0);
+    _optChips('kh', [_q?{id:'kh-search',label:'🔍 '+(document.getElementById('kh-search')||{}).value}:null, fS?{id:'kh-filter-site',label:'🏗 '+fS}:null, fP?{id:'kh-filter-person',label:'👤 '+fP}:null].filter(Boolean), 'renderKhList'); }
   if(_khStatFilter && _khStatFilter!=='all') items=items.filter(p=>_expenseMatch(p,_khStatFilter)); // v140: lọc theo ô thống kê
   // Phiếu vừa bị giục nổi lên đầu (giống Danh sách chi)
   items.sort((a,b)=> Math.max(b.ts||0,b.lastRemindAt||0) - Math.max(a.ts||0,a.lastRemindAt||0));
@@ -14671,11 +14689,27 @@ function setLuongTab(tab, btn){
   document.getElementById('luong-tab-emp').style.display        = tab==='emp'       ? 'block':'none';
   document.getElementById('luong-tab-stats').style.display      = tab==='stats'     ? 'block':'none';
   document.getElementById('luong-tab-stats-name').style.display = tab==='statsName' ? 'block':'none';
+  { const mb=document.getElementById('lg-more-btn'), L={emp:'👥 DS nhân viên', stats:'📊 TK nhóm', statsName:'👤 TK theo tên'}; if(mb){ mb.textContent = L[tab] ? '⋯ '+L[tab] : '⋯'; mb.classList.toggle('active', !!L[tab]); } }   // v151
   renderLuongActive(tab);
+}
+// v151 (D 11/12): ⋯ hàng trên tab Lương → 3 mục ít dùng (dùng hộp menu ⋯ của thẻ phiếu)
+function lgMoreMenu(){
+  const cur=document.querySelector('#page-luong .report-subtab.active[data-tab]'), t=cur&&cur.dataset.tab;
+  const mk=(tab,lbl)=>`<button class="card-menu-item" onclick="closeCardMenu();setLuongTab('${tab}')"${t===tab?' style="font-weight:900;color:var(--blue)"':''}>${lbl}${t===tab?' ✓':''}</button>`;
+  document.getElementById('card-menu-items').innerHTML = mk('emp','👥 DS nhân viên') + mk('stats','📊 TK nhóm') + mk('statsName','👤 TK theo tên');
+  document.getElementById('card-menu-title').textContent='Lương và NC';
+  document.getElementById('card-menu-overlay').style.display='flex';
+}
+// v151: khung tuỳ chọn ⋯ (sal = tab Lương, kh = tab P.KH) + dòng chip "Đang lọc"
+function optPanelToggle(k, on){ const p=document.getElementById(k+'-opt-panel'), b=document.getElementById(k+'-opt-btn'); if(!p) return; const show = on===undefined ? p.style.display==='none' : !!on; p.style.display = show ? '' : 'none'; if(b){ b.style.background = show ? 'var(--blue)' : '#fff'; b.style.color = show ? '#fff' : 'var(--text)'; } }
+function _optFold(t){ return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/\s+/g,' ').trim(); }
+function _optChips(k, list, rerender){
+  const el=document.getElementById(k+'-filter-chips'); if(!el) return;
+  el.innerHTML = list.length ? `<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><span style="font-size:11.5px;color:var(--text-sub)">Đang lọc:</span>${list.map(c=>`<button onclick="(function(){ const e=document.getElementById('${c.id}'); if(e) e.value=''; ${rerender}(); })()" style="padding:3px 9px;font-size:11.5px;font-weight:700;border-radius:14px;border:1px solid #fdba74;background:#fff7ed;color:#9a3412;cursor:pointer">${esc(c.label)} ✕</button>`).join('')}</div>` : '';
 }
 function renderLuongActive(tab){
   ensureSalaryMonth();
-  if(!tab) tab = document.querySelector('#page-luong .report-subtab.active')?.dataset.tab || 'adv';
+  if(!tab) tab = document.querySelector('#page-luong .report-subtab.active[data-tab]')?.dataset.tab || 'adv';
   if(tab==='adv' || tab==='nc') renderSalaryAdvances();
   else if(tab==='emp') renderEmployees();
   else if(tab==='statsName') renderSalaryStatsByName();
@@ -14686,8 +14720,8 @@ let salViewMode = (function(){ try{ return localStorage.getItem('pv_sal_view')==
 function _salSyncViewBtns(){
   const bc=document.getElementById('sal-view-card'), bt=document.getElementById('sal-view-table');
   if(!bc||!bt) return;
-  const on='padding:7px 14px;font-size:12px;font-weight:700;border-radius:16px;border:none;background:var(--blue);color:#fff;cursor:pointer';
-  const off='padding:7px 14px;font-size:12px;font-weight:700;border-radius:16px;border:1.5px solid var(--gray-border);background:#fff;color:var(--text-sub);cursor:pointer';
+  const on='padding:7px 12px;font-size:12px;font-weight:700;border-radius:16px;border:none;background:var(--blue);color:#fff;cursor:pointer;flex:0 0 auto';
+  const off='padding:7px 12px;font-size:12px;font-weight:700;border-radius:16px;border:1.5px solid var(--gray-border);background:#fff;color:var(--text-sub);cursor:pointer;flex:0 0 auto';
   bc.style.cssText = salViewMode==='card' ? on : off;
   bt.style.cssText = salViewMode==='table' ? on : off;
 }
@@ -15251,6 +15285,7 @@ function renderSalaryAdvances(){
   const sub=document.getElementById('sal-month-sub');
   if(sub) sub.innerHTML = items.length? `Đề xuất ${fmtTr(tDX)} · duyệt ${fmtTr(tDuyet)} · chuyển ${fmtTr(tChuyen)}` : '&nbsp;';
   if(!items.length){
+    _optChips('sal', [], 'renderSalaryAdvances');
     // v169: tháng trống (đầu tháng mới) → gợi ý nhảy về tháng gần nhất CÓ dữ liệu, khỏi giật mình "mất hết"
     let hint='';
     const prevMonths=[...new Set(proposals.filter(p=>p.kind==='salary'&&p.month&&p.month<salaryMonth&&_canSeeP(p)&&_salKindOk(p)).map(p=>p.month))].sort();
@@ -15282,6 +15317,9 @@ function renderSalaryAdvances(){
   let shown=items.slice();
   if(fPer) shown=shown.filter(p=>(p.person||'').trim()===fPer);
   if(fGrp) shown=shown.filter(p=>(p.site||'').trim()===fGrp);
+  const _q=_optFold((document.getElementById('sal-search')||{}).value);   // v151: ô tìm
+  if(_q) shown=shown.filter(p=>_optFold([p.person,p.desc,p.note,p.site,p.payee,p.position].join(' ')).indexOf(_q)>=0);
+  _optChips('sal', [_q?{id:'sal-search',label:'🔍 '+(document.getElementById('sal-search')||{}).value}:null, fGrp?{id:'sal-filter-group',label:'🏗 '+fGrp}:null, fPer?{id:'sal-filter-person',label:'👤 '+fPer}:null].filter(Boolean), 'renderSalaryAdvances');
   if(_lgStatFilter && _lgStatFilter!=='all') shown=shown.filter(p=>_expenseMatch(p,_lgStatFilter)); // v140: lọc theo ô thống kê
   const _sortMode=((document.getElementById('sal-adv-sort')||{}).value)||'time';
   if(_sortMode==='name') shown.sort((a,b)=> (a.person||'').localeCompare(b.person||'','vi') || (b.ts||0)-(a.ts||0));
