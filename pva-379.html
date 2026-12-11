@@ -474,6 +474,10 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
       <label class="form-label">Người đề xuất <span class="req">*</span></label>
       <select class="form-input form-select" id="edit-person"><option value="">— Chọn tên —</option></select>
     </div>
+    <div class="form-group" id="edit-forwho-wrap">
+      <label class="form-label">Đề xuất cho ai <span style="font-weight:400;color:var(--text-sub)">(người cần tiền ở công trường — bỏ trống nếu đề xuất cho chính mình)</span></label>
+      <input class="form-input" id="edit-forwho" type="text" list="forwho-list" autocomplete="off" maxlength="200" placeholder="VD: anh Sáu – CB KT CT Sc cầu HCM Thanh Hoá">
+    </div>
     <div class="form-group">
       <label class="form-label">Công trường <span class="req">*</span></label>
       <select class="form-input form-select" id="edit-site"><option value="">— Chọn công trường —</option></select>
@@ -786,6 +790,10 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
         </select>
         <input type="text" id="inp-person-readonly" class="form-input" readonly style="display:none;background:#f3f4f6;color:var(--text);cursor:default">
       </div>
+      <div class="form-group">
+        <label class="form-label">Đề xuất cho ai <span style="font-weight:400;color:var(--text-sub)">(người cần tiền ở công trường — bỏ trống nếu đề xuất cho chính mình)</span></label>
+        <input class="form-input" id="inp-forwho" type="text" list="forwho-list" autocomplete="off" maxlength="200" onfocus="_fillForWhoList()" placeholder="VD: anh Sáu – CB KT CT Sc cầu HCM Thanh Hoá">
+      </div>
 
       <div class="form-group">
         <label class="form-label">Công trường <span class="req">*</span></label>
@@ -806,7 +814,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
         <div id="inp-payhint" style="font-size:11px;color:var(--text-sub);margin-top:4px;line-height:1.4"></div>
         <div id="inp-payqr"></div>
     </div>
-      <datalist id="payee-list"></datalist>
+      <datalist id="payee-list"></datalist><datalist id="forwho-list"></datalist>
 
       <div class="form-group">
         <label class="form-label">Loại chi phí <span class="req">*</span></label>
@@ -2183,7 +2191,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261211-v152';
+const APP_VERSION = '20261212-v153';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -4860,7 +4868,7 @@ function renderProposals(){
   }
   const q = (_si?.value||'').trim().toLowerCase();
   let items = proposals.filter(p=>matchFilter(p,filter));
-  if(q) items = items.filter(p=>(p.desc||'').toLowerCase().includes(q)||(p.person||'').toLowerCase().includes(q)||(p.site||'').toLowerCase().includes(q)||(p.payee||'').toLowerCase().includes(q));   // v18: + đơn vị nhận
+  if(q) items = items.filter(p=>(p.desc||'').toLowerCase().includes(q)||(p.person||'').toLowerCase().includes(q)||(p.site||'').toLowerCase().includes(q)||(p.payee||'').toLowerCase().includes(q)||(p.forWho||'').toLowerCase().includes(q));   // v18: + đơn vị nhận; v153: + cho ai
   // Phiếu vừa được giục duyệt (lastRemindAt mới) nổi lên đầu cho mọi người thấy
   items.sort((a,b)=> Math.max(b.ts||0, b.lastRemindAt||0) - Math.max(a.ts||0, a.lastRemindAt||0));
   if(!items.length){
@@ -5079,6 +5087,7 @@ function _buildCard(p){
           <div class="proposal-desc">${esc(p.desc)}${taxChip(p)}${contractChip(p)}</div><!-- v81: hạng mục chuyển xuống dòng công trường -->
           <div class="proposal-meta">
             <span>👤 ${esc(p.person||'—')}</span>
+            ${p.forWho?`<span title="Đề xuất cho ai" style="color:#0f766e;font-weight:700">🙋 Cho: ${esc(p.forWho)}</span>`:''}
             ${_salPos?`<span>💼 ${esc(_salPos)}</span>`:''}
             ${p.site?`<span>📍 ${esc(p.site)}</span>`:''}
             ${p.payee?`<span title="Đơn vị / người nhận tiền">🏢 ${esc(p.payee)}</span>`:''}${p.blId&&baoLanh&&baoLanh[p.blId]?`<span title="Phiếu trả nhà cung cấp cho bảo lãnh thanh toán" style="color:#4338ca;font-weight:700"> 🛡 Trả BL: ${esc(baoLanh[p.blId].name||'')}</span>`:''}${p.tbId?`<span title="Phiếu gắn máy, thiết bị" style="color:#be123c;font-weight:700"> ${p.tbPay==='thue'?'💸 Thuê':p.tbPay==='coc'?'💸 Cọc bị giữ':p.tbPay==='tracoc'?'💸 Trả cọc':'🔧'} ${esc(((typeof tbItems!=='undefined'&&tbItems&&tbItems[p.tbId])||{}).name||'Sửa chữa máy, TB')}</span>`:''}
@@ -7057,7 +7066,8 @@ function openEditProposal(id){
 
   document.getElementById('edit-person').value = p.person||'';
   document.getElementById('edit-site').value = p.site||'';
-  { const _pe=document.getElementById('edit-payee'); if(_pe) _pe.value = p.payee||''; } try{ _fillPayeeList(); }catch(e){}   // v18
+  { const _pe=document.getElementById('edit-payee'); if(_pe) _pe.value = p.payee||''; } try{ _fillPayeeList(); }catch(e){}
+  { const _fw=document.getElementById('edit-forwho'); if(_fw) _fw.value = p.forWho||''; const _fwW=document.getElementById('edit-forwho-wrap'); if(_fwW) _fwW.style.display = p.kind==='salary' ? 'none' : ''; } try{ _fillForWhoList(); }catch(e){}   // v153   // v18
   _paySet('edit', p.payBank||'', p.payAcctNo||''); { const _m=_isMyProposal(p); ['edit-paybank','edit-payno'].forEach(i=>{ const el=document.getElementById(i); if(el) el.disabled = !_m; }); }   // v44
   document.getElementById('edit-desc').value = p.desc||'';
   {
@@ -7105,7 +7115,7 @@ function openEditProposal(id){
   // v41 (D chốt 25/09): NỘI DUNG chỉ NGƯỜI LẬP PHIẾU sửa. Dũng / H mở khung này chỉ ghi ý kiến (+ thuế).
   {
     const mine = _isMyProposal(p);
-    ['edit-person','edit-site','edit-payee','edit-desc','edit-amount','edit-note','edit-adv-person','edit-adv-position'].forEach(i=>{ const el=document.getElementById(i); if(el && !mine) el.disabled = true; });
+    ['edit-person','edit-site','edit-payee','edit-forwho','edit-desc','edit-amount','edit-note','edit-adv-person','edit-adv-position'].forEach(i=>{ const el=document.getElementById(i); if(el && !mine) el.disabled = true; });
     { const _ct=document.getElementById('edit-costtype'); if(_ct && !mine && currentRole!=='hien' && currentRole!=='dung') _ct.disabled = true; }
     { const _cc=document.getElementById('edit-contract'); if(_cc) _cc.disabled = !(mine || currentRole==='dung' || currentRole==='hien'); }   // v41: hợp đồng = người lập / D / H (Kế toán ở khung Rà soát)
     document.querySelectorAll('input[name="edit-priority"]').forEach(r=>{ r.disabled = !mine; });
@@ -7243,6 +7253,7 @@ function saveEditProposal(){
   const amountRaw = parseAmountInput(document.getElementById('edit-amount'));
   const note = document.getElementById('edit-note').value.trim();
   const payee = _payeeVal('edit-payee');   // v18
+  const forWho = p.kind==='salary' ? (p.forWho||'') : _payeeVal('edit-forwho');   // v153
   const _mineE = _isMyProposal(p), _pa = _mineE ? _payRead('edit') : {bank:p.payBank||'', no:p.payAcctNo||''};   // v44: tài khoản nhận (chỉ người lập sửa)
   if(_pa.err){ showToast('⚠️ '+_pa.err); return; }
   const _payChanged = (_pa.no||'') !== (p.payAcctNo||'') || (_pa.bank||'') !== (p.payBank||'');
@@ -7259,7 +7270,7 @@ function saveEditProposal(){
   // khoản/số tiền sau duyệt). Chặn ngay tại đây cho rõ ràng — nếu để lọt, máy chủ cũng sẽ từ chối
   // và thiết bị này bị kẹt đồng bộ. Vẫn cho sửa ý kiến/mức ưu tiên/ảnh (không thuộc phần đóng băng).
   const _frozen = !!(p.approvedD || p.approvedH || (Array.isArray(p.approvedDHistory)&&p.approvedDHistory.length) || (Array.isArray(p.approvedHHistory)&&p.approvedHHistory.length));
-  const _contentChanged = desc !== (p.desc||'') || note !== (p.note||'') || amountRaw !== (p.amount||0) || person !== (p.person||'') || site !== (p.site||'') || payee !== (p.payee||'') || _payChanged;
+  const _contentChanged = desc !== (p.desc||'') || note !== (p.note||'') || amountRaw !== (p.amount||0) || person !== (p.person||'') || site !== (p.site||'') || payee !== (p.payee||'') || forWho !== (p.forWho||'') || _payChanged;
   const _apEl = document.getElementById('edit-adv-person');
   const _apChanged = !!(_apEl && p.costType==='tamung' && (_apEl.value||'').trim() !== (p.advPerson||''));   // v62: người nhận tạm ứng cũng đóng băng sau duyệt
   if(_frozen && (_contentChanged || _apChanged)){
@@ -7278,6 +7289,7 @@ function saveEditProposal(){
     if(person !== (p.person||'')) _chg.push('người đề xuất');
     if(site !== (p.site||'')) _chg.push('công trường');
     if(payee !== (p.payee||'')) _chg.push('đơn vị nhận');
+    if(forWho !== (p.forWho||'')) _chg.push('đề xuất cho ai');
     if(_payChanged) _chg.push('tài khoản nhận '+(_payAcctText(p)||'(chưa có)')+' → '+(_pa.no ? _payBankName(_pa.bank)+' · '+_pa.no : '(bỏ)'));
     if(note !== (p.note||'')) _chg.push('ghi chú');
     { const _ap=document.getElementById('edit-adv-person'); const _ct2=document.getElementById('edit-costtype'); const _ctv=(_ct2&&!_ct2.disabled)?(_ct2.value||p.costType):p.costType; if(_ap && _ctv==='tamung'){ const v=(_ap.value||'').trim(); if(!v){ showToast('Vui lòng ghi NGƯỜI NHẬN TẠM ỨNG'); return; } if(v!==(p.advPerson||'')){ _chg.push('người nhận tạm ứng → '+v); p.advPerson = v; } const _po=((document.getElementById('edit-adv-position')||{}).value||'').trim(); if(_po!==(p.advPosition||'')){ p.advPosition=_po; _chg.push('chức vụ → '+_po); } saveAdvPerson(v, _po); } }   // v51/v53
@@ -7285,6 +7297,7 @@ function saveEditProposal(){
     p.person = person;
     p.site = site;
     p.payee = payee;
+    if(forWho) p.forWho = forWho; else delete p.forWho;   // v153
     if(_pa.no){ p.payBank = _pa.bank; p.payAcctNo = _pa.no; } else { delete p.payBank; delete p.payAcctNo; }   // v44
     p.desc = desc;
     p.amount = amountRaw;
@@ -7813,6 +7826,7 @@ function submitProposal(){
     const p={
       id: Date.now().toString(),
       desc, person, site, payee: _payeeVal('inp-payee'),   // v18: đơn vị / người nhận tiền (để lọc)
+      ...(_payeeVal('inp-forwho') ? {forWho:_payeeVal('inp-forwho')} : {}),   // v153: đề xuất thay cho ai
       ...((_pendingBlLink && baoLanh && baoLanh[_pendingBlLink]) ? {blId:_pendingBlLink} : {}),   // v69: phiếu trả NCC của bảo lãnh TT
       ...((_pendingTbLink && tbItems && tbItems[_pendingTbLink]) ? {tbId:_pendingTbLink} : {}),   // v73: phiếu sửa chữa máy, TB
       ...((_pendingTbLink && _pendingTbPay && tbItems && tbItems[_pendingTbLink]) ? {tbPay:_pendingTbPay} : {}),   // v74: trả tiền thuê / cọc bị giữ / trả cọc
@@ -7873,7 +7887,7 @@ function submitProposal(){
     document.getElementById('inp-amount').value='';
     _partToggle(false);   // v150
     document.getElementById('inp-note').value='';
-    { const _pe=document.getElementById('inp-payee'); if(_pe) _pe.value=''; } _paySet('inp','','');   // v44
+    { const _pe=document.getElementById('inp-payee'); if(_pe) _pe.value=''; } { const _fw=document.getElementById('inp-forwho'); if(_fw) _fw.value=''; } _paySet('inp','','');   // v44
     document.getElementById('inp-person').value='';
     const _ro = document.getElementById('inp-person-readonly'); if(_ro) _ro.value='';
     document.getElementById('inp-site').value = sites.length===1 ? sites[0] : '';   // v41
@@ -17001,6 +17015,10 @@ function _payeeNames(){
   (cashflow||[]).forEach(r=>{ if(_payeeKey(r.payee)) set.add(_payeeKey(r.payee)); });
   return [...set].sort((a,b)=>a.localeCompare(b,'vi'));
 }
+// v153 (D 12/12 "Trang đang đề xuất thay cho ai ở công trình nào?"): gợi ý tên cho ô "Đề xuất cho ai" — người đề xuất, người có sổ thu chi, nhân viên, tên đã dùng
+function _fillForWhoList(){ const dl=document.getElementById('forwho-list'); if(!dl) return; const S=new Set(); const add=n=>{ n=String(n||'').trim(); if(n && n.length<=200) S.add(n); };
+  try{ (persons||[]).forEach(x=>add(x&&x.name)); }catch(e){} try{ Object.values(ktDir||{}).forEach(add); }catch(e){} try{ (employees||[]).forEach(x=>add(x&&x.name)); }catch(e){} try{ (proposals||[]).forEach(x=>add(x&&x.forWho)); }catch(e){}
+  dl.innerHTML=[...S].sort((a,b)=>a.localeCompare(b,'vi')).map(n=>`<option value="${esc(n)}">`).join(''); }
 function _fillPayeeList(){ const dl=document.getElementById('payee-list'); if(!dl) return; dl.innerHTML=_payeeNames().map(n=>`<option value="${esc(n)}">`).join(''); }
 function renderReportPayee(){
   const el=document.getElementById('report-payee-content'); if(!el) return;
