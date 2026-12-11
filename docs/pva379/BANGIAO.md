@@ -55,6 +55,9 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v154 (D 12/12/2026) — đổi chữ "Đề xuất cho ai" → "Đề xuất hộ cho ai"
+- D: "Sửa lại: đề xuất hộ cho ai". Nhãn ô (form lập + hộp sửa) "Đề xuất hộ cho ai", thẻ phiếu "🙋 Hộ cho: <tên>", nhật ký sửa "đề xuất hộ cho ai". Dữ liệu `forWho` giữ nguyên.
+
 ## v153 (D 12/12/2026) — Ô "Đề xuất cho ai"
 - D hỏi (ảnh phiếu tiền nhà nghỉ của Phan Thu Trang): "Thêm cho tôi đề xuất cho ai? Trang đang đề xuất thay cho ai ở công trình nào?"
 - Phiếu đề xuất (form lập + hộp sửa) có ô **Đề xuất cho ai** `inp-forwho` / `edit-forwho` → trường `forWho` (≤ 200 ký tự, không bắt buộc; bỏ trống = đề xuất cho chính mình). Gợi ý tên `#forwho-list` (`_fillForWhoList`: người đề xuất, người có sổ thu chi `ktDir`, nhân viên, tên đã dùng). Phiếu lương không có ô này.
