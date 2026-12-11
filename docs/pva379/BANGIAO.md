@@ -55,6 +55,17 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v149 (D 11/12/2026) — GĐ "Duyệt để ngân hàng giải ngân" (GN)
+- D: khi GĐ bấm duyệt có lựa chọn duyệt GN — phần đó thủ quỹ KHÔNG bấm chuyển được (tránh nhầm); NH giải ngân được thì kế toán NH khai vay giải ngân thẳng, chọn phiếu như cũ (nhiều lần, khác NH, khác khế ước). Đề xuất không đổi, chỉ GĐ (vai `hien`) tick.
+- Dữ liệu: lần duyệt GĐ có tick → mục `approvedHHistory[i].gn = true`. `_gnApproved` = tổng các mục gn (kể cả mục huỷ số âm `gnCancel`), `_gnPaid` = tổng lần chuyển có `loanId`, `_gnLeft` = phần chờ NH giải ngân, `_quyLeft` = phần thủ quỹ còn được chuyển (= duyệt chính thức − đã chuyển − `_gnLeft`).
+- Thủ quỹ: `renderBtnTransfer` khoá "🏦 Chờ NH giải ngân", `doTransfer` / `confirmTransferAmount` / `taFillFull` / nhắc chuyển / chuông / số đỏ (`_navPendingIds`) / menu ⋯ của GĐ đều dùng `_quyLeft`.
+- Khai giải ngân thẳng (`_allocProps`, `_loanAllocRead`): chỉ phiếu có `_gnLeft`, tối đa phần đó. `bkApproveLoan`: phiếu đã duyệt GN kiểm theo `_gnLeft`; đề nghị khai trước v149 (phiếu chưa tick) vẫn duyệt được theo số cũ nhưng GĐ phải xác nhận thêm.
+- NH giải ngân thiếu: GĐ duyệt khoản vay xong (`bkApproveLoan` hoặc tự khai) → `_gnAskShort` hỏi từng phiếu còn phần GN: OK = huỷ (`_gnCancelAmt`: thêm mục −số `gn:true, gnCancel:true`, phần đó về chờ duyệt / Chờ duyệt thêm), Huỷ = giữ chờ đợt sau. NH không giải ngân gì: menu ⋯ của GĐ "↩ Huỷ duyệt GN phần chưa giải ngân" (`gnCancel`).
+- Thẻ phiếu chip "🏦 Chờ ngân hàng giải ngân" (`_gnChip`, `_cardHash` thêm `_gnLeft`); trang Đề xuất ô "🏦 Chờ giải ngân" (`data-f="gn"`, ẩn khi 0); tab Vay NH khung "🏦 Phiếu GĐ duyệt chờ giải ngân" (`_gnWaitHtml`, bấm mở phiếu); kế toán NH có số đỏ (mã `gnw:` → chip Vay). Thông báo duyệt GN gửi CT + người lập + người từng khai đề nghị NH (`_bankKtNames`), không gửi thủ quỹ.
+- Luật: mục `approvedHHistory` đã ghi khoá thêm `gn`, `gnCancel` (proposals + khProposals pva379).
+- LƯU Ý: deploy âm thầm thì máy thủ quỹ / kế toán NH còn bản cũ — trước khi "phát hành" GĐ chưa có ô tick (chỉ D thấy), không dùng GN thật.
+- Thử: smoke110 (giả lập) 16/16; smoke89 bản có tick GN chạy đủ luồng (1 mục sai cũ do tên TK đã chuẩn hoá v131); smoke89b đạt.
+
 ## v148 (D 11/12/2026) — ô "Chờ duyệt thêm" trên trang Đề xuất
 - D: "thêm 1 mục chờ duyệt thêm, để lọc các khoản mới được duyệt 1 phần chờ thêm ra riêng".
 - Thêm ô thứ 6 `data-f="remain"` (`st-remain`, `st-remain-amt`) sau ô Chờ duyệt; `renderStats` IDMAP có lại `remain`. Lọc dùng sẵn `_expenseMatch` case `remain` (`_remainOpen` + đã có số duyệt), tiền = `remainUnapproved` (phần còn chờ).
