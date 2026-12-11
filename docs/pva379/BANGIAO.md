@@ -55,6 +55,31 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v150 (D 11/12/2026) — ➕ Xin thêm (xin từng lần) + 📦 Đã lấy hàng – treo công nợ + Lương/NC có ô Chờ duyệt thêm / Chờ giải ngân
+
+**A. Xin từng lần** — `p.amount` = tổng DỰ KIẾN (không đổi, vẫn khoá theo `contentSnapshot`); các lần xin ở `p.parts[]` `{amt, ts, by(uid), byName, reason?, base?, cut?}`.
+- Form: nút "✂️ Xin trước một phần" → ô "Lần 1 xin trước" (`inp-part1`, phải < tổng), gợi ý "còn X chưa xin" (`_partHint`).
+- Thẻ: người lập có nút **➕ Xin thêm** (`partAdd`); CT / GĐ có trong ⋯. Tổng đã xin vượt dự kiến → bắt buộc lý do. Bấm ➕ → `lastRemindAt` = bây giờ (phiếu nổi lên), báo CT + GĐ.
+- Phiếu xin cả rồi mới ➕: tự thêm lần `base` = số đề xuất (phần còn lại đã bị đóng thì = số đã duyệt).
+- Hàm: `_pAsked` (tổng đã xin = trần duyệt), `_pTotal` (dự kiến = max(amount, đã xin); `partsEnd` có thì = đã xin), `_pCap` (trần; có số chốt v144 thì số chốt), `_askOpen` (có phần đang xin chờ duyệt). `remainUnapproved` dùng `_pTotal` → phiếu chưa xin hết dự kiến nằm ở "Chờ duyệt thêm"; chuông / số đỏ người duyệt chỉ khi `_askOpen`.
+- Hộp duyệt tự điền phần đã xin chưa duyệt; duyệt ít hơn được; không vượt `_pCap`.
+- "Không duyệt phần còn lại" (`rejectRemain`) trên phiếu xin từng lần: thêm lần âm `cut` (= đã xin − đã duyệt) + `partsEnd` → phiếu hoàn thành; ➕ sau đó tính tiếp.
+- 🔔 Giục chỉ nhắc (bỏ hỏi lý do "xin duyệt thêm" v96); phiếu xin từng lần chưa có phần đang xin thì Giục mở hộp ➕. Phiếu chốt số thực tế (`settled` / `settleReq`), mua máy đã nhận hàng, Lương, P.KH: không ➕.
+- Báo cáo / thống kê: số đề xuất thay bằng `_pTotal`.
+
+**B. Đã lấy hàng – treo công nợ** — `p.recv {by, name, ts}`. Người lập (⋯ nhỏ trên thẻ của mình), CT / GĐ (⋯) bấm "📦 Đã lấy hàng" khi hàng về trước tiền; bấm được cả sau duyệt tới khi trả đủ.
+- Còn nợ `_recvDebt` = (số chốt | đã đóng phần còn lại → số đã duyệt | max(dự kiến, đã duyệt)) − đã chuyển (cả NH giải ngân). Từ chối → 0.
+- Không áp cho phiếu BL (`blId`), mua máy TB (`thietbi` / `tbBuy`, v145 riêng), `tbPay`, ký quỹ, tạm ứng, trả cọc, Lương, P.KH (`_recvOk`).
+- Hiện: chip trên thẻ, ô lọc "📦 Còn nợ hàng" (`st-recv-box`, ẩn khi 0), cột Nợ treo bảng Theo công trình + chi tiết ô (`_ddItems`), dòng Nợ treo Cân đối, Excel dòng "NỢ HÀNG ĐÃ LẤY", Báo cáo → Người nhận cột "Còn nợ" (chỉ hiện khi có).
+- GĐ / CT từ chối phiếu đã lấy hàng → hỏi xác nhận. Bỏ đánh dấu: người lập khi chưa duyệt; đã duyệt chỉ CT / GĐ.
+- Sửa kèm: công thức Excel "NỢ TREO" trước chỉ cộng BL TT + thuê máy (sót "NỢ MUA MÁY TREO" của v145) → nay cộng đủ 4 loại.
+
+**C. Lương và NC / P.KH**: dải ô thống kê thêm "Chờ duyệt thêm" và "🏦 Chờ giải ngân" (ẩn khi 0). Phiếu Lương / Nhân công đã duyệt GN được từ v149 (thử lại: OK).
+
+**Luật** (`pva379/proposals/$id`): `parts/$i` (0..19) mỗi lần bất biến; lần mới do người lập / CT / GĐ với `by` = chính mình; `base` chỉ mục 0, ≤ số tiền phiếu; `cut` (số âm) chỉ CT / GĐ. `partsEnd` chỉ CT / GĐ. `recv` không sửa lại được, đặt bởi người lập / CT / GĐ (`by` = mình). Cấp phiếu: gỡ `recv` = CT / GĐ hoặc người lập khi chưa duyệt; gỡ `partsEnd` = CT / GĐ; gỡ `parts` hoặc từng mục 0..19 = chỉ Dũng.
+
+Thử (máy giả lập): `smoke111` 29/29 đúng; smoke110 (v149), smoke89b đúng; smoke109 chỉ sai dòng số phiên bản.
+
 ## v149 (D 11/12/2026) — GĐ "Duyệt để ngân hàng giải ngân" (GN)
 - D: khi GĐ bấm duyệt có lựa chọn duyệt GN — phần đó thủ quỹ KHÔNG bấm chuyển được (tránh nhầm); NH giải ngân được thì kế toán NH khai vay giải ngân thẳng, chọn phiếu như cũ (nhiều lần, khác NH, khác khế ước). Đề xuất không đổi, chỉ GĐ (vai `hien`) tick.
 - Dữ liệu: lần duyệt GĐ có tick → mục `approvedHHistory[i].gn = true`. `_gnApproved` = tổng các mục gn (kể cả mục huỷ số âm `gnCancel`), `_gnPaid` = tổng lần chuyển có `loanId`, `_gnLeft` = phần chờ NH giải ngân, `_quyLeft` = phần thủ quỹ còn được chuyển (= duyệt chính thức − đã chuyển − `_gnLeft`).
