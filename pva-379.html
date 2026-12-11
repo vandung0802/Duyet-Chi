@@ -2045,6 +2045,10 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
       <div id="kh-adv-wrap" style="display:none;margin-top:6px"><select class="form-input form-select" id="kh-inp-adv"></select>
         <div style="font-size:11px;color:#0369a1;margin-top:3px">Thủ quỹ chuyển thì tiền tự vào sổ thu chi của người này và tính <b>đã chi</b> luôn; người đó ghi khoản chi trong sổ thu chi.</div></div>
     </div>
+    <div class="form-group"><!-- v156 (D 12/12): đề xuất hộ -->
+      <label class="form-label">Đề xuất hộ cho ai <span class="req">*</span> <span style="font-weight:400;color:var(--text-sub)">(lập hộ ai thì ghi tên người đó, đề xuất cho chính mình thì ghi tên mình)</span></label>
+      <input class="form-input" id="kh-inp-forwho" type="text" list="forwho-list" autocomplete="off" maxlength="200" onfocus="_fillForWhoList()" placeholder="VD: anh Sáu – CB KT CT Sc cầu HCM Thanh Hoá">
+    </div>
     <div class="form-group">
       <label class="form-label">Công trình <span class="req">*</span></label>
       <select class="form-input form-select" id="kh-inp-site"><option value="Chi phí chung">🧾 Chi phí chung</option></select>
@@ -2191,7 +2195,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261212-v155';
+const APP_VERSION = '20261212-v156';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -7260,7 +7264,7 @@ function saveEditProposal(){
 
   if(!person){ showToast('Vui lòng chọn người đề xuất'); return; }
   if(!desc){ showToast('Vui lòng nhập nội dung'); return; }
-  if(p.kind!=='salary' && !forWho && _isKT() && _isMyProposal(p)){ showToast('Vui lòng ghi ĐỀ XUẤT HỘ CHO AI (cho chính mình thì ghi tên mình)'); try{ document.getElementById('edit-forwho').focus(); }catch(e){} return; }   // v155: kế toán sửa phiếu mình cũng phải có
+  if(p.kind!=='salary' && !forWho && _isMyProposal(p) && (_isKT() || (p.kind==='kh' && currentRole!=='dung' && currentRole!=='hien'))){ showToast('Vui lòng ghi ĐỀ XUẤT HỘ CHO AI (cho chính mình thì ghi tên mình)'); try{ document.getElementById('edit-forwho').focus(); }catch(e){} return; }   // v155: kế toán sửa phiếu mình cũng phải có
   if(!site && p.kind!=='salary' && p.kind!=='kh'){ showToast('Vui lòng chọn công trường'); return; }   // rà soát 22/11: không để mất công trình
   if(!amountRaw){ showToast('Vui lòng nhập số tiền'); return; }
   // v95: đang chọn GẤP mà chưa có lý do → mở bảng đòi lý do, chặn lưu (kiểm TRƯỚC khi ghi bất kỳ trường nào)
@@ -13547,7 +13551,7 @@ function renderKhList(){
   if(fP) items=items.filter(p=>(p.person||'')===fP);
   if(fS) items=items.filter(p=>(p.site||'Chi phí chung')===fS);
   { const _q=_optFold((document.getElementById('kh-search')||{}).value);   // v151: ô tìm
-    if(_q) items=items.filter(p=>_optFold([p.person,p.desc,p.note,p.site,p.payee].join(' ')).indexOf(_q)>=0);
+    if(_q) items=items.filter(p=>_optFold([p.person,p.desc,p.note,p.site,p.payee,p.forWho].join(' ')).indexOf(_q)>=0);   // v156: + đề xuất hộ
     _optChips('kh', [_q?{id:'kh-search',label:'🔍 '+(document.getElementById('kh-search')||{}).value}:null, fS?{id:'kh-filter-site',label:'🏗 '+fS}:null, fP?{id:'kh-filter-person',label:'👤 '+fP}:null].filter(Boolean), 'renderKhList'); }
   if(_khStatFilter && _khStatFilter!=='all') items=items.filter(p=>_expenseMatch(p,_khStatFilter)); // v140: lọc theo ô thống kê
   // Phiếu vừa bị giục nổi lên đầu (giống Danh sách chi)
@@ -13695,7 +13699,7 @@ function openKhModal(){
     const nm=typeof s==='string'?s:(s&&s.name)||'';
     return nm?`<option value="${esc(nm)}">🏗 ${esc(nm)}</option>`:'';
   }).join('');
-  document.getElementById('kh-inp-desc').value=''; { const _pe=document.getElementById('kh-inp-payee'); if(_pe) _pe.value=''; } try{ _fillPayeeList(); }catch(e){} _paySet('kh-inp','','');   // v44
+  document.getElementById('kh-inp-desc').value=''; { const _pe=document.getElementById('kh-inp-payee'); if(_pe) _pe.value=''; } { const _fw=document.getElementById('kh-inp-forwho'); if(_fw) _fw.value=''; } try{ _fillPayeeList(); }catch(e){} _paySet('kh-inp','','');   // v44
   document.getElementById('kh-inp-amount').value='';
   document.getElementById('kh-inp-note').value='';
   { const ct=document.getElementById('kh-inp-ctype'); if(ct) ct.value=''; _khCtypeUi(); }   // v98
@@ -13714,6 +13718,7 @@ function saveKhFromModal(){
   const amount=parseAmountInput(document.getElementById('kh-inp-amount'));
   const note=document.getElementById('kh-inp-note').value.trim();
   if(!desc){ showToast('Nhập nội dung đề xuất'); return; }
+  if(!_payeeVal('kh-inp-forwho') && currentRole!=='dung' && currentRole!=='hien'){ showToast('Vui lòng ghi ĐỀ XUẤT HỘ CHO AI (cho chính mình thì ghi tên mình)'); try{ document.getElementById('kh-inp-forwho').focus(); }catch(e){} return; }   // v156: bắt buộc (trừ CT / GĐ)
   if(!amount||amount<=0){ showToast('Nhập số tiền hợp lệ'); return; }
   const _ctype=(document.getElementById('kh-inp-ctype')||{}).value||'', _advU=_ctype==='tamung' ? ((document.getElementById('kh-inp-adv')||{}).value||'') : '';   // v98
   if(_ctype==='tamung' && !(_advU && (ktDir||{})[_advU])){ showToast('⚠️ Chọn người nhận tạm ứng (người có sổ thu chi)'); return; }
@@ -13725,6 +13730,7 @@ function saveKhFromModal(){
     id: 'kh'+Date.now(),
     kind: 'kh', createdBy: me, createdByUid: (currentUser&&currentUser.uid)||'', // v135: khóa chủ phiếu theo uid
     desc, person: me, site, payee: _payeeVal('kh-inp-payee'),   // v18
+    ...(_payeeVal('kh-inp-forwho') ? {forWho:_payeeVal('kh-inp-forwho')} : {}),   // v156: đề xuất hộ cho ai
     ...(_ctype==='tamung' ? {costType:'tamung', advUid:_advU, advPerson:String(ktDir[_advU]||'').slice(0,200)} : {}),   // v98: tạm ứng vào sổ thu chi
     ...(_pa.no ? {payBank:_pa.bank, payAcctNo:_pa.no} : {}),   // v44
     amount, amountUnit:'dong', note,
