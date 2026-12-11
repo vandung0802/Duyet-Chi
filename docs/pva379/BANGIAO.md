@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v152 (D 11/12/2026) — Máy tính chạy không ổn định: ghi lỗi + chặn tự dịch trang
+- D báo: bản trên MÁY TÍNH bấm hay lỗi, bấm "Chờ duyệt" không hiện, bấm duyệt "cứ thoát ra"; điện thoại chạy ổn.
+- Đã thử trên máy giả lập (Chromium, màn 1280×620 / 1366×700 / 1536×864 / 1920×1000, vai CT và GĐ, 40 và 400 phiếu, có trang trước trong lịch sử): Chờ duyệt lọc đúng, hộp duyệt mở, duyệt ghi được, nút ← giữ đúng lịch sử, không rời app, không lỗi JS. CHƯA tái hiện được → chưa rõ nguyên nhân.
+- Làm: (1) `<html translate="no">` + `<meta name="google" content="notranslate">` — Chrome / Edge trên máy tính hay tự dịch trang, sửa chữ trong trang làm app bấm hỏng; (2) GHI LỖI: `window error` + `unhandledrejection` → `_errNote` lưu 30 dòng `localStorage pv_errlog` (bản, giờ, nội dung, file:dòng); CT thấy dòng báo ⚠️ (8 giây / lần); Cài đặt → "🩺 Lỗi gần đây" (`#errlog-card`, `renderErrLog`: bản, trình duyệt, mở từ biểu tượng hay tab, cỡ màn, danh sách lỗi, nút xoá); lỗi quyền ghi hiện "Không có quyền ghi (luật máy chủ)"; (3) showPage Báo cáo chỉ tìm tab đang mở trong `#page-report` (trước tìm cả trang, có thể lấy nhầm tab trang khác).
+- Việc tiếp: D mở app trên máy tính, bấm lại đến khi lỗi, vào Cài đặt → 🩺 Lỗi gần đây chụp gửi.
+
 ## v151 (D 11/12/2026) — Gọn đầu tab Lương và NC + tab P.KH
 
 - **Lương và NC**: hàng trên chỉ còn `💵 Lương` · `👷 NC / khoán` · `⋯` (`lg-more-btn` → `lgMoreMenu()` dùng hộp menu thẻ phiếu: 👥 DS nhân viên / 📊 TK nhóm / 👤 TK theo tên). 3 nút cũ vẫn trong DOM (ẩn) cho `setLuongTab` + nút quay lại; đang ở mục nào thì nút ⋯ đổi chữ "⋯ DS nhân viên" và sáng.
