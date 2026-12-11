@@ -55,6 +55,10 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## 12/12/2026 — D nói "phát hành" (v155)
+- Kiểm lại: từ v15 mỗi lần đưa lên đều tăng `version-pva379.txt` + `sw-pva379.js` theo APP_VERSION, nên MỌI máy đã tự cập nhật ngay sau mỗi lần đưa lên (v148 → v155 đều vậy) — với PVA-379 không có "deploy âm thầm chỉ D thấy". Các lần trước ghi "chỉ máy D thấy" là SAI. Phát hành v155 không cần đổi gì thêm (`version-pva379.txt` = `20261212-v155`).
+- Từ nay: đưa lên PVA-379 = phát hành cho cả công ty. Muốn giữ riêng cho D thử thì phải GIỮ NGUYÊN `version-pva379.txt` + `sw-pva379.js` (chỉ đổi APP_VERSION).
+
 ## v155 (D 12/12/2026) — Kế toán BẮT BUỘC ghi "Đề xuất hộ cho ai"
 - D: "Ý tôi là kế toán đề xuất hộ cho người khác ấy" → "Bắt buộc". Người có vai Kế toán (`_isKT()`: role hoặc role2) lập phiếu đề xuất phải điền ô `inp-forwho` (cho chính mình thì ghi tên mình), sửa phiếu của mình (chưa duyệt) cũng phải có; vai khác vẫn để trống được. Nhãn có dấu * + chú thích. Chỉ chặn ở giao diện, luật máy chủ không đổi; phiếu cũ không ảnh hưởng.
 
