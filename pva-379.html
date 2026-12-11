@@ -475,7 +475,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
       <select class="form-input form-select" id="edit-person"><option value="">— Chọn tên —</option></select>
     </div>
     <div class="form-group" id="edit-forwho-wrap">
-      <label class="form-label">Đề xuất hộ cho ai <span style="font-weight:400;color:var(--text-sub)">(lập phiếu hộ người khác thì ghi tên — bỏ trống nếu đề xuất cho chính mình)</span></label>
+      <label class="form-label">Đề xuất hộ cho ai <span class="req">*</span> <span style="font-weight:400;color:var(--text-sub)">(kế toán bắt buộc ghi: lập hộ ai thì ghi tên người đó, đề xuất cho chính mình thì ghi tên mình)</span></label>
       <input class="form-input" id="edit-forwho" type="text" list="forwho-list" autocomplete="off" maxlength="200" placeholder="VD: anh Sáu – CB KT CT Sc cầu HCM Thanh Hoá">
     </div>
     <div class="form-group">
@@ -791,7 +791,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
         <input type="text" id="inp-person-readonly" class="form-input" readonly style="display:none;background:#f3f4f6;color:var(--text);cursor:default">
       </div>
       <div class="form-group">
-        <label class="form-label">Đề xuất hộ cho ai <span style="font-weight:400;color:var(--text-sub)">(lập phiếu hộ người khác thì ghi tên — bỏ trống nếu đề xuất cho chính mình)</span></label>
+        <label class="form-label">Đề xuất hộ cho ai <span class="req">*</span> <span style="font-weight:400;color:var(--text-sub)">(kế toán bắt buộc ghi: lập hộ ai thì ghi tên người đó, đề xuất cho chính mình thì ghi tên mình)</span></label>
         <input class="form-input" id="inp-forwho" type="text" list="forwho-list" autocomplete="off" maxlength="200" onfocus="_fillForWhoList()" placeholder="VD: anh Sáu – CB KT CT Sc cầu HCM Thanh Hoá">
       </div>
 
@@ -2191,7 +2191,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261212-v154';
+const APP_VERSION = '20261212-v155';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -7260,6 +7260,7 @@ function saveEditProposal(){
 
   if(!person){ showToast('Vui lòng chọn người đề xuất'); return; }
   if(!desc){ showToast('Vui lòng nhập nội dung'); return; }
+  if(p.kind!=='salary' && !forWho && _isKT() && _isMyProposal(p)){ showToast('Vui lòng ghi ĐỀ XUẤT HỘ CHO AI (cho chính mình thì ghi tên mình)'); try{ document.getElementById('edit-forwho').focus(); }catch(e){} return; }   // v155: kế toán sửa phiếu mình cũng phải có
   if(!site && p.kind!=='salary' && p.kind!=='kh'){ showToast('Vui lòng chọn công trường'); return; }   // rà soát 22/11: không để mất công trình
   if(!amountRaw){ showToast('Vui lòng nhập số tiền'); return; }
   // v95: đang chọn GẤP mà chưa có lý do → mở bảng đòi lý do, chặn lưu (kiểm TRƯỚC khi ghi bất kỳ trường nào)
@@ -7808,6 +7809,7 @@ function submitProposal(){
       return;
     }
     if(!desc){ showToast('Vui lòng nhập nội dung'); document.getElementById('inp-desc').focus(); return; }
+    if(_isKT() && !_payeeVal('inp-forwho')){ showToast('Vui lòng ghi ĐỀ XUẤT HỘ CHO AI (cho chính mình thì ghi tên mình)'); try{ document.getElementById('inp-forwho').focus(); }catch(e){} return; }   // v155 (D 12/12): kế toán bắt buộc
     { const _tx=document.getElementById('inp-tax'), _ct0=(document.getElementById('inp-costtype')||{}).value; if(_tx && !_tx.value && _ct0!=='tamung'){ showToast('Vui lòng chọn Chi phí thuế (Có thuế VAT / Không có thuế / Không HL)'); _tx.focus(); return; } } // v40: D bắt buộc (v41: tạm ứng ghi thuế lúc hoàn ứng)
     const _advName = ((document.getElementById('inp-costtype')||{}).value==='tamung') ? ((document.getElementById('inp-adv-person')||{}).value||'').trim() : '';   // v51
     if((document.getElementById('inp-costtype')||{}).value==='tamung' && !_advName){ showToast('Vui lòng ghi NGƯỜI NHẬN TẠM ỨNG (ai sẽ cầm tiền)'); try{ document.getElementById('inp-adv-person').focus(); }catch(e){} return; }
