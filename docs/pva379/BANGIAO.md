@@ -55,6 +55,9 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v155 (D 12/12/2026) — Kế toán BẮT BUỘC ghi "Đề xuất hộ cho ai"
+- D: "Ý tôi là kế toán đề xuất hộ cho người khác ấy" → "Bắt buộc". Người có vai Kế toán (`_isKT()`: role hoặc role2) lập phiếu đề xuất phải điền ô `inp-forwho` (cho chính mình thì ghi tên mình), sửa phiếu của mình (chưa duyệt) cũng phải có; vai khác vẫn để trống được. Nhãn có dấu * + chú thích. Chỉ chặn ở giao diện, luật máy chủ không đổi; phiếu cũ không ảnh hưởng.
+
 ## v154 (D 12/12/2026) — đổi chữ "Đề xuất cho ai" → "Đề xuất hộ cho ai"
 - D: "Sửa lại: đề xuất hộ cho ai". Nhãn ô (form lập + hộp sửa) "Đề xuất hộ cho ai", thẻ phiếu "🙋 Hộ cho: <tên>", nhật ký sửa "đề xuất hộ cho ai". Dữ liệu `forWho` giữ nguyên.
 
