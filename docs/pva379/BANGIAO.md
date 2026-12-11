@@ -55,6 +55,14 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v151 (D 11/12/2026) — Gọn đầu tab Lương và NC + tab P.KH
+
+- **Lương và NC**: hàng trên chỉ còn `💵 Lương` · `👷 NC / khoán` · `⋯` (`lg-more-btn` → `lgMoreMenu()` dùng hộp menu thẻ phiếu: 👥 DS nhân viên / 📊 TK nhóm / 👤 TK theo tên). 3 nút cũ vẫn trong DOM (ẩn) cho `setLuongTab` + nút quay lại; đang ở mục nào thì nút ⋯ đổi chữ "⋯ DS nhân viên" và sáng.
+- Tháng gọn bên trái (‹ Tháng › + dòng tổng nhỏ), bên phải nút ⋯ (`sal-opt-btn` → `optPanelToggle`) mở khung: Thẻ / Bảng, sắp xếp, ô tìm `sal-search` (không dấu: tên, nội dung, ghi chú, nhóm, người nhận, chức vụ), lọc nhóm, lọc tên, 📥 Nhập nhiều từ Excel. Đang lọc → dòng chip "Đang lọc: … ✕" (`_optChips`), bấm ✕ bỏ lọc đó. Còn lại nút to ➕ Đề xuất.
+- **P.KH**: `➕ Đề xuất chi phí Kế hoạch` + `⋯` (`kh-opt-panel`: ô tìm `kh-search`, lọc CT, lọc người, 📊 Thống kê theo tháng) + chip.
+- Sửa kèm: các chỗ đọc tab đang mở (`renderLuongActive`, kiểm tab lúc nhắc, nút ← `_navTabWrap`) chỉ lấy nút có `data-tab` (nút ⋯ không có).
+- Thử: `smoke112` 16/16 (nút ← từ DS nhân viên về Lương, tìm không dấu, chip ✕, lọc nhóm, Bảng, NC ẩn Excel, P.KH tìm / lọc / thống kê).
+
 ## v150 (D 11/12/2026) — ➕ Xin thêm (xin từng lần) + 📦 Đã lấy hàng – treo công nợ + Lương/NC có ô Chờ duyệt thêm / Chờ giải ngân
 
 **A. Xin từng lần** — `p.amount` = tổng DỰ KIẾN (không đổi, vẫn khoá theo `contentSnapshot`); các lần xin ở `p.parts[]` `{amt, ts, by(uid), byName, reason?, base?, cut?}`.
