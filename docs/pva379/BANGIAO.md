@@ -55,6 +55,12 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v148 (D 11/12/2026) — ô "Chờ duyệt thêm" trên trang Đề xuất
+- D: "thêm 1 mục chờ duyệt thêm, để lọc các khoản mới được duyệt 1 phần chờ thêm ra riêng".
+- Thêm ô thứ 6 `data-f="remain"` (`st-remain`, `st-remain-amt`) sau ô Chờ duyệt; `renderStats` IDMAP có lại `remain`. Lọc dùng sẵn `_expenseMatch` case `remain` (`_remainOpen` + đã có số duyệt), tiền = `remainUnapproved` (phần còn chờ).
+- Ô Chờ duyệt KHÔNG đổi — phiếu duyệt 1 phần vẫn được đếm ở đó (v29); ô mới chỉ để tách riêng ra xem.
+- Thử: smoke109 (giả lập) 6/6.
+
 ## v147 (D 10/12/2026) — hướng dẫn cài app trên máy tính
 D: "thêm hướng dẫn cài trên máy tính vào app". Cài đặt → khung "📲 Cài app lên điện thoại / máy tính": thêm dòng Chrome (biểu tượng ⬇ cuối thanh địa chỉ → Cài đặt, hoặc ⋮ → Truyền, lưu và chia sẻ → Cài đặt trang dưới dạng ứng dụng), Edge (⋯ → Ứng dụng → Cài đặt trang web này dưới dạng ứng dụng), ghim thanh tác vụ / lối tắt màn hình, máy dùng chung thì đăng xuất. Chỉ đổi chữ, không đổi chức năng.
 
