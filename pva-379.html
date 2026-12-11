@@ -710,6 +710,10 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
       <div class="stat-row"><div class="stat-val" style="color:var(--yellow)" id="st-pending">0</div><div class="stat-lbl">Chờ duyệt</div></div>
       <div class="stat-row stat-amt" id="st-pending-amt">—</div>
     </div>
+    <div class="stat-box" data-f="remain" onclick="setFilter('remain',this)" title="Phiếu đã duyệt 1 phần, phần còn lại đang chờ duyệt thêm (số tiền = phần còn chờ)">
+      <div class="stat-row"><div class="stat-val" style="color:#c2410c" id="st-remain">0</div><div class="stat-lbl">Chờ duyệt thêm</div></div>
+      <div class="stat-row stat-amt" id="st-remain-amt">—</div>
+    </div>
     <div class="stat-box" data-f="approved" onclick="setFilter('approved',this)">
       <div class="stat-row"><div class="stat-val" style="color:var(--blue-dark)" id="st-approved">0</div><div class="stat-lbl">Đã duyệt, chờ chuyển</div></div>
       <div class="stat-row stat-amt" id="st-approved-amt">—</div>
@@ -722,7 +726,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
       <div class="stat-row"><div class="stat-val" style="color:var(--green)" id="st-done">0</div><div class="stat-lbl">Đã chuyển xong</div></div>
       <div class="stat-row stat-amt" id="st-done-amt">—</div>
     </div>
-    <!-- v29 (D 26/11): ô "Chờ duyệt thêm" (v111) bỏ — phần còn lại của phiếu duyệt 1 phần nay nằm luôn trong ô Chờ duyệt -->
+    <!-- v29 (D 26/11): ô "Chờ duyệt thêm" bỏ; v148 (D 11/12) thêm lại ô riêng để lọc phiếu duyệt 1 phần (vẫn được tính cả trong Chờ duyệt) -->
   </div>
 
   <!-- v142: nút Thêm mới đưa vào trong tab (bỏ nút Thêm mới ở thanh dưới) -->
@@ -2143,7 +2147,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261210-v147';
+const APP_VERSION = '20261211-v148';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -4680,7 +4684,7 @@ function _expenseMatch(p, f){
     case 'approved':    return p.status!=='rejected' && !!p.approvedH && !_full;            // v143: CHỈ CẦN GĐ duyệt (bất kể D), CHƯA chuyển đủ
     case 'transferred': return p.status!=='rejected' && _full;                              // đã chuyển đủ số duyệt
     case 'rejected':    return p.status==='rejected';
-    case 'remain':      return _remainOpen(p) && (approvedAmtOf(p,'D')>0 || approvedAmtOf(p,'H')>0);   // v111; v29: gộp vào Chờ duyệt (ô riêng đã bỏ)
+    case 'remain':      return _remainOpen(p) && (approvedAmtOf(p,'D')>0 || approvedAmtOf(p,'H')>0);   // v111; v29 gộp vào Chờ duyệt; v148: có lại ô riêng (vẫn tính trong Chờ duyệt)
     // 2 Ô THÔNG TIN (đếm chữ ký, có thể trùng với 4 ô trên): D đã ký / H đã ký — GỒM cả phiếu D+H
     case 'd_only':      return !!p.approvedD && p.status!=='rejected';                      // v143: mọi phiếu D đã ký
     case 'h_only':      return !!p.approvedH && p.status!=='rejected';                      // v143: mọi phiếu H đã ký
@@ -4704,7 +4708,7 @@ function matchFilter(p, f){
 }
 
 function renderStats(){
-  const IDMAP={all:'all',pending:'pending',approved:'approved',rejected:'rejected',transferred:'done'};   // v153; v29: bỏ ô remain (gộp vào pending)
+  const IDMAP={all:'all',pending:'pending',remain:'remain',approved:'approved',rejected:'rejected',transferred:'done'};   // v148: ô Chờ duyệt thêm   // v153; v29: bỏ ô remain (gộp vào pending)
   Object.keys(IDMAP).forEach(f=>{
     const items = proposals.filter(p=>matchFilter(p,f));
     const sum = items.reduce((a,p)=>a+_expenseAmt(p,f),0);
