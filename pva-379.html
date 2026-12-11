@@ -1,8 +1,8 @@
 ﻿<!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" translate="no">
 <head>
 <meta charset="UTF-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="theme-color" content="#c2410c">
+<meta name="theme-color" content="#c2410c"><meta name="google" content="notranslate">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="PVA-379">
@@ -1076,6 +1076,12 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
       </div>
       <div style="margin-top:8px;font-size:12px;color:var(--text-sub)">Người mới: bấm <b>Đăng ký</b> → báo anh Dũng để lấy <b>mã xác nhận</b> và được <b>cấp quyền</b>.</div>
     </div>
+  </div>
+
+  <!-- v152: lỗi chạy mã ghi lại trên máy này — chụp màn hình gửi khi app bấm không ăn -->
+  <div class="card" id="errlog-card">
+    <div class="card-header">🩺 Lỗi gần đây <span style="font-size:11px;color:var(--text-sub);font-weight:600">(app bấm không ăn thì chụp mục này gửi lại)</span></div>
+    <div class="card-body" id="errlog-body" style="padding:8px 12px 12px"></div>
   </div>
 
   <!-- v128 (D 05/12 "chú thích ở đầu các mục bỏ hết, hướng dẫn từng mục cho vào cài đặt") -->
@@ -2177,7 +2183,35 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261211-v151';
+const APP_VERSION = '20261211-v152';
+// v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
+// gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
+var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
+var _errToastAt=0;
+function _errNote(msg, where){
+  try{
+    msg=String(msg||'').slice(0,300); if(!msg || /ResizeObserver loop/i.test(msg)) return;
+    var it={t:Date.now(), v:APP_VERSION, m:msg, w:String(where||'').slice(0,160)};
+    var last=_errLog[_errLog.length-1]; if(last && last.m===it.m && last.w===it.w && it.t-last.t<3000) return;
+    _errLog.push(it); if(_errLog.length>30) _errLog=_errLog.slice(-30);
+    try{ localStorage.setItem('pv_errlog', JSON.stringify(_errLog)); }catch(e){}
+    if(typeof currentRole!=='undefined' && currentRole==='dung' && it.t-_errToastAt>8000){ _errToastAt=it.t; setTimeout(function(){ try{ showToast('⚠️ Lỗi: '+msg.slice(0,90)+' — Cài đặt → 🩺 Lỗi gần đây'); }catch(e){} }, 50); }
+    try{ var c=document.getElementById('errlog-card'); if(c && c.offsetParent) renderErrLog(); }catch(e){}
+  }catch(e){}
+}
+window.addEventListener('error', function(e){ if(!e || e.target!==window && e.target && e.target.tagName) return; var f=(e.filename||'').split('/').pop(); _errNote(e.message, f+':'+(e.lineno||'')+':'+(e.colno||'')); });
+window.addEventListener('unhandledrejection', function(e){ var r=e&&e.reason; var m=r&&(r.code||r.message)||String(r||''); if(/PERMISSION_DENIED|permission_denied/i.test(m)) m='Không có quyền ghi (luật máy chủ): '+m; _errNote(m, 'promise'); });
+function renderErrLog(){
+  var el=document.getElementById('errlog-body'); if(!el) return;
+  var esc2=function(x){ return String(x).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var ua=navigator.userAgent, br=(ua.match(/Edg\/([\d]+)/)?'Edge '+RegExp.$1:(ua.match(/Chrome\/([\d]+)/)?'Chrome '+RegExp.$1:(ua.match(/Version\/([\d.]+).*Safari/)?'Safari '+RegExp.$1:(ua.match(/Firefox\/([\d]+)/)?'Firefox '+RegExp.$1:'?'))));
+  var mode=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone ? 'mở từ biểu tượng app' : 'mở trong tab trình duyệt';
+  var h='<div style="font-size:12px;color:var(--text-sub);margin-bottom:6px">Bản '+esc2(APP_VERSION)+' · '+esc2(br)+' · '+mode+' · màn '+screen.width+'×'+screen.height+'</div>';
+  if(!_errLog.length) h+='<div style="font-size:13px;color:var(--green)">✅ Chưa ghi nhận lỗi nào trên máy này.</div>';
+  else h+=_errLog.slice().reverse().map(function(x){ var d=new Date(x.t); return '<div style="font-size:12px;border-top:1px solid var(--border);padding:5px 0"><b>'+d.toLocaleString('vi-VN')+'</b> · '+esc2(x.v)+'<br><span style="color:#b91c1c">'+esc2(x.m)+'</span><br><span style="color:var(--text-sub)">'+esc2(x.w)+'</span></div>'; }).join('')
+    +'<button type="button" onclick="_errLog=[];try{localStorage.removeItem(\'pv_errlog\')}catch(e){};renderErrLog()" style="margin-top:8px;padding:7px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer">🧹 Xoá danh sách lỗi</button>';
+  el.innerHTML=h;
+}
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -4523,7 +4557,7 @@ function showPage(pg, btn){
     { const b=document.getElementById('report-subtab-kt'); if(b) b.style.display = ''; }   // v41; v59: mọi vai cùng thấy thống kê rà soát (chỉ Kế toán bấm được)
     renderReportFilters();
     // Chỉ render tab đang active, không render tất cả
-    const activeTab = document.querySelector('.report-subtab.active')?.dataset.tab || 'summary';
+    const activeTab = document.querySelector('#page-report .report-subtab.active[data-tab]')?.dataset.tab || 'summary';   // v152: chỉ tìm trong trang Báo cáo
     _renderReportTab(activeTab);
   }
   // v97: vừa chuyển trang → cập nhật chấm số (vào trang nào thì chấm trang đó tắt = "đã xem")
@@ -9387,6 +9421,7 @@ function _viewAsInstallGuard(){   // chặn MỌI lệnh ghi qua db.ref() trong 
   db.ref = function(p){ return wrap(orig(p)); };
 }
 function renderSettings(){
+  try{ renderErrLog(); }catch(e){}
   { const v=document.getElementById('viewas-card'); if(v) v.style.display = (currentRole==='dung' || _viewAs) ? '' : 'none'; }   // v48
   renderTrash();   // v41
   // Hiển thị thông tin tài khoản
