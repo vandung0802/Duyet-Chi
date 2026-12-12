@@ -1123,11 +1123,11 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
         <button id="mig-img-btn" onclick="toggleMigrateOldImages()" style="width:100%;padding:8px;font-size:13px;background:var(--blue);color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700">▶ Bắt đầu chuyển</button>
       </div>
       <div id="admin-approve-section" style="display:none;margin-bottom:12px;padding:10px;background:#f0fdf4;border-radius:8px">
-        <div style="font-size:12px;color:#16a34a;font-weight:700;margin-bottom:6px">👥 Tài khoản đã đăng nhập + Duyệt xem dữ liệu (chỉ D)</div>
+        <div style="font-size:12px;color:#16a34a;font-weight:700;margin-bottom:6px">👥 Tài khoản đã đăng nhập + Duyệt xem dữ liệu (CT · GĐ)</div>
         <div style="font-size:12px;color:var(--text-sub);margin-bottom:8px">Danh sách MỌI tài khoản từng đăng nhập (tên · email · lần vào gần nhất). Soi email lạ để phát hiện tài khoản không phải người nhà. Tài khoản mới KHÔNG xem được dữ liệu tới khi bạn bấm "Cho xem".</div>
         <div style="display:flex;gap:6px;margin-bottom:8px">
           <button onclick="renderApproveList()" style="padding:5px 10px;font-size:11px;font-weight:700;background:#e8f0fe;color:var(--blue-dark);border:none;border-radius:8px;cursor:pointer">🔄 Tải lại danh sách</button>
-          <button onclick="openNameSync()" style="padding:5px 10px;font-size:11px;font-weight:800;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:8px;cursor:pointer">🪪 Đồng bộ tên lên phiếu</button>
+          <button id="ns-btn" onclick="openNameSync()" style="padding:5px 10px;font-size:11px;font-weight:800;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:8px;cursor:pointer">🪪 Đồng bộ tên lên phiếu</button>
         </div>
         <div id="approve-list" style="font-size:13px;color:var(--text)">Đang tải...</div>
       </div>
@@ -2195,7 +2195,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261212-v157';
+const APP_VERSION = '20261212-v158';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -3604,6 +3604,7 @@ function pushToFirebase(){
   else if(currentRole==='hien' && (!lastPushedSnapshot || lastPushedSnapshot.meta !== metaNow)){
     const sitesNow = JSON.stringify(sites);
     if(!lastPushedSnapshot || JSON.stringify((JSON.parse(lastPushedSnapshot.meta||'{}')||{}).sites||[]) !== sitesNow){ updates['pva379/meta/sites'] = sites; hasChange = true; }
+    if(!lastPushedSnapshot || JSON.stringify((JSON.parse(lastPushedSnapshot.meta||'{}')||{}).persons||[]) !== JSON.stringify(persons)){ updates['pva379/meta/persons'] = persons; hasChange = true; }   // v158: GĐ sửa danh sách người đề xuất
   }
 
   // 2) Ảnh — tách hẳn node riêng theo từng phiếu, CHỈ ghi khi nội dung ảnh thực sự đổi
@@ -3992,7 +3993,7 @@ function initFirebaseSync(){
     db.ref('pva379/meta').off('value');
     db.ref('pva379/meta').on('value', snap=>{
       _metaData = snap.val() || {};
-      try{ _loadAccounts(_metaData.accounts); const _ps=document.getElementById('page-settings'); if(_ps && _ps.style.display!=='none' && currentRole==='dung') renderAccountsSettings(); }catch(e){ console.warn('accounts', e); }
+      try{ _loadAccounts(_metaData.accounts); const _ps=document.getElementById('page-settings'); if(_ps && _ps.style.display!=='none' && _isAdm()) renderAccountsSettings(); }catch(e){ console.warn('accounts', e); }
       _metaLoaded = true;
       try{ _autoSeedAccounts(); }catch(e){}
       _mergeAndRender();
@@ -7920,7 +7921,7 @@ function submitProposal(){
 // (khai báo _acctNames ở gần "let persons" phía trên — tránh lỗi gọi trước khi khai báo)
 const _uidNames = {};   // v108: uid → tên (chỉ máy CT nạp)
 function _loadAcctNames(){
-  if(currentRole!=='dung' || typeof db==='undefined' || !db) return;
+  if(!_isAdm() || typeof db==='undefined' || !db) return;
   db.ref('pva379/userRoles').get().then(s=>{
     const a=[];
     if(s.exists()) Object.entries(s.val()||{}).forEach(([uid,u])=>{ const n = u && String(u.name||'').trim(); if(n && n!=='undefined') _uidNames[uid]=n; if(n && n!=='undefined' && (u.approved===true || u.role==='dung') && a.indexOf(n)<0) a.push(n); });   // v108: _uidNames cho cột Người ĐX trên Sheet
@@ -8874,12 +8875,13 @@ function showPendingApprovalScreen(){
 // userRoles (luật cho phép). Người CHƯA duyệt hiện nút "Cho xem"; người đã duyệt hiện nút "Thu hồi".
 async function renderApproveList(){
   const el = document.getElementById('approve-list');
-  if(!el || currentRole!=='dung') return;
+  if(!el || !_isAdm()) return;
   let snap;
   try{ snap = await db.ref('pva379/userRoles').get(); }
   catch(e){ el.innerHTML = '<span style="color:var(--red)">Không đọc được danh sách (kiểm tra mạng).</span>'; return; }
   const data = snap.exists() ? snap.val() : {};
   const uids = Object.keys(data);
+  _apvRoles = {}; uids.forEach(u=>{ _apvRoles[u]=(data[u]||{}).role||''; });   // v158
   if(!uids.length){ el.innerHTML = '<span style="color:var(--text-sub)">Chưa có tài khoản nào.</span>'; return; }
   // Mã xác nhận (OTP) của người vừa đăng ký: hiện NGAY trong danh sách để Dũng đọc cho họ —
   // không phụ thuộc thông báo đẩy (đẩy hỏng/tắt thì người mới vẫn vào được).
@@ -8913,8 +8915,9 @@ async function renderApproveList(){
     const renameBtn = `<button onclick="editUserName('${sid(uid)}')" style="padding:2px 8px;font-size:10px;font-weight:700;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:8px;cursor:pointer">✏️ Sửa tên</button>`;
     // Ô CẤP VAI (Chỉ CT thấy trang này). Vai của chính Dũng thì khóa, tránh tự hạ quyền nhầm.
     const _isMe = currentUser && uid===currentUser.uid;
+    const _lk = !_isMe && currentRole!=='dung' && u.role==='dung';   // v158: GĐ xem được hàng của CT nhưng không sửa
     const _r = (u.role==='other' || !u.role) && u.dept==='kehoach' ? 'kehoach' : (u.role || 'other');   // v77: "Kế hoạch" = Thành viên phòng Kế hoạch
-    const roleSel = _isMe ? '<span style="font-size:11px;font-weight:700;color:var(--blue-dark)">⭐ Duyệt 1 (quản trị)</span>'
+    const roleSel = (_isMe || _lk) ? '<span style="font-size:11px;font-weight:700;color:var(--blue-dark)">'+(u.role==='hien'?'✅ Duyệt 2 (GĐ — quản trị)':'⭐ Duyệt 1 (CT — quản trị)')+'</span>'
       : `<select onchange="setUserRole('${sid(uid)}', this.value)" style="padding:3px 6px;font-size:11px;font-weight:700;border:1.5px solid var(--gray-border);border-radius:8px;background:#fff;color:var(--text)">
           <option value="other" ${_r==='other'?'selected':''}>👤 Thành viên — chỉ đề xuất</option>
           <option value="hien"  ${_r==='hien'?'selected':''}>✅ Duyệt 2 (GĐ)</option>
@@ -8924,16 +8927,16 @@ async function renderApproveList(){
           <option value="kehoach" ${_r==='kehoach'?'selected':''}>📐 Kế hoạch</option>
           <option value="cbct" ${_r==='cbct'?'selected':''}>👷 CB KT (kỹ thuật — app TC CT)</option>
         </select>`;
-    const role2Sel = _isMe ? '' : `<select onchange="setUserRole2('${sid(uid)}', this.value)" title="Vai thêm (1 người 2 vai)" style="padding:3px 6px;font-size:11px;font-weight:700;border:1.5px dashed var(--gray-border);border-radius:8px;background:#fff;color:var(--text)">
+    const role2Sel = (_isMe || _lk) ? '' : `<select onchange="setUserRole2('${sid(uid)}', this.value)" title="Vai thêm (1 người 2 vai)" style="padding:3px 6px;font-size:11px;font-weight:700;border:1.5px dashed var(--gray-border);border-radius:8px;background:#fff;color:var(--text)">
           <option value="" ${u.role2?'':'selected'}>➕ Vai thêm: không</option>
           <option value="ketoan" ${u.role2==='ketoan'?'selected':''}>➕ Vai thêm: 📒 Kế toán</option>
         </select>`;   // v77
     const _otp = otps[uid] && otps[uid].otp ? `<div style="margin-top:3px;font-size:12px;font-weight:800;color:#b45309;background:#fffbeb;border:1px dashed #f59e0b;border-radius:6px;padding:3px 8px;display:inline-block">🔐 Mã xác nhận: <span style="letter-spacing:2px">${esc(String(otps[uid].otp))}</span> — đọc mã này cho họ</div>` : '';
-    const btn = ok
+    const btn = _lk ? '' : ok
       ? `<button onclick="revokeUser('${sid(uid)}')" style="padding:4px 10px;font-size:11px;font-weight:700;background:#fef2f2;color:var(--red);border:none;border-radius:20px;cursor:pointer;flex-shrink:0">Thu hồi</button>`
       : `<button onclick="approveUser('${sid(uid)}')" style="padding:4px 10px;font-size:11px;font-weight:700;background:#16a34a;color:#fff;border:none;border-radius:20px;cursor:pointer;flex-shrink:0">✅ Cho xem</button>`;
     // v99: nút XÓA tài khoản (trừ chính mình) — để dọn tài khoản lạ ngay trong app
-    const delBtn = (currentUser && uid===currentUser.uid) ? '' :
+    const delBtn = (_isMe || _lk) ? '' :
       `<button onclick="deleteUserAccount('${sid(uid)}')" title="Xóa tài khoản này" style="padding:4px 8px;font-size:12px;background:#fef2f2;color:var(--red);border:1px solid #fecaca;border-radius:20px;cursor:pointer;flex-shrink:0">🗑</button>`;
     return `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--gray-border)">
       <div style="flex:1;min-width:0">
@@ -8942,7 +8945,7 @@ async function renderApproveList(){
         <div style="font-size:11px;color:var(--text-sub)">🕐 Đăng nhập gần nhất: ${lastLogin}</div>
         <div style="font-size:11px;color:${ok?'#16a34a':'#c2410c'}">${ok?'✅ đang được xem dữ liệu':'⛔ chưa được xem'}</div>
         ${_otp}
-        <div style="display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap">${roleSel}${u.role==='cbct'?'':role2Sel}${deptBadge}${u.role==='cbct'?'':deptBtn}${renameBtn}${(!_isMe && ok && u.role!=='cbct') ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #94a3b8;border-radius:8px;cursor:pointer"><input type="checkbox" ${ktDir&&ktDir[uid]?'checked':''} onchange="setUserKt('${sid(uid)}', this.checked)" style="width:auto;margin:0">📒 Có sổ thu chi</label>` : ''}${(!_isMe && ok && u.role!=='cbct') ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #94a3b8;border-radius:8px;cursor:pointer"><input type="checkbox" ${u.hdWrite===true?'checked':''} onchange="setUserHd('${sid(uid)}', this.checked)" style="width:auto;margin:0">📑 Nhập app Hợp đồng</label>` : ''}${(currentRole==='dung' && ok && (u.role==='ketoan' || u.role2==='ketoan')) ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #0284c7;color:#075985;border-radius:8px;cursor:pointer"><input type="checkbox" ${u.bankKT===true?'checked':''} onchange="setUserBank('${sid(uid)}', this.checked)" style="width:auto;margin:0">🏦 Phụ trách ngân hàng</label>` : ''}${(currentRole==='dung' && ok && (u.role==='ketoan' || u.role2==='ketoan') && u.bankKT!==true) ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #7c3aed;color:#6d28d9;border-radius:8px;cursor:pointer"><input type="checkbox" ${u.bookView===true?'checked':''} onchange="setUserBookView('${sid(uid)}', this.checked)" style="width:auto;margin:0">📖 Xem sổ quỹ (TK ngân hàng)</label>` : ''}</div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap">${roleSel}${u.role==='cbct'?'':role2Sel}${deptBadge}${(u.role==='cbct'||_lk)?'':deptBtn}${_lk?'':renameBtn}${(!_isMe && !_lk && ok && u.role!=='cbct') ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #94a3b8;border-radius:8px;cursor:pointer"><input type="checkbox" ${ktDir&&ktDir[uid]?'checked':''} onchange="setUserKt('${sid(uid)}', this.checked)" style="width:auto;margin:0">📒 Có sổ thu chi</label>` : ''}${(!_isMe && !_lk && ok && u.role!=='cbct') ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #94a3b8;border-radius:8px;cursor:pointer"><input type="checkbox" ${u.hdWrite===true?'checked':''} onchange="setUserHd('${sid(uid)}', this.checked)" style="width:auto;margin:0">📑 Nhập app Hợp đồng</label>` : ''}${(_isAdm() && ok && (u.role==='ketoan' || u.role2==='ketoan')) ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #0284c7;color:#075985;border-radius:8px;cursor:pointer"><input type="checkbox" ${u.bankKT===true?'checked':''} onchange="setUserBank('${sid(uid)}', this.checked)" style="width:auto;margin:0">🏦 Phụ trách ngân hàng</label>` : ''}${(_isAdm() && ok && (u.role==='ketoan' || u.role2==='ketoan') && u.bankKT!==true) ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border:1px dashed #7c3aed;color:#6d28d9;border-radius:8px;cursor:pointer"><input type="checkbox" ${u.bookView===true?'checked':''} onchange="setUserBookView('${sid(uid)}', this.checked)" style="width:auto;margin:0">📖 Xem sổ quỹ (TK ngân hàng)</label>` : ''}</div>
       </div>
       ${btn}${delBtn}
     </div>`;
@@ -8981,7 +8984,7 @@ function _cuFold(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u03
 function _cuPass(){ const d='23456789'; let p='pva'; const a=new Uint32Array(5); try{ crypto.getRandomValues(a); }catch(e){ for(let i=0;i<5;i++) a[i]=Math.floor(Math.random()*1e6); } for(let i=0;i<5;i++) p+=d[a[i]%d.length]; return p; }
 function _cuLogin(name){ const w=_cuFold(name).replace(/[^a-z ]/g,' ').trim().split(/\s+/).filter(Boolean); const base=(w.length?w[w.length-1]+(w.length>1?w.slice(0,-1).map(x=>x[0]).join(''):''):'nv').slice(0,16); const a=new Uint32Array(1); try{ crypto.getRandomValues(a); }catch(e){ a[0]=Math.floor(Math.random()*1e6); } return base+String(100+a[0]%900)+'@pva379.invalid'; }
 function openCreateUser(){
-  if(currentRole!=='dung') return; const old=document.getElementById('cu-ov'); if(old) old.remove();
+  if(!_isAdm()) return; const old=document.getElementById('cu-ov'); if(old) old.remove();
   const ov=document.createElement('div'); ov.id='cu-ov'; ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto';
   ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:14px;width:100%;max-width:420px;margin-top:5vh">
     <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:15px;font-weight:800">➕ Tạo tài khoản cho nhân viên</div><button type="button" onclick="document.getElementById('cu-ov').remove()" style="border:none;background:#f1f5f9;border-radius:8px;padding:4px 10px;font-size:15px;cursor:pointer">✕</button></div>
@@ -9002,7 +9005,7 @@ function _cuSuggest(){ const n=(document.getElementById('cu-name')||{}).value||'
   h.innerHTML='Tên đăng nhập tự đặt: <b>'+esc(window._cuAuto)+'</b>'; }
 let _cuBusy=false;
 async function saveCreateUser(){
-  if(currentRole!=='dung' || _cuBusy) return; const g=x=>document.getElementById(x);
+  if(!_isAdm() || _cuBusy) return; const g=x=>document.getElementById(x);
   const name=(g('cu-name').value||'').trim().replace(/\s+/g,' ').slice(0,100), pass=(g('cu-pass').value||'').trim(), role=g('cu-role').value;
   let email=(g('cu-email').value||'').trim().toLowerCase();
   if(!name){ showToast('⚠️ Nhập họ tên'); return; }
@@ -9063,21 +9066,21 @@ async function saveChangePass(){
 }
 // v119 (D 04/12): cờ KẾ TOÁN NGÂN HÀNG (pva379/userRoles/<uid>/bankKT) — chỉ CT bật, chỉ cho tài khoản kế toán
 async function setUserBank(uid, on){
-  if(currentRole!=='dung') return;
+  if(!_admGuard(uid)) return;
   try{ await db.ref('pva379/userRoles/'+uid+'/bankKT').set(on ? true : null); showToast(on ? '🏦 Đã giao phụ trách ngân hàng' : 'Đã bỏ phụ trách ngân hàng'); }
   catch(e){ showToast('❌ '+(e.code||e.message||'')); }
   renderApproveList();
 }
 // v139: cờ XEM SỔ QUỸ (TK ngân hàng, không tiền mặt) — chỉ CT bật, cho tài khoản kế toán
 async function setUserBookView(uid, on){
-  if(currentRole!=='dung') return;
+  if(!_admGuard(uid)) return;
   try{ await db.ref('pva379/userRoles/'+uid+'/bookView').set(on ? true : null); showToast(on ? '📖 Đã cho xem sổ quỹ (TK ngân hàng)' : 'Đã bỏ quyền xem sổ quỹ'); }
   catch(e){ showToast('❌ '+(e.code||e.message||'')); }
   renderApproveList();
 }
 // v85 (D 30/11 "tất cả mọi người xem được app Hợp đồng, nhập thì chỉ có Oanh, Sửu"): cờ NHẬP app Hợp đồng (pva379/userRoles/<uid>/hdWrite)
 async function setUserHd(uid, on){
-  if(currentRole!=='dung') return;
+  if(!_admGuard(uid)) return;
   try{ await db.ref('pva379/userRoles/'+uid+'/hdWrite').set(on ? true : null); showToast(on ? '📑 Đã cho nhập app Hợp đồng' : 'Đã bỏ quyền nhập app Hợp đồng (vẫn xem được)'); }
   catch(e){ showToast('❌ '+(e.code||e.message||'')); }
   renderApproveList();
@@ -9143,7 +9146,7 @@ function _navInit(){
 }
 // v84 (D 30/11 "cán bộ phòng KH cũng ứng và chi như CBKT"): bật / tắt SỔ THU CHI cho một tài khoản (không phải vai CB CT) — ghi danh bạ ktDir + loại ktKind
 async function setUserKt(uid, on){
-  if(currentRole!=='dung') return;
+  if(!_admGuard(uid)) return;
   try{ const u=((await db.ref('pva379/userRoles/'+uid).get()).val())||{}; const nm=String(u.name||u.email||'Cán bộ').slice(0,200);
     if(on){ if(!confirm('Mở sổ thu chi cho "'+nm+'"? Kế toán sẽ chọn được tên này khi lập phiếu tạm ứng; người đó ghi chi trong PVA-379 → Khác → 📒 Sổ thu chi của tôi.')){ renderApproveList(); return; }
       await db.ref().update({['pva379/ktDir/'+uid]:nm, ['pva379/ktKind/'+uid]: u.dept==='kehoach' ? 'kehoach' : 'khac'}); showToast('📒 Đã mở sổ thu chi cho '+nm); }
@@ -9154,7 +9157,7 @@ async function setUserKt(uid, on){
 }
 // Cấp VAI cho tài khoản — Chỉ CT (luật máy chủ cũng chỉ cho Dũng ghi vai của người khác)
 async function setUserRole(uid, role){
-  if(currentRole!=='dung') return;
+  if(!_admGuard(uid)) return;
   const LBL = {other:'Thành viên (chỉ đề xuất)', hien:'Duyệt 2 (GĐ)', thuquy:'Thủ quỹ (chuyển tiền)', vattu:'Phụ trách vật tư', ketoan:'Kế toán (rà soát thuế, hóa đơn, chứng từ)', kehoach:'Kế hoạch (phòng Kế hoạch)', cbct:'CB KT (kỹ thuật) — chỉ dùng app TC CT PVA 379 (không xem PVA-379)'};
   if(!LBL[role]) return;
   if(!confirm('Cấp vai "'+LBL[role]+'" cho tài khoản này?')){ renderApproveList(); return; }
@@ -9171,7 +9174,7 @@ async function setUserRole(uid, role){
   renderApproveList();
 }
 async function setUserRole2(uid, r2){   // v77: vai thêm — 1 người 2 vai (hiện chỉ Kế toán)
-  if(currentRole!=='dung') return;
+  if(!_admGuard(uid)) return;
   if(r2 && r2!=='ketoan') return;
   if(!confirm(r2 ? 'Cho tài khoản này thêm vai "Kế toán" (vẫn giữ vai chính)?' : 'Bỏ vai thêm của tài khoản này?')){ renderApproveList(); return; }
   try{ await db.ref('pva379/userRoles/'+uid+'/role2').set(r2 || null); showToast(r2 ? '✅ Đã thêm vai Kế toán' : '✅ Đã bỏ vai thêm'); }
@@ -9179,13 +9182,13 @@ async function setUserRole2(uid, r2){   // v77: vai thêm — 1 người 2 vai (
   renderApproveList();
 }
 async function approveUser(uid){
-  if(currentRole!=='dung') return;
+  if(!_admGuard(uid)) return;
   try{ await db.ref('pva379/userRoles/'+uid+'/approved').set(true); showToast('✅ Đã cho tài khoản này xem dữ liệu'); }
   catch(e){ showToast('❌ Không lưu được: '+e.message); }
   renderApproveList();
 }
 async function revokeUser(uid){
-  if(currentRole!=='dung') return;
+  if(!_admGuard(uid)) return;
   if(uid===currentUser.uid){ showToast('Không thể thu hồi chính mình'); return; }
   if(!confirm('Thu hồi quyền XEM dữ liệu của tài khoản này? Họ sẽ không xem được phiếu cho tới khi bạn cho xem lại.')) return;
   try{ await db.ref('pva379/userRoles/'+uid+'/approved').set(false); showToast('⛔ Đã thu hồi quyền xem'); }
@@ -9196,7 +9199,7 @@ async function revokeUser(uid){
 
 // v124 P.KH: đổi PHÒNG của tài khoản (Chỉ CT). Tài khoản thiếu trường dept = Kế toán (8 người cũ giữ nguyên).
 async function setUserDept(uid, dept){
-  if(currentRole!=='dung') return;
+  if(!_admGuard(uid)) return;
   if(['ketoan','kehoach','both'].indexOf(dept)<0) return;
   const lbl = dept==='kehoach' ? 'P.Kế hoạch' : dept==='both' ? 'Cả 2 phòng' : 'Kế toán';
   if(!confirm('Chuyển tài khoản này sang phòng "'+lbl+'"?')){ renderApproveList(); return; }
@@ -9281,7 +9284,7 @@ async function saveNameSync(){ const cur=window._nsCur||{}, J={};
   const jobs=Object.values(J).filter(j=>j.name); if(!jobs.length){ showToast('Chưa đánh dấu tên cũ nào'); return; }
   if(await _nameSyncRun(jobs, false)){ const o=document.getElementById('ns-ov'); if(o) o.remove(); } }
 async function editUserName(uid){
-  if(currentRole!=='dung') return;
+  if(!_admGuard(uid)) return;
   let u={};
   try{ const s=await db.ref('pva379/userRoles/'+uid).get(); if(s.exists()) u=s.val()||{}; }catch(e){}
   const cur=u.name||'';
@@ -9294,7 +9297,8 @@ async function editUserName(uid){
     if(!confirm('⚠️ Đây là người phòng KẾ TOÁN.\nĐổi tên có thể làm các phiếu CŨ mang tên "'+(cur||'(chưa đặt)')+'" không còn khớp (nhắc gửi ảnh Zalo, bảng nhắc ý kiến).\n\nVẫn đổi thành "'+name+'"?')) return;
   }
   try{ await db.ref('pva379/userRoles/'+uid+'/name').set(name); showToast('✅ Đã đổi tên thành '+name);
-    if(cur){ try{ await _nameSyncRun([{uid, olds:[cur], name}], true); }catch(e){ console.warn('name sync', e); } } }   // v102: đổi luôn tên cũ trên phiếu / sổ
+    if(cur && currentRole==='dung'){ try{ await _nameSyncRun([{uid, olds:[cur], name}], true); }catch(e){ console.warn('name sync', e); } }
+    else if(cur) showToast('✅ Đã đổi tên tài khoản — tên cũ trên phiếu đã lập: nhờ CT bấm "🪪 Đồng bộ tên lên phiếu"'); }   // v158: GĐ chỉ đổi tên tài khoản   // v102: đổi luôn tên cũ trên phiếu / sổ
   catch(e){ showToast('❌ Không lưu được: '+e.message); }
   renderApproveList();
 }
@@ -9304,7 +9308,7 @@ async function editUserName(uid){
 // tự tạo lại nhưng ở trạng thái CHƯA DUYỆT → vẫn không xem/ghi được gì (luật chặn). Muốn xóa tận gốc
 // vỏ Auth: Firebase Console → Authentication → Users.
 async function deleteUserAccount(uid){
-  if(currentRole!=='dung') return;
+  if(!_admGuard(uid)) return;
   if(currentUser && uid===currentUser.uid){ showToast('Không thể tự xóa chính mình'); return; }
   let nm='', em='';
   try{ const s=await db.ref('pva379/userRoles/'+uid).get(); if(s.exists()){ const v=s.val()||{}; nm=v.name||''; em=v.email||''; } }catch(e){}
@@ -9468,9 +9472,10 @@ function renderSettings(){
   // Mục duyệt tài khoản xem dữ liệu — chỉ D
   const apprSec = document.getElementById('admin-approve-section');
   if(apprSec){
-    apprSec.style.display = currentRole==='dung' ? 'block' : 'none';
-    const cuB=document.getElementById('cu-big-btn'); if(cuB) cuB.style.display = currentRole==='dung' ? 'block' : 'none';   // v96
-    if(currentRole==='dung') renderApproveList();
+    apprSec.style.display = _isAdm() ? 'block' : 'none';   // v158: + GĐ
+    const cuB=document.getElementById('cu-big-btn'); if(cuB) cuB.style.display = _isAdm() ? 'block' : 'none';   // v96
+    if(_isAdm()) renderApproveList();
+    const nsB=document.getElementById('ns-btn'); if(nsB) nsB.style.display = currentRole==='dung' ? '' : 'none';   // v158: đồng bộ tên lên phiếu vẫn chỉ CT (ghi vào phiếu đã duyệt)
   }
   // v118: mục đồng bộ Lương → Sheet — chỉ D
   const luongSheetSec = document.getElementById('admin-luongsheet-section');
@@ -9481,10 +9486,10 @@ function renderSettings(){
     if(es){ es.style.display = employees.length ? 'block' : 'none'; if(employees.length) renderSettingsEmpList(); }
   }catch(e){}
   updateNotifSettingsStatus();
-  { const _pc=document.getElementById('person-list-card'); if(_pc) _pc.style.display = currentRole==='dung' ? '' : 'none'; }   // v95: Chỉ CT (quản trị) thấy
-  if(currentRole==='dung' && !_acctNamesLoaded){ _acctNamesLoaded = true; _loadAcctNames(); }
+  { const _pc=document.getElementById('person-list-card'); if(_pc) _pc.style.display = _isAdm() ? '' : 'none'; }   // v158: + GĐ   // v95: Chỉ CT (quản trị) thấy
+  if(_isAdm() && !_acctNamesLoaded){ _acctNamesLoaded = true; _loadAcctNames(); }
   const pl=document.getElementById('person-list');
-  const _accExtra = currentRole==='dung' ? _acctNames.filter(n=>!(persons||[]).some(p=>p && String(p.name||'').trim()===n)) : [];
+  const _accExtra = _isAdm() ? _acctNames.filter(n=>!(persons||[]).some(p=>p && String(p.name||'').trim()===n)) : [];
   const _accHtml = _accExtra.length ? `<div style="font-size:12px;color:var(--text-sub);margin:8px 0 4px">Tài khoản trong app (tự có trong ô chọn người đề xuất của anh):</div>`
     + _accExtra.map(n=>`<div class="person-item"><div class="person-info"><div class="person-avatar">${esc(initials(n))}</div><div><div class="person-name">${esc(n)}</div><div class="person-role">Tài khoản app</div></div></div></div>`).join('') : '';
   pl.innerHTML=(persons.length
@@ -9511,7 +9516,7 @@ function renderSettings(){
 }
 
 function addPerson(){
-  if(currentRole!=='dung'){ showToast('🔒 Chỉ CT sửa được danh sách này — nhắn CT thêm giúp'); return; }   // v62: luật máy chủ chỉ cho Dũng ghi meta
+  if(!_isAdm()){ showToast('🔒 Chỉ CT / GĐ sửa được danh sách này — nhắn CT / GĐ thêm giúp'); return; }   // v62: luật máy chủ chỉ cho Dũng ghi meta
   const name=document.getElementById('new-person-name').value.trim();
   const role=document.getElementById('new-person-role').value.trim();
   if(!name){ showToast('Vui lòng nhập tên'); return; }
@@ -9520,7 +9525,7 @@ function addPerson(){
   document.getElementById('new-person-name').value='';
   document.getElementById('new-person-role').value='';
 }
-function delPerson(i){ if(currentRole!=='dung'){ showToast('🔒 Chỉ CT sửa được danh sách này'); return; } persons.splice(i,1); save(); renderSettings(); }   // v62
+function delPerson(i){ if(!_isAdm()){ showToast('🔒 Chỉ CT / GĐ sửa được danh sách này'); return; } persons.splice(i,1); save(); renderSettings(); }   // v62
 
 // ══ v58 (D 28/11/2026) BẢO LÃNH — "tên bảo lãnh, chọn ngân hàng, ký quỹ bao nhiêu lấy từ nguồn nào nằm lại ngân hàng nào (trừ ở nguồn
 //    nộp, nằm sang phần ký quỹ), phí bảo lãnh trích từ TK nào hạch toán vào phí và lãi ngân hàng, thời hạn hết bảo lãnh (nhắc trước 5 ngày)".
@@ -15802,7 +15807,7 @@ function renderAccountsSettings(){
   const el=document.getElementById('acct-list'); if(!el) return;
   const raw=(_metaData&&_metaData.accounts)||{};
   const gs=ACCT_GROUPS.slice();
-  const _isD = currentRole==='dung';
+  const _isD = _isAdm();   // v158: + GĐ
   { const row=document.getElementById('acct-new-name'); const wrap=row && row.parentElement; if(wrap) wrap.style.display = _isD ? '' : 'none'; }   // thêm tài khoản: Chỉ CT
   if(!_isD && !Object.keys(raw).length){ el.innerHTML = '<div style="padding:10px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:12.5px">Chưa có danh sách tài khoản — chờ anh Dũng nạp.</div>'; return; }
   const gsel=document.getElementById('acct-new-group');
@@ -15850,7 +15855,7 @@ function _autoSeedAccounts(){
     .catch(()=>{ _seedTried=false; });
 }
 async function addAccount(){
-  if(currentRole!=='dung') return;
+  if(!_isAdm()) return;
   let g=(document.getElementById('acct-new-group')||{}).value||'';
   if(g==='__new' || !g){ g=(prompt('Tên nhóm / công ty mới (VD: CT 379, Tiền mặt):')||'').trim(); if(!g) return; }
   const nm=((document.getElementById('acct-new-name')||{}).value||'').trim();
@@ -15908,17 +15913,17 @@ async function _acctStdRun(){
   catch(e){ _acctStdDone=false; showToast('❌ Không đổi được tên ngân hàng: '+(e.code||e.message||'')+' — chưa có gì bị đổi'); }
 }
 async function renameAccount(k){
-  if(currentRole!=='dung' || !CASH_ACCT[k]) return;
+  if(!_isAdm() || !CASH_ACCT[k]) return;
   const nm=(prompt('Tên mới cho tài khoản '+CASH_ACCT[k].label+':', CASH_ACCT[k].name)||'').trim();
   if(!nm || nm===CASH_ACCT[k].name) return;
   try{ await db.ref('pva379/meta/accounts/'+k+'/name').set(nm); showToast('✅ Đã đổi tên'); }catch(e){ showToast('❌ '+(e.message||e.code||'')); }
 }
 async function toggleAccountOff(k){
-  if(currentRole!=='dung' || !CASH_ACCT[k]) return;
+  if(!_isAdm() || !CASH_ACCT[k]) return;
   try{ await db.ref('pva379/meta/accounts/'+k+'/off').set(CASH_ACCT[k].off ? null : true); }catch(e){ showToast('❌ '+(e.message||e.code||'')); }
 }
 async function deleteAccount(k){
-  if(currentRole!=='dung' || !CASH_ACCT[k]) return;
+  if(!_isAdm() || !CASH_ACCT[k]) return;
   if(_acctUsed(k)){ showToast('🔒 Tài khoản này đã có giao dịch — bấm "Ẩn" thay vì xoá (giữ sổ cũ đúng)'); return; }
   if(!confirm('Xoá tài khoản '+CASH_ACCT[k].label+'?')) return;
   try{ await db.ref('pva379/meta/accounts/'+k).remove(); showToast('🗑 Đã xoá'); }catch(e){ showToast('❌ '+(e.message||e.code||'')); }
@@ -16028,6 +16033,12 @@ function _cashWriter(){ return currentRole==='thuquy' || currentRole==='hien' ||
 function _isTreasurer(){ return currentRole==='thuquy' || currentRole==='hien'; }
 // v27 (D 26/11 "bỏ yêu cầu CT duyệt khi thay đổi, sửa, xoá — GĐ duyệt là được"): Hiền sửa thẳng / xoá thẳng như Dũng, duyệt đề nghị của thủ quỹ
 function _isApprover(){ return currentRole==='dung' || currentRole==='hien'; }
+// v158 (D 12/12 "cho Hiền quyền trong cài đặt như Dũng: thêm tk, thêm mục, cấp quyền"): quản trị Cài đặt = CT | GĐ.
+//  GĐ KHÔNG đụng được tài khoản CT (vai 'dung') và không cấp vai CT cho ai — luật máy chủ chặn y như vậy.
+function _isAdm(){ return currentRole==='dung' || currentRole==='hien'; }
+let _apvRoles = {};   // uid → vai, nạp ở renderApproveList
+function _admLocked(uid){ return currentRole!=='dung' && (_apvRoles[uid]==='dung'); }
+function _admGuard(uid){ if(!_isAdm()) return false; if(_admLocked(uid)){ showToast('🔒 Tài khoản CT chỉ CT tự sửa'); return false; } return true; }
 function cashCanWriteIn(){ return _cashWriter(); }   // v15 (D 26/11 "mở"): Hiền cũng ghi được thu / ký quỹ   // D chốt 26/09: Cân đối chỉ THỦ QUỸ (Thủ quỹ) nhập; dung = quản trị ngầm, không nêu trên app
 // v113 (D 31/10): TRẢ NỢ do Thủ quỹ ghi phải được Hiền DUYỆT mới tính (pending=true cho tới khi okH ghi). Chưa duyệt: không trừ số dư, không giảm nợ.
 function repayPending(r){ return !!(r && r.type==='repay' && r.pending===true); }
