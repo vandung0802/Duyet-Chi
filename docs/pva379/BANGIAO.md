@@ -55,6 +55,15 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v159 (D 12/12/2026) — Lãi ngân hàng (lãi tiền gửi) trong mục Thu
+- D chọn "2" (lãi tiền gửi / không kỳ hạn NH trả vào TK); "khoản nhỏ dưới 500k ko cần duyệt"; "mục thu sẽ có mục lãi ngân hàng, kế toán ngân hàng nhìn thấy và nhập được… dạng bảng kê để nhập nhiều mục".
+- Nguồn thu mới `CASH_SRC.lainh` "Lãi tiền gửi NH" → khoản `cashflow` type `in`, `src:'lainh'`, `site:''` (Chung công ty), `ky` (tháng), `kt` = kế toán NH. Ghi RIÊNG, không trừ vào lãi vay (515 / 635).
+- Tab Thu: khung "💰 Lãi ngân hàng" (`_laiNhBoxHtml`): tổng, tháng này, theo TK, bảng kê đang chờ (GĐ ✅ Duyệt / KT ✏️ Sửa), nút "🧾 Kê lãi tiền gửi" (KT NH) → `openBankKe({kind:'thu'})` chế độ lãi tiền gửi (nhiều dòng: ngày, TK nhận, tháng, số tiền, ghi chú).
+- Bảng kê NH thêm loại dòng `thu` (`BK_KIND.thu`). `saveBankKe`: dòng thu < 500.000 đ (`BK_THU_FREE`) ghi thẳng vào sổ (không okH), còn lại vào `bankReq` chờ GĐ duyệt; `bkApproveKe` dòng thu → khoản Thu (có okH). Số bù TK không tính dòng thu (cộng vào số dư khi tính thiếu). Cảnh báo trùng TK + tháng (`_thuLaiDup`).
+- Tab Vay NH khung Phí và lãi thêm ô "Lãi tiền gửi đã nhận" để so với lãi vay.
+- Luật: `cashflow/$id` .write thêm nhánh KT NH tạo khoản `in` + `lainh` + site '' + amount < 500000 + kt = mình + không okH; `type` cho phép như vậy; `bankReq/lines/kind` thêm `thu` (bắt có ky, không loanId). Đã ghi thì KT không sửa số (trường khoá như cũ).
+- Thử smoke117: 19/19 OK.
+
 ## v158 (D 12/12/2026) — GĐ (Hiền) quản trị Cài đặt như CT
 - D: "cho Hiền quyền trong cài đặt như Dũng nhé: thêm tk, thêm mục, cấp quyền...".
 - `_isAdm()` = CT | GĐ. GĐ thấy và làm được: duyệt / thu hồi tài khoản, cấp vai + vai thêm Kế toán + phòng, 🏦 Phụ trách NH, 📖 Xem sổ quỹ, 📑 Nhập app Hợp đồng, 📒 Có sổ thu chi, sửa tên, xoá tài khoản, ➕ Tạo tài khoản cho nhân viên, danh sách người đề xuất (thêm / xoá), tài khoản ngân hàng (thêm / đổi tên / ẩn / xoá).
