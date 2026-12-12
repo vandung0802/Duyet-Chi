@@ -55,6 +55,15 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v157 (D 12/12/2026) — Chi riêng gom theo mục
+- D: "ở mục chi riêng muốn gom các món theo các mục… làm thế cho tiện thôi, vì khoản này nhắn là kế toán chi, ko vào chi phí chung"; chốt danh sách "GĐ, CT, Trang, ngoại giao, CP khác, Thẻ CN, Khoản vay nhỏ"; "cái này chỉ để xem cho dễ thôi".
+- Trường mới `cat` trên khoản `cashflow` type `rieng`. CHỈ LÀ NHÃN — không đổi bất kỳ phép tính nào (số dư TK, chi phí, báo cáo, Cân đối).
+- Form chi riêng: ô "Mục *" bắt buộc khi ghi mới — nút chọn nhanh (`RIENG_CATS`) + gõ mục khác (`_riengCatNorm` khớp không dấu với mục đã có, ≤100 ký tự).
+- Tab Chi riêng: gom theo mục (bấm xổ, `riengGrpTog`), đầu mục có số món, chia theo người, tổng; món cũ chưa có mục vào "Chưa phân loại" (cuối).
+- Sửa mục món cũ: ✏️ Sửa (`_ceFields` rieng thêm `cat`) — Hiền / CT sửa thẳng, thủ quỹ gửi `editReq` (luật whitelist thêm `cat`).
+- Luật: `pva379/cashflow/$id/cat` như `payee` (≤100, khớp editReq khi duyệt đề nghị).
+- Thử máy giả lập smoke115: 10/10 OK.
+
 ## v156 (D 12/12/2026) — "Đề xuất hộ cho ai" trên phiếu P.KH
 - D: "thêm ô đề xuất hộ vào phiếu P.KH". Hộp lập phiếu P.KH có ô `kh-inp-forwho` (gợi ý `_fillForWhoList`) → `forWho` trên `khProposals`; BẮT BUỘC với mọi người lập trừ CT / GĐ (cho chính mình thì ghi tên mình); sửa phiếu P.KH của mình (chưa duyệt) cũng bắt buộc; thẻ hiện "🙋 Hộ cho:", ô tìm tab P.KH khớp tên này.
 - Luật `pva379/khProposals/$id/forWho` như `payee` (sau duyệt đóng băng).

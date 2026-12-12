@@ -2195,7 +2195,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261212-v156';
+const APP_VERSION = '20261212-v157';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -17218,7 +17218,7 @@ function _cashDelBtn0(r){
 // ── v19 (D 26/11/2026): "Các khoản nhập sai phải cho sửa — Trang bấm sửa, GĐ duyệt là được" ──
 // editReq {by, byName, ts, note, changes:{trường: giá trị mới}} trên khoản sổ quỹ. Hiền (không phải người đề nghị) / CT duyệt →
 // ghi đè đúng các trường + gỡ editReq (luật máy chủ chỉ cho đổi đúng giá trị đã đề nghị). Dũng sửa thẳng không cần duyệt.
-const CE_LBL = {bank:'Ngân hàng', amount:'Số tiền', desc:'Nội dung', date:'Ngày', principal:'Tiền gốc', interest:'Tiền lãi', lenderName:'Người / ngân hàng cho vay', rate:'Lãi suất (%/năm)', due:'Hạn trả', holder:'Nơi giữ ký quỹ', src:'Nguồn tiền', who:'Chi riêng của', payee:'Đơn vị / người nhận', lender:'Loại người cho vay'};
+const CE_LBL = {cat:'Mục', bank:'Ngân hàng', amount:'Số tiền', desc:'Nội dung', date:'Ngày', principal:'Tiền gốc', interest:'Tiền lãi', lenderName:'Người / ngân hàng cho vay', rate:'Lãi suất (%/năm)', due:'Hạn trả', holder:'Nơi giữ ký quỹ', src:'Nguồn tiền', who:'Chi riêng của', payee:'Đơn vị / người nhận', lender:'Loại người cho vay'};
 const CE_MONEY = {amount:1, principal:1, interest:1};
 function cashEditReq(r){ return (r && r.editReq && typeof r.editReq==='object' && r.editReq.changes) ? r.editReq : null; }
 function _ceFmt(f, v){ if(v===undefined||v===null||v==='') return '—'; if(CE_MONEY[f]) return fmtVND(+v||0); if(f==='src') return (CASH_SRC[v]||{}).label||String(v); if(f==='who') return (typeof RIENG_WHO!=='undefined' && RIENG_WHO[v])||String(v); if(f==='lender') return (LOAN_FROM[v]||{}).label||String(v); if(f==='date') return String(v).split('-').reverse().join('/'); return String(v); }
@@ -17229,7 +17229,7 @@ function _ceFields(r){
   if(t==='in') F.push(['src','src'],['payee','text']);
   if(t==='dep') F.push(['holder','text']);
   if(t==='loan') F.push(['lender','lender'],['lenderName','text'],['rate','num'],['due','date']);
-  if(t==='rieng') F.push(['who','who'],['payee','text']);
+  if(t==='rieng') F.push(['who','who'],['cat','cat'],['payee','text']);   // v157: mục
   if(t==='bankpay') F.push(['bank','text']);
   return F;
 }
@@ -17288,13 +17288,14 @@ function openCashEdit(id){
     if(kind==='num') return `<input class="form-input" id="ce-${f}" type="text" inputmode="decimal" value="${esc(v!=null?String(v):'')}">`;
     if(kind==='src') return `<select class="form-input form-select" id="ce-${f}">${Object.keys(CASH_SRC).map(k=>`<option value="${k}"${(r.src||'other')===k?' selected':''}>${esc(CASH_SRC[k].label)}</option>`).join('')}</select>`;
     if(kind==='who') return `<select class="form-input form-select" id="ce-${f}">${Object.keys(RIENG_WHO).map(k=>`<option value="${k}"${(RIENG_WHO[r.who]?r.who:'dung')===k?' selected':''}>${RIENG_WHO[k]}</option>`).join('')}</select>`;
+    if(kind==='cat') return `<input class="form-input" id="ce-${f}" type="text" list="rieng-cat-list" maxlength="100" value="${esc(v!=null?String(v):'')}" placeholder="GĐ / CT / Ngoại giao / …">`;   // v157
     if(kind==='lender') return `<select class="form-input form-select" id="ce-${f}"><option value="nh"${r.lender!=='canhan'?' selected':''}>🏦 Ngân hàng</option><option value="canhan"${r.lender==='canhan'?' selected':''}>👤 Cá nhân</option></select>`;
     return `<input class="form-input" id="ce-${f}" type="text" value="${esc(v!=null?String(v):'')}"${f==='payee'?' list="payee-list"':''}>`;
   };
   document.getElementById('cash-edit-fields').innerHTML = _ceFields(r).map(([f,k])=>`<div class="form-group"><label class="form-label">${CE_LBL[f]||f}</label>${inp(f,k)}</div>`).join('');
   document.getElementById('ce-note').value='';
   document.getElementById('cash-edit-submit').textContent = _isApprover() ? 'Lưu (sửa thẳng)' : 'Gửi đề nghị sửa — GĐ duyệt';
-  try{ _fillPayeeList(); }catch(e){}
+  try{ _fillPayeeList(); }catch(e){} try{ _riengCatChips(); }catch(e){}   // v157: gợi ý mục chi riêng
   document.getElementById('cash-edit-modal-overlay').style.display='flex';
 }
 function closeCashEdit(){ document.getElementById('cash-edit-modal-overlay').style.display='none'; _ceId=null; }
@@ -17305,6 +17306,7 @@ function _ceCollect(r){
     let v;
     if(k==='money') v = amtVal(el.value);
     else if(k==='num') v = parseFloat(String(el.value).replace(',', '.'))||0;
+    else if(k==='cat') v = _riengCatNorm(el.value);   // v157
     else v = String(el.value||'').trim();
     const cur = r[f];
     const same = (k==='money'||k==='num') ? (+(cur||0) === v) : (String(cur==null?'':cur) === v);
@@ -18936,6 +18938,7 @@ function openRiengModal(){
   if(!_riengCanWrite()){ showToast('🔒 Chỉ thủ quỹ / GĐ ghi được chi riêng'); return; }
   document.getElementById('rieng-inp-amount').value=''; document.getElementById('rieng-inp-desc').value=''; document.getElementById('rieng-inp-who').value='dung'; { const _pe=document.getElementById('rieng-inp-payee'); if(_pe) _pe.value=''; } try{ _fillPayeeList(); }catch(e){}
   document.getElementById('rieng-inp-date').value=ymdLocal(); try{ _refreshAcctSelects(false); }catch(e){} document.getElementById('rieng-inp-acct').value=_acctDefault();
+  { const c=document.getElementById('rieng-inp-cat'); if(c) c.value=''; } _riengCatChips();   // v157
   document.getElementById('rieng-modal-overlay').style.display='flex';
 }
 function closeRiengModal(){ document.getElementById('rieng-modal-overlay').style.display='none'; }
@@ -18947,7 +18950,9 @@ async function submitRieng(){
   const who = RIENG_WHO[document.getElementById('rieng-inp-who').value] ? document.getElementById('rieng-inp-who').value : 'dung';
   if(amount<=0){ showToast('⚠️ Nhập số tiền'); return; }
   if(!desc){ showToast('⚠️ Nhập nội dung'); return; }
-  const rec = { type:'rieng', who, amount, desc, payee: _payeeVal('rieng-inp-payee'), date: document.getElementById('rieng-inp-date').value||ymdLocal(),
+  const cat = _riengCatNorm((document.getElementById('rieng-inp-cat')||{}).value);   // v157: mục
+  if(!cat){ showToast('⚠️ Chọn mục (GĐ / CT / Ngoại giao / …)'); try{ document.getElementById('rieng-inp-cat').focus(); }catch(e){} return; }
+  const rec = { type:'rieng', who, amount, desc, cat, payee: _payeeVal('rieng-inp-payee'), date: document.getElementById('rieng-inp-date').value||ymdLocal(),
     acct: CASH_ACCT[document.getElementById('rieng-inp-acct').value]?document.getElementById('rieng-inp-acct').value:_acctDefault(),
     ts:Date.now(), by:(currentUser&&currentUser.uid)||'', byName:getCurrentUserName()||'' };
   try{
@@ -18956,13 +18961,23 @@ async function submitRieng(){
     closeRiengModal(); showToast('✅ Đã ghi chi riêng '+RIENG_WHO[who]);
   }catch(e){ showToast('❌ Không lưu được: '+(e.message||e.code||'')); }
 }
-function renderRiengList(){
-  const el=document.getElementById('cash-rieng-list'), sumEl=document.getElementById('rieng-sum'); if(!el) return;
-  const arr = cashflow.filter(r=>r.type==='rieng').sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.ts||0)-(a.ts||0));
-  if(!arr.length){ if(sumEl) sumEl.style.display='none'; el.innerHTML='<div class="card"><div class="card-body" style="padding:20px;text-align:center;color:var(--text-sub);font-size:13px">Chưa có khoản chi riêng nào</div></div>'; return; }
-  const N=v=>parseFloat(v)||0, tot=arr.reduce((a,r)=>a+N(r.amount),0), byW={dung:0,hien:0,trang:0}; arr.forEach(r=>{ byW[byW[r.who]!==undefined?r.who:'dung']+=N(r.amount); });
-  if(sumEl){ sumEl.style.display='block'; sumEl.innerHTML=`<div>${arr.length} khoản · Dũng ${fmtVND(byW.dung)} · Hiền ${fmtVND(byW.hien)}${byW.trang?' · Trang '+fmtVND(byW.trang):''}</div><div style="font-size:15px;font-weight:900;color:#b91c1c;margin-top:2px">Tổng chi riêng ${fmtVND(tot)}</div>`; }
-  el.innerHTML = arr.map(r=>`<div class="card"><div class="card-body" style="padding:11px 13px">
+// v157 (D 12/12 "ở mục chi riêng gom các món theo các mục… làm thế cho tiện thôi"; chốt: GĐ, CT, Trang, ngoại giao, CP khác, Thẻ CN, Khoản vay nhỏ — "chỉ để xem cho dễ thôi"):
+// trường cat chỉ là NHÃN để gom xem — không đổi cách tính (chi riêng vẫn không vào chi phí chung / công trình / nợ vay).
+const RIENG_CATS = ['GĐ','CT','Trang','Ngoại giao','CP khác','Thẻ CN','Khoản vay nhỏ'];   // D 12/12 chốt danh sách
+const RIENG_NOCAT = 'Chưa phân loại';
+let _riengOpen = new Set();
+function _riengCatNorm(v){ v=String(v||'').replace(/\s+/g,' ').trim().slice(0,100); if(!v) return ''; const k=_optFold(v); const hit=_riengCatAll().find(c=>_optFold(c)===k); return hit||v; }
+function _riengCatAll(){ const S=[...RIENG_CATS]; (cashflow||[]).forEach(r=>{ if(r.type==='rieng' && r.cat){ const c=String(r.cat); if(!S.some(x=>_optFold(x)===_optFold(c))) S.push(c); } }); return S; }
+function _riengCatChips(){
+  const box=document.getElementById('rieng-cat-chips'), inp=document.getElementById('rieng-inp-cat'), dl=document.getElementById('rieng-cat-list'); if(!box||!inp) return;
+  const all=_riengCatAll(), cur=_optFold(inp.value);
+  if(dl) dl.innerHTML=all.map(c=>`<option value="${esc(c)}">`).join('');
+  box.innerHTML=all.map(c=>{ const on=cur && _optFold(c)===cur; return `<button type="button" onclick="_riengCatPick('${ejs(c)}')" style="padding:5px 11px;border-radius:14px;font-size:12.5px;font-weight:700;cursor:pointer;border:1.5px solid ${on?'#7c3aed':'#ddd6fe'};background:${on?'#7c3aed':'#f5f3ff'};color:${on?'#fff':'#5b21b6'}">${esc(c)}</button>`; }).join('');
+}
+function _riengCatPick(c){ const inp=document.getElementById('rieng-inp-cat'); if(inp) inp.value=c; _riengCatChips(); }
+function riengGrpTog(k){ if(_riengOpen.has(k)) _riengOpen.delete(k); else _riengOpen.add(k); renderRiengList(); }
+function _riengCard(r, N){
+  return `<div class="card"><div class="card-body" style="padding:11px 13px">
       <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
         <div style="min-width:0;flex:1">
           <div style="font-size:14px;font-weight:700;color:var(--text);word-break:break-word">${esc(r.desc||'Chi riêng')}${r.payee?` <span style="font-size:11px;font-weight:600;color:var(--text-sub)">· 🏢 ${esc(r.payee)}</span>`:''}</div>
@@ -18977,7 +18992,25 @@ function renderRiengList(){
         <span style="display:flex;gap:6px">${cashAcctBtn(r)}${cashEditBtn(r)}${cashDelBtn(r)}</span>
       </div>
       ${cashEditReqBox(r)}${cashDelReqBox(r)}
-    </div></div>`).join('');
+    </div></div>`;
+}
+function renderRiengList(){
+  const el=document.getElementById('cash-rieng-list'), sumEl=document.getElementById('rieng-sum'); if(!el) return;
+  const arr = cashflow.filter(r=>r.type==='rieng').sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.ts||0)-(a.ts||0));
+  if(!arr.length){ if(sumEl) sumEl.style.display='none'; el.innerHTML='<div class="card"><div class="card-body" style="padding:20px;text-align:center;color:var(--text-sub);font-size:13px">Chưa có khoản chi riêng nào</div></div>'; return; }
+  const N=v=>parseFloat(v)||0, tot=arr.reduce((a,r)=>a+N(r.amount),0), byW={dung:0,hien:0,trang:0}; arr.forEach(r=>{ byW[byW[r.who]!==undefined?r.who:'dung']+=N(r.amount); });
+  if(sumEl){ sumEl.style.display='block'; sumEl.innerHTML=`<div>${arr.length} khoản · Dũng ${fmtVND(byW.dung)} · Hiền ${fmtVND(byW.hien)}${byW.trang?' · Trang '+fmtVND(byW.trang):''}</div><div style="font-size:15px;font-weight:900;color:#b91c1c;margin-top:2px">Tổng chi riêng ${fmtVND(tot)}</div>`; }
+  // v157: gom theo mục — bấm tên mục để xổ / thu
+  const G={}; arr.forEach(r=>{ const k=r.cat?_riengCatNorm(r.cat):RIENG_NOCAT; const g=G[k]||(G[k]={k, list:[], tot:0, w:{dung:0,hien:0,trang:0}}); g.list.push(r); g.tot+=N(r.amount); g.w[g.w[r.who]!==undefined?r.who:'dung']+=N(r.amount); });
+  const ks=Object.keys(G).sort((a,b)=>(a===RIENG_NOCAT)-(b===RIENG_NOCAT) || G[b].tot-G[a].tot);
+  el.innerHTML = ks.map(k=>{ const g=G[k], open=_riengOpen.has(k);
+    const who=['dung','hien','trang'].filter(w=>g.w[w]).map(w=>RIENG_WHO[w]+' '+fmtVND(g.w[w])).join(' · ');
+    return `<div onclick="riengGrpTog('${ejs(k)}')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 13px;margin:8px 0 ${open?'4px':'0'};border-radius:12px;background:${k===RIENG_NOCAT?'#f9fafb':'#f5f3ff'};border:1.5px solid ${k===RIENG_NOCAT?'#e5e7eb':'#ddd6fe'}">
+        <div style="min-width:0"><div style="font-size:14.5px;font-weight:900;color:${k===RIENG_NOCAT?'#6b7280':'#5b21b6'}">${open?'▾':'▸'} ${esc(k)} <span style="font-size:11.5px;font-weight:700;color:var(--text-sub)">· ${g.list.length} khoản</span></div>
+          <div style="font-size:11.5px;color:var(--text-sub);margin-top:2px">${who}</div></div>
+        <div style="font-size:15px;font-weight:900;color:#b91c1c;white-space:nowrap">−${fmtVND(g.tot)}</div></div>`
+      + (open ? g.list.map(r=>_riengCard(r,N)).join('') : '');
+  }).join('');
 }
 function openXferModal(){
   if(!_cashWriter()){ showToast('🔒 Chỉ thủ quỹ / GĐ mới ghi chuyển tiền giữa các tài khoản'); return; }
@@ -19290,6 +19323,9 @@ function updateCashBadge(){
     </div>
     <div class="form-group"><label class="form-label">Nội dung <span class="req">*</span></label><input class="form-input" id="rieng-inp-desc" type="text" placeholder="VD: Chuyển cho anh Dũng việc riêng"></div>
     <div class="form-group"><label class="form-label">Đơn vị / người nhận tiền</label><input class="form-input" id="rieng-inp-payee" type="text" list="payee-list" autocomplete="off" placeholder="VD: anh Nam / Cty X"></div>
+    <div class="form-group"><label class="form-label">Mục <span class="req">*</span> <span style="font-weight:400;color:var(--text-sub)">(chỉ để gom cho dễ xem — bấm chọn hoặc gõ mục mới)</span></label>
+      <div id="rieng-cat-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px"></div>
+      <input class="form-input" id="rieng-inp-cat" type="text" list="rieng-cat-list" autocomplete="off" maxlength="100" placeholder="VD: GĐ / CT / Ngoại giao / Thẻ CN…" oninput="_riengCatChips()"><datalist id="rieng-cat-list"></datalist></div>
     <button onclick="submitRieng()" class="btn-full btn-primary-full" style="font-size:15px;padding:13px">Lưu</button>
   </div>
 </div>
