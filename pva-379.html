@@ -1495,6 +1495,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
         <option value="cdt">Chủ đầu tư</option>
         <option value="tc">Thầu chính</option>
         <option value="ld">LĐ chuyển khoản (tiền cá nhân)</option>
+        <option value="lainh">Lãi tiền gửi NH</option>
         <option value="other">Khác</option>
       </select>
     </div>
@@ -2195,7 +2196,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261212-v158';
+const APP_VERSION = '20261212-v159';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -15734,6 +15735,7 @@ const CASH_SRC = {
   cdt:   {label:'Chủ đầu tư', color:'#0369a1'},
   tc:    {label:'Thầu chính', color:'#7c3aed'},   // PVA-379: công trình làm thầu phụ — tiền về từ thầu chính
   ld:    {label:'LĐ chuyển khoản', color:'#b45309'},   // v103 (D 02/12): lãnh đạo chuyển tiền cá nhân vào tài khoản công ty
+  lainh: {label:'Lãi tiền gửi NH', color:'#0f766e'},   // v159 (D 12/12): NH trả lãi tiền gửi / không kỳ hạn vào TK — kế toán NH kê, GĐ duyệt
   other: {label:'Khác',       color:'#6b7280'},
 };
 // PVA-379: KHÔNG có "trả lại vốn góp" (chỉ liên danh Gia Bình có) — luật máy chủ cũng đã bỏ loại 'ret'
@@ -17154,6 +17156,25 @@ function renderCashChart(){
   }).join('');
 }
 
+// ══ v159 (D 12/12 "mục thu sẽ có mục lãi ngân hàng, kế toán ngân hàng nhìn thấy và nhập được, dưới 500k ko cần duyệt, dạng bảng kê nhập nhiều mục") ══
+function _laiNhBoxHtml(){
+  const rs=(cashflow||[]).filter(r=>r.type==='in' && r.src==='lainh' && _inLedgerRec(r)), N=v=>parseFloat(v)||0, tot=rs.reduce((a,r)=>a+N(r.amount),0);
+  const ky=ymdLocal().slice(0,7), thisM=rs.filter(r=>(r.ky||String(r.date||'').slice(0,7))===ky).reduce((a,r)=>a+N(r.amount),0);
+  const pend=(typeof _bkPendList==='function'?_bkPendList():[]).filter(q=>q.kind==='ke' && !q.rej && _bkLines(q).some(x=>x.kind==='thu'));
+  const kt=_isBankKT(), apv=_isApprover();
+  if(!rs.length && !pend.length && !kt && !apv) return '';
+  const byA={}; rs.forEach(r=>{ byA[r.acct]=(byA[r.acct]||0)+N(r.amount); });
+  const pl=pend.map(q=>{ const L=_bkLines(q).filter(x=>x.kind==='thu'), t=L.reduce((a,x)=>a+N(x.amount),0);
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;padding:5px 0;border-top:1px dashed #cbd5e1"><span>⏳ <b>${L.length} dòng</b> · ${fmtVND(t)} · ${esc(q.byName||'')} — chờ GĐ duyệt</span><span style="display:flex;gap:4px">${apv?`<button onclick="openBkApprove('${sid(q.id)}')" style="padding:4px 10px;border:none;border-radius:8px;background:#047857;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer">✅ Duyệt</button>`:''}${q.by===_uidMe()?`<button onclick="bkEdit('${sid(q.id)}')" style="padding:4px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:11.5px;font-weight:700;cursor:pointer">✏️ Sửa</button>`:''}</span></div>`; }).join('');
+  return `<div class="card" style="border-left:4px solid #0f766e"><div class="card-body" style="padding:10px 10px 12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:13px;color:#0f766e">💰 Lãi ngân hàng (lãi tiền gửi)</b><b style="font-size:15px;color:#0f766e">${fmtVND(tot)}</b></div>
+    <div style="font-size:11.5px;color:var(--text-sub);margin-top:2px">Tháng ${ky.slice(5)}/${ky.slice(0,4)}: <b>${fmtVND(thisM)}</b> · ${rs.length} khoản · dưới 500.000 đ kế toán NH ghi thẳng, từ 500.000 đ GĐ duyệt</div>
+    ${Object.keys(byA).length?`<details style="margin-top:4px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--text-sub)">Theo tài khoản (${Object.keys(byA).length})</summary>${Object.keys(byA).sort((a,b)=>byA[b]-byA[a]).map(a=>`<div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0">${esc(acctLabel(a))}<b>${fmtVND(byA[a])}</b></div>`).join('')}</details>`:''}
+    ${pl}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${kt?`<button onclick="openBankKe({kind:'thu'})" style="padding:8px 12px;border:none;border-radius:10px;background:#0f766e;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer">🧾 Kê lãi tiền gửi</button>`:''}${rs.length?`<button onclick="_laiNhFilter()" style="padding:8px 12px;border:1px solid #99f6e4;border-radius:10px;background:#f0fdfa;color:#0f766e;font-size:12.5px;font-weight:700;cursor:pointer">📋 Xem các khoản</button>`:''}</div>
+  </div></div>`;
+}
+function _laiNhFilter(){ const f=document.getElementById('in-filter'); if(f){ f.value='lainh'; renderCashList('in'); const l=document.getElementById('cash-in-list'); if(l) l.scrollIntoView({behavior:'smooth', block:'start'}); } }
 // ── THU: bảng đối soát theo bên góp (chụp gửi cho 134 là xong) ──
 function renderCashInSrc(){
   const el = document.getElementById('cash-in-src'); if(!el) return;
@@ -17163,7 +17184,7 @@ function renderCashInSrc(){
     <div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:13px">📥 Tổng đã thu</b><b style="font-size:16px;color:#047857">${fmtVND(t.thu)}</b></div>
     ${srcLine?`<div style="font-size:11.5px;margin-top:3px">${srcLine}</div>`:''}
     ${_thuSiteTableHtml()}
-  </div></div>`;   // v128 (D 05/12): bỏ bảng Theo công trình đủ cột; v129: bảng thu theo công trình × nguồn (chỉ khoản thu)
+  </div></div>` + _laiNhBoxHtml();   // v128 (D 05/12): bỏ bảng Theo công trình đủ cột; v129: bảng thu theo công trình × nguồn (chỉ khoản thu)
 }
 
 // ── DANH SÁCH: Thu (type='in') hoặc Ký quỹ (type='dep') ──
@@ -18404,7 +18425,13 @@ function renderNhKhacSec(){
 //  pva379/bankBu/<id>: tiền thủ quỹ phải chuyển bù vào TK bị trích. GĐ duyệt bảng kê thì tự tạo (số bù GĐ sửa được);
 //    kế toán NH tự đề nghị (req) → GĐ duyệt số (amount) / từ chối. Thủ quỹ bấm Bù, chọn TK nguồn → khoản chuyển nội bộ + paid/<mã>. Bù đủ thì đóng.
 let bankReq = {}, bankBu = {};
-const BK_KIND = { lai:'Lãi', goc:'Gốc', phi:'Phí', khac:'Chi phí khác' };
+const BK_THU_FREE = 500000;   // v159: lãi tiền gửi dưới mức này kế toán NH ghi thẳng (luật máy chủ cũng đặt < 500000)
+const BK_KIND = { lai:'Lãi', goc:'Gốc', phi:'Phí', khac:'Chi phí khác', thu:'💰 Lãi tiền gửi (NH trả vào)' };   // v159: thu = TIỀN VÀO (khoản Thu nguồn lainh, Chung công ty)
+// v159: lãi tiền gửi đã có cho TK + tháng (trong sổ hoặc bảng kê khác đang chờ)
+function _thuLaiDup(acct, ky, exceptReq){ if(!acct || !ky) return '';
+  if((cashflow||[]).some(r=>r.type==='in' && r.src==='lainh' && r.acct===acct && r.ky===ky)) return 'TK này đã ghi lãi tiền gửi tháng '+ky.slice(5)+'/'+ky.slice(0,4);
+  const q=Object.keys(bankReq||{}).find(id=>id!==exceptReq && bankReq[id] && bankReq[id].kind==='ke' && !bankReq[id].ok && !bankReq[id].rej && _bkLines(bankReq[id]).some(x=>x.kind==='thu' && x.acct===acct && x.ky===ky));
+  return q ? 'Bảng kê khác đang chờ duyệt đã có lãi tiền gửi TK này tháng '+ky.slice(5)+'/'+ky.slice(0,4) : ''; }
 function _bankListen(){
   if(!db || !(currentUser && (_isBankKT() || _cashCanSee()))) return;
   ['bankReq','bankBu'].forEach(n=>{ db.ref('pva379/'+n).off('value'); db.ref('pva379/'+n).on('value', snap=>{ if(n==='bankReq'){ bankReq=snap.val()||{}; _bankReqLoaded=true; try{ setTimeout(_acctStdRun, 1500); }catch(e){} } else bankBu=snap.val()||{};
@@ -18671,7 +18698,7 @@ function bkEdit(id){
 }
 
 // ── BẢNG KÊ khoản NH tự trích TK ──
-let _bkEditId = '';
+let _bkEditId = '', _bkDefKind = '';
 function openBankKe(pre, editId){
   if(!_isBankKT()){ showToast('🔒 Chỉ kế toán ngân hàng khai bảng kê'); return; }
   _bkEditId = editId||'';
@@ -18679,7 +18706,18 @@ function openBankKe(pre, editId){
   const ov=document.createElement('div'); ov.id='bk-ov';
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:10px;overflow:auto';
   const q=editId?bankReq[editId]:null;
-  ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:14px;width:100%;max-width:640px;margin-top:3vh">
+  const tm = (pre && pre.kind==='thu') || (q && _bkLines(q).length && _bkLines(q).every(x=>x.kind==='thu'));   // v159: bảng kê LÃI TIỀN GỬI (mở từ tab Thu)
+  _bkDefKind = tm ? 'thu' : '';
+  ov.innerHTML = tm ? `<div style="background:#fff;border-radius:14px;padding:14px;width:100%;max-width:640px;margin-top:3vh">
+    <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:15px;font-weight:800">💰 ${editId?'Sửa bảng kê lãi tiền gửi':'Bảng kê lãi tiền gửi ngân hàng'}</div><button type="button" onclick="document.getElementById('bk-ov').remove()" style="border:none;background:#f1f5f9;border-radius:8px;padding:4px 10px;font-size:15px;cursor:pointer">✕</button></div>
+    <div style="font-size:11.5px;color:var(--text-sub);margin:4px 0 8px;line-height:1.45">Mỗi dòng = một lần ngân hàng trả lãi vào TK (ghi tháng của kỳ lãi). <b>Dưới 500.000 đ ghi thẳng vào sổ</b>; từ 500.000 đ trở lên chờ GĐ duyệt. Vào mục Thu, nguồn Lãi tiền gửi NH, Chung công ty.</div>
+    <div id="bk-rows"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+      <button type="button" onclick="bkAddRow({kind:'thu'})" style="padding:7px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:12.5px;font-weight:700;cursor:pointer">➕ Thêm dòng</button>
+    </div>
+    <div id="bk-sum" style="margin-top:8px;font-size:13px;font-weight:800"></div>
+    <div class="form-group" style="margin-top:8px"><label class="form-label">Ghi chú cho GĐ</label><input id="bk-note" class="form-input" value="${esc((q&&q.note)||'')}"></div>
+    <button type="button" onclick="saveBankKe()" style="width:100%;padding:11px;border:none;border-radius:10px;background:#0f766e;color:#fff;font-weight:800;cursor:pointer">💾 Lưu (từ 500.000 đ gửi GĐ duyệt)</button></div>` : `<div style="background:#fff;border-radius:14px;padding:14px;width:100%;max-width:640px;margin-top:3vh">
     <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:15px;font-weight:800">🧾 ${editId?'Sửa bảng kê':(pre?'Khai '+({lai:'trả lãi',goc:'trả gốc',phi:'phí ngân hàng',khac:'chi phí khác ngân hàng'}[pre.kind]||'khoản ngân hàng'):'Bảng kê khoản ngân hàng tự trích TK')}</div><button type="button" onclick="document.getElementById('bk-ov').remove()" style="border:none;background:#f1f5f9;border-radius:8px;padding:4px 10px;font-size:15px;cursor:pointer">✕</button></div>
     <div style="font-size:11.5px;color:var(--text-sub);margin:4px 0 8px;line-height:1.45">Mỗi dòng = một lần ngân hàng trích TK. <b>Lãi / Gốc</b> phải chọn đúng khế ước (lãi kèm tháng). GĐ duyệt cả bảng một lần — dòng sai GĐ bỏ tick.</div>
     <div id="bk-rows"></div>
@@ -18701,7 +18739,7 @@ function bkAddRow(x){
   x=x||{}; const box=document.getElementById('bk-rows'); if(!box) return; const n=++_bkRowN;
   const d=document.createElement('div'); d.className='bk-row'; d.dataset.n=n;
   d.style.cssText='border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-top:6px;background:#f8fafc';
-  const kind=x.kind||'phi', firstAcct=Object.keys(CASH_ACCT).find(k=>!CASH_ACCT[k].off && CASH_ACCT[k].icon!=='💵')||'';
+  const kind=x.kind||_bkDefKind||'phi', firstAcct=Object.keys(CASH_ACCT).find(k=>!CASH_ACCT[k].off && CASH_ACCT[k].icon!=='💵')||'';
   d.innerHTML=`<div style="display:flex;gap:6px;flex-wrap:wrap">
       <input type="date" class="form-input bk-date" value="${esc(x.date||ymdLocal())}" style="flex:1;min-width:130px;margin:0">
       <select class="form-input form-select bk-kind" onchange="bkRowUi(this)" style="flex:1;min-width:110px;margin:0">${Object.keys(BK_KIND).map(k=>`<option value="${k}"${k===kind?' selected':''}>${BK_KIND[k]}</option>`).join('')}</select>
@@ -18716,28 +18754,32 @@ function bkAddRow(x){
   box.appendChild(d); bkRowUi(d.querySelector('.bk-kind')); bkSum();
 }
 function bkRowUi(el){ const r=el.closest('.bk-row'); if(!r) return; const k=r.querySelector('.bk-kind').value, ln=r.querySelector('.bk-loan'), ky=r.querySelector('.bk-ky');
-  ky.style.display = k==='lai' ? '' : 'none'; ln.style.display = (k==='khac') ? 'none' : '';
+  ky.style.display = (k==='lai'||k==='thu') ? '' : 'none'; ln.style.display = (k==='khac'||k==='thu') ? 'none' : '';
+  { const ac=r.querySelector('.bk-acct'); if(ac) ac.title = k==='thu' ? 'TK nhận lãi' : 'TK bị trích'; ky.title = k==='thu' ? 'Lãi tiền gửi của tháng' : 'Lãi của tháng'; }   // v159
   ln.options[0].textContent = (k==='lai'||k==='goc') ? '— Chọn khế ước * —' : '— Không gắn khế ước —';
   if(k==='lai'||k==='goc'){ const l=(cashflow||[]).find(x=>x.id===ln.value); if(l && CASH_ACCT[l.acct] && !r.dataset.acctSet){ r.querySelector('.bk-acct').value=l.acct; } }
   bkSum(); }
 function _bkRead(){
   const rows=[...document.querySelectorAll('#bk-rows .bk-row')], out=[], errs=[];
-  rows.forEach((r,i)=>{ const v=c=>r.querySelector(c).value; const kind=v('.bk-kind'), amount=parseAmountInput(r.querySelector('.bk-amt')), acct=v('.bk-acct'), date=v('.bk-date'), loanId=kind==='khac'?'':v('.bk-loan'), ky=v('.bk-ky'), note=(v('.bk-note')||'').trim().slice(0,300);
+  rows.forEach((r,i)=>{ const v=c=>r.querySelector(c).value; const kind=v('.bk-kind'), amount=parseAmountInput(r.querySelector('.bk-amt')), acct=v('.bk-acct'), date=v('.bk-date'), loanId=(kind==='khac'||kind==='thu')?'':v('.bk-loan'), ky=v('.bk-ky'), note=(v('.bk-note')||'').trim().slice(0,300);
     if(!(amount>0)){ errs.push('Dòng '+(i+1)+': nhập số tiền'); return; }
-    if(!CASH_ACCT[acct]){ errs.push('Dòng '+(i+1)+': chọn TK bị trích'); return; }
+    if(!CASH_ACCT[acct]){ errs.push('Dòng '+(i+1)+': chọn '+(kind==='thu'?'TK nhận lãi':'TK bị trích')); return; }
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ errs.push('Dòng '+(i+1)+': chọn ngày'); return; }
     if((kind==='lai'||kind==='goc') && !loanId){ errs.push('Dòng '+(i+1)+': '+BK_KIND[kind]+' phải chọn khế ước'); return; }
-    if(kind==='lai' && !/^\d{4}-\d{2}$/.test(ky)){ errs.push('Dòng '+(i+1)+': chọn tháng của kỳ lãi'); return; }
-    const x={date, acct, kind, amount}; if(loanId) x.loanId=loanId; if(kind==='lai') x.ky=ky; if(note) x.note=note; x._el=r; out.push(x); });
+    if((kind==='lai'||kind==='thu') && !/^\d{4}-\d{2}$/.test(ky)){ errs.push('Dòng '+(i+1)+': chọn tháng của kỳ lãi'); return; }
+    const x={date, acct, kind, amount}; if(loanId) x.loanId=loanId; if(kind==='lai'||kind==='thu') x.ky=ky; if(note) x.note=note; x._el=r; out.push(x); });
   return {rows:out, errs};
 }
 function bkSum(){ const rd=_bkRead(), el=document.getElementById('bk-sum'); if(!el) return;
   const seen={};
   rd.rows.forEach(x=>{ let w=''; if(x.kind==='lai'){ const k=x.loanId+'|'+x.ky; w = seen[k] ? 'Trùng lãi cùng khế ước, cùng tháng trong bảng này' : _laiKyDup(x.loanId, x.ky, _bkEditId); seen[k]=1; }
     if(x.kind==='goc'){ const l=(cashflow||[]).find(r=>r.id===x.loanId); if(l && x.amount>loanLeft(l)+0.5) w='Trả gốc nhiều hơn còn nợ ('+fmtVND(loanLeft(l))+')'; }
+    if(x.kind==='thu'){ const k='t|'+x.acct+'|'+x.ky; w = seen[k] ? 'Trùng lãi tiền gửi cùng TK, cùng tháng trong bảng này' : _thuLaiDup(x.acct, x.ky, _bkEditId); seen[k]=1; }   // v159
     const we=x._el.querySelector('.bk-warn'); if(we) we.textContent = w ? '⚠️ '+w : ''; });
-  const by={}; rd.rows.forEach(x=>{ by[x.acct]=(by[x.acct]||0)+x.amount; });
-  el.innerHTML = rd.rows.length ? `Tổng ${fmtVND(rd.rows.reduce((t,x)=>t+x.amount,0))}<div style="font-size:11.5px;font-weight:600;color:var(--text-sub)">${Object.keys(by).map(k=>esc(acctLabel(k))+': '+fmtVND(by[k])).join(' · ')}</div>` : '';
+  const by={}, outR=rd.rows.filter(x=>x.kind!=='thu'), thuR=rd.rows.filter(x=>x.kind==='thu'); outR.forEach(x=>{ by[x.acct]=(by[x.acct]||0)+x.amount; });   // v159: lãi tiền gửi tính riêng (tiền vào)
+  const thuT=thuR.reduce((t,x)=>t+x.amount,0);
+  const nFree=thuR.filter(x=>x.amount<BK_THU_FREE).length;
+  el.innerHTML = rd.rows.length ? `${outR.length?'NH trích '+fmtVND(outR.reduce((t,x)=>t+x.amount,0)):''}${thuT?`${outR.length?' · ':''}<span style="color:#0f766e">Lãi tiền gửi nhận ${fmtVND(thuT)}</span>`:''}<div style="font-size:11.5px;font-weight:600;color:var(--text-sub)">${Object.keys(by).map(k=>esc(acctLabel(k))+': '+fmtVND(by[k])).join(' · ')}</div>` + (nFree?`<div style="font-size:11.5px;font-weight:700;color:#0f766e">💰 ${nFree} dòng lãi tiền gửi dưới 500.000 đ ghi thẳng vào sổ, không cần GĐ duyệt</div>`:'') : '';
 }
 function bkFillLai(){
   const ky=ymdLocal().slice(0,7), have=new Set(_bkRead().rows.filter(x=>x.kind==='lai').map(x=>x.loanId+'|'+x.ky)); let n=0;
@@ -18751,13 +18793,21 @@ async function saveBankKe(){
   if(!rd.rows.length){ showToast('⚠️ Kê ít nhất một dòng'); return; }
   const warns=[...document.querySelectorAll('#bk-rows .bk-warn')].map(w=>w.textContent).filter(Boolean);
   if(warns.length && !confirm('Có cảnh báo:\n'+warns.join('\n')+'\n\nVẫn gửi?')) return;
-  const lines={}; rd.rows.forEach((x,i)=>{ const y=Object.assign({},x); delete y._el; lines[i]=y; });
+  // v159 (D 12/12 "khoản nhỏ dưới 500k ko cần duyệt"): dòng lãi tiền gửi < 500.000 đ ghi thẳng vào sổ (Thu, Chung công ty), không vào bảng kê
+  const direct=rd.rows.filter(x=>x.kind==='thu' && x.amount < BK_THU_FREE), rest=rd.rows.filter(x=>!(x.kind==='thu' && x.amount < BK_THU_FREE));
+  const lines={}; rest.forEach((x,i)=>{ const y=Object.assign({},x); delete y._el; lines[i]=y; });
   const id=_bkEditId || db.ref('pva379/bankReq').push().key, note=((document.getElementById('bk-note')||{}).value||'').trim().slice(0,500);
   const q={ kind:'ke', lines, by:_uidMe(), byName:(getCurrentUserName()||'').slice(0,200), ts:Date.now() }; if(note) q.note=note;
+  const up={}, recs=[], uid=_uidMe(), nm=(getCurrentUserName()||'').slice(0,200), ts=Date.now();
+  direct.forEach(x=>{ const k=db.ref('pva379/cashflow').push().key, r={ type:'in', src:'lainh', site:'', ky:x.ky, amount:Math.round(x.amount), desc:('Lãi tiền gửi tháng '+x.ky.slice(5)+'/'+x.ky.slice(0,4)+' — '+String((CASH_ACCT[x.acct]||{}).label||'')+(x.note?' — '+x.note:'')).slice(0,300), date:x.date, acct:x.acct, by:uid, byName:nm, kt:uid, ktName:nm, ts };
+    up['pva379/cashflow/'+k]=r; recs.push(Object.assign({id:k}, r)); });
+  if(rest.length) up['pva379/bankReq/'+id]=q; else if(_bkEditId) up['pva379/bankReq/'+id]=null;   // sửa bảng kê cũ mà giờ chỉ còn khoản nhỏ → bỏ bảng kê
   _cashBusySet(true);
-  try{ await db.ref('pva379/bankReq/'+id).set(q); const ov=document.getElementById('bk-ov'); if(ov) ov.remove(); _bkEditId='';
-    const tot=rd.rows.reduce((t,x)=>t+x.amount,0); showToast('📨 Đã gửi bảng kê '+fmtVND(tot)+' — chờ GĐ duyệt');
-    try{ sendPushNotif('🧾 '+(q.byName||'Kế toán NH')+' gửi bảng kê ngân hàng '+fmtVND(tot), rd.rows.length+' dòng · chờ GĐ duyệt', ['dung','hien']); }catch(e){} }
+  try{ await db.ref().update(up); const ov=document.getElementById('bk-ov'); if(ov) ov.remove(); _bkEditId='';
+    recs.forEach(r=>{ try{ syncCashToSheet(r); }catch(e){} });
+    const tot=rest.reduce((t,x)=>t+x.amount,0), dT=direct.reduce((t,x)=>t+x.amount,0);
+    showToast([rest.length?'📨 Đã gửi bảng kê '+fmtVND(tot)+' — chờ GĐ duyệt':'', direct.length?'💰 Đã ghi thẳng '+direct.length+' khoản lãi tiền gửi '+fmtVND(dT)+' (dưới 500.000 đ, không cần duyệt)':''].filter(Boolean).join(' · '));
+    if(rest.length) try{ sendPushNotif('🧾 '+(q.byName||'Kế toán NH')+' gửi bảng kê ngân hàng '+fmtVND(tot), rest.length+' dòng · chờ GĐ duyệt', ['dung','hien']); }catch(e){} }
   catch(e){ showToast('❌ Không gửi được: '+(e.code||e.message||'')); }
   finally{ _cashBusySet(false); }
 }
@@ -18771,9 +18821,10 @@ function openBkApprove(id){
     <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:15px;font-weight:800">✅ Duyệt bảng kê — ${esc(q.byName||'')}</div><button type="button" onclick="document.getElementById('bka-ov').remove()" style="border:none;background:#f1f5f9;border-radius:8px;padding:4px 10px;font-size:15px;cursor:pointer">✕</button></div>
     ${q.note?`<div style="font-size:12px;color:var(--text-sub);margin-top:4px">Ghi chú: ${esc(q.note)}</div>`:''}
     <div style="font-size:11.5px;color:var(--text-sub);margin:6px 0">Bỏ tick dòng sai. Dòng được duyệt ghi sổ ngay: trừ TK; lãi vào lãi đã trả của khế ước, gốc giảm nợ, phí vào mục Phí và lãi NH.</div>
-    ${_bkLines(q).map(x=>{ const l=x.loanId?(cashflow||[]).find(r=>r.id===x.loanId):null, dup=x.kind==='lai'?_laiKyDup(x.loanId,x.ky,id):'';
-      return `<label style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px solid #f1f5f9;font-size:12.5px;cursor:pointer"><input type="checkbox" class="bka-ln" data-i="${sid(x.i)}" data-acct="${esc(x.acct)}" data-amt="${+x.amount||0}" checked onchange="bkaSum()" style="width:18px;height:18px;margin-top:1px">
-        <span style="flex:1"><b>${esc(BK_KIND[x.kind]||x.kind)}</b>${x.ky?' tháng '+esc(x.ky.slice(5)+'/'+x.ky.slice(0,4)):''}${l?' · '+esc(_loanShort(l)):''} · ${esc(x.date||'')} · ${esc((CASH_ACCT[x.acct]||{}).label||'')}${x.note?' · '+esc(x.note):''}${dup?`<br><b style="color:#b45309">⚠️ ${esc(dup)}</b>`:''}</span><b style="white-space:nowrap">${fmtVND(+x.amount||0)}</b></label>`; }).join('')}
+    ${_bkLines(q).map(x=>{ const l=x.loanId?(cashflow||[]).find(r=>r.id===x.loanId):null, dup=x.kind==='lai'?_laiKyDup(x.loanId,x.ky,id):x.kind==='thu'?_thuLaiDup(x.acct,x.ky,id):'';
+      return `<label style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px solid #f1f5f9;font-size:12.5px;cursor:pointer"><input type="checkbox" class="bka-ln" data-i="${sid(x.i)}" data-acct="${esc(x.acct)}" data-amt="${+x.amount||0}" data-kind="${esc(x.kind)}" checked onchange="bkaSum()" style="width:18px;height:18px;margin-top:1px">
+        <span style="flex:1"><b>${esc(BK_KIND[x.kind]||x.kind)}</b>${x.ky?' tháng '+esc(x.ky.slice(5)+'/'+x.ky.slice(0,4)):''}${l?' · '+esc(_loanShort(l)):''} · ${esc(x.date||'')} · ${esc((CASH_ACCT[x.acct]||{}).label||'')}${x.note?' · '+esc(x.note):''}${dup?`<br><b style="color:#b45309">⚠️ ${esc(dup)}</b>`:''}</span><b style="white-space:nowrap;${x.kind==='thu'?'color:#0f766e':''}">${x.kind==='thu'?'+':''}${fmtVND(+x.amount||0)}</b></label>`; }).join('')}
+    ${_bkLines(q).some(x=>x.kind==='thu')?'<div style="font-size:11.5px;color:#0f766e;margin-top:4px">💰 Lãi tiền gửi: duyệt thì vào mục Thu (nguồn Lãi tiền gửi NH, Chung công ty), cộng vào TK nhận.</div>':''}
     <div style="margin-top:10px;padding:10px;background:#fef2f2;border-radius:10px">
       <div style="font-size:13px;font-weight:900;color:#b91c1c">🆘 Số tiền thủ quỹ phải bù vào từng TK</div>
       <div style="font-size:11px;color:var(--text-sub);margin:2px 0 6px">TK thiếu mới bù: ô sẵn bằng đúng số thiếu sau khi trích (TK đủ tiền thì để trống = không bù). Sửa được.</div>
@@ -18783,12 +18834,12 @@ function openBkApprove(id){
   document.body.appendChild(ov); bkaSum();
 }
 function bkaSum(){
-  const by={}; let tot=0; document.querySelectorAll('#bka-ov .bka-ln').forEach(c=>{ if(!c.checked) return; const a=c.dataset.acct, v=+c.dataset.amt||0; by[a]=(by[a]||0)+v; tot+=v; });
+  const by={}, inB={}; let tot=0, thuT=0; document.querySelectorAll('#bka-ov .bka-ln').forEach(c=>{ if(!c.checked) return; const a=c.dataset.acct, v=+c.dataset.amt||0; if(c.dataset.kind==='thu'){ inB[a]=(inB[a]||0)+v; thuT+=v; return; } by[a]=(by[a]||0)+v; tot+=v; });   // v159: lãi tiền gửi = tiền vào, không cần bù
   const box=document.getElementById('bka-bu'); if(!box) return;
   const keep={}; box.querySelectorAll('.bka-buin').forEach(i=>{ if(i.dataset.touched) keep[i.dataset.acct]=i.value; });
-  const T=cashTotals(), bal=a=>+((T.byAcct||{})[a]||0), need=a=>Math.max(0, Math.round(by[a]-bal(a)));   // v146 (D 09/12): TK thiếu mới bù, số bù = đúng số thiếu sau khi trích
+  const T=cashTotals(), bal=a=>+((T.byAcct||{})[a]||0)+(inB[a]||0), need=a=>Math.max(0, Math.round(by[a]-bal(a)));   // v146 (D 09/12): TK thiếu mới bù, số bù = đúng số thiếu sau khi trích
   box.innerHTML = Object.keys(by).length ? Object.keys(by).map(a=>{ const af=bal(a)-by[a], n=need(a); return `<div style="display:flex;gap:8px;align-items:center;margin-top:7px"><span style="flex:1;font-size:12.5px;font-weight:700">${esc(acctLabel(a))}<br><span style="font-weight:400;color:var(--text-sub);font-size:11.5px">trích ${fmtVND(by[a])} · đang có ${fmtVND(bal(a))} · sau trích <b style="color:${af<-0.5?'#b91c1c':'#047857'}">${af<0?'−':''}${fmtVND(Math.abs(af))}</b>${n?' → thiếu, cần bù':' → đủ, không bù'}</span></span><input class="form-input bka-buin" data-acct="${esc(a)}" ${keep[a]!==undefined?'data-touched="1"':''} type="text" inputmode="numeric" placeholder="0 = không bù" value="${keep[a]!==undefined?esc(keep[a]):(n?Number(n).toLocaleString('vi-VN'):'')}" oninput="fmtAmountInput(this);this.dataset.touched=1" style="width:150px;margin:0"></div>`; }).join('') : '<div style="font-size:12px;color:var(--text-sub)">Không còn dòng nào được tick</div>';
-  const s=document.getElementById('bka-sum'); if(s) s.textContent='Duyệt '+fmtVND(tot);
+  const s=document.getElementById('bka-sum'); if(s) s.textContent='Duyệt'+(tot?' NH trích '+fmtVND(tot):'')+(thuT?(tot?' ·':'')+' lãi tiền gửi nhận '+fmtVND(thuT):'');
 }
 async function bkApproveKe(){
   if(_cashBusy() || !_isApprover()) return; const ov=document.getElementById('bka-ov'); if(!ov) return; const id=ov.dataset.id, q=bankReq[id]; if(!q || q.ok) return;
@@ -18802,7 +18853,9 @@ async function bkApproveKe(){
   const uid=_uidMe(), nm=(getCurrentUserName()||'').slice(0,200), ts=Date.now(), okH={by:uid, name:nm, ts}, up={}, cf=[], recs=[];
   const kt={ kt:q.by, ktName:(q.byName||'').slice(0,200), byName:(q.byName||nm).slice(0,200), by:uid, ts, okH };
   lines.forEach(x=>{ const k=db.ref('pva379/cashflow').push().key, l=x.loanId?(cashflow||[]).find(r=>r.id===x.loanId):null, amt=+x.amount||0; let rec;
-    if(x.kind==='lai'||x.kind==='goc'){
+    if(x.kind==='thu'){   // v159: lãi tiền gửi NH trả vào TK → khoản Thu, Chung công ty (không gán công trình)
+      rec=Object.assign({ type:'in', src:'lainh', site:'', ky:x.ky, amount:amt, desc:('Lãi tiền gửi tháng '+x.ky.slice(5)+'/'+x.ky.slice(0,4)+' — '+String((CASH_ACCT[x.acct]||{}).label||'')+(x.note?' — '+x.note:'')).slice(0,300), date:x.date, acct:x.acct }, kt);
+    } else if(x.kind==='lai'||x.kind==='goc'){
       const lai=x.kind==='lai', kyTxt=lai?'Lãi tháng '+x.ky.slice(5)+'/'+x.ky.slice(0,4):'Trả gốc';
       rec=Object.assign({ type:'repay', loanId:x.loanId, principal:lai?0:amt, interest:lai?amt:0, amount:amt, desc:(kyTxt+' (NH trích): '+(l&&l.desc||'')+(x.note?' — '+x.note:'')).slice(0,300), date:x.date, acct:x.acct }, kt);
       if(lai){ rec.ky=x.ky; if(!loanLaiList(l).some(y=>y.ky===x.ky)){ const lk=db.ref('pva379/cashflow/'+x.loanId+'/lai').push().key; up['pva379/cashflow/'+x.loanId+'/lai/'+lk]={ ky:x.ky, date:x.date, amount:amt, paid:k, by:uid, byName:nm, ts, note:'Ngân hàng trích TK (bảng kê)' }; } }
@@ -18925,7 +18978,7 @@ function renderBankPays(){
   const byBank={}; arr.forEach(r=>{ const nm=String(r.bank||'').trim()||'(chưa ghi NH)', k=_mnNorm(nm); const o=byBank[k]||(byBank[k]={nm, goc:0,lai:0,n:0}); o.n++; if(r.kind==='laiphi') o.lai+=N(r.amount); else o.goc+=N(r.amount); });
   const it=(t,v,c)=>`<span style="white-space:nowrap">${t} <b style="color:${c||'var(--text)'}">${v}</b></span>`, laiNh=window._bpLaiNh||0;
   const bk=Object.values(byBank).sort((x,y)=>(y.lai+y.goc)-(x.lai+x.goc));
-  if(sumEl) sumEl.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px;color:var(--text-sub);font-weight:600">${it('Số lần',arr.length)}${it('Phí + lãi',fmtVND(lai),'#b45309')}${goc?it('Trả gốc',fmtVND(goc),'#0369a1'):''}${laiNh>0.5?it('Lãi theo khế ước',fmtVND(laiNh),'#9a3412'):''}</div>`
+  if(sumEl) sumEl.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px;color:var(--text-sub);font-weight:600">${it('Số lần',arr.length)}${it('Phí + lãi',fmtVND(lai),'#b45309')}${goc?it('Trả gốc',fmtVND(goc),'#0369a1'):''}${laiNh>0.5?it('Lãi theo khế ước',fmtVND(laiNh),'#9a3412'):''}${(()=>{ const t=(cashflow||[]).filter(r=>r.type==='in' && r.src==='lainh' && _inLedgerRec(r)).reduce((x,r)=>x+(parseFloat(r.amount)||0),0); return t>0.5?it('Lãi tiền gửi đã nhận',fmtVND(t),'#0f766e'):''; })()}</div>`
     + `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--text-sub)">Theo ngân hàng (${bk.length})</summary><div style="margin-top:4px">${bk.map(o=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 2px;border-bottom:1px dashed #eef0f3"><span style="min-width:0;word-break:break-word">${esc(o.nm)} <span style="color:var(--text-sub);font-weight:400">(${o.n})</span></span><span style="white-space:nowrap;font-weight:700;color:#b45309">${fmtVND(o.lai)}${o.goc?` <span style="color:#0369a1">· gốc ${fmtVND(o.goc)}</span>`:''}</span></div>`).join('')}</div></details>`;
   el.innerHTML = _keTableHtml('fee', [{h:'Ngày · nội dung'},{h:'Loại'},{h:'Đã chi',n:1},{h:'Chờ chi',n:1,opt:1}], _keFeeRows(arr, pps, { pg:p=>{ const l=p.loanId?(cashflow||[]).find(r=>r.id===p.loanId):null; return (l && l.lenderName) || p.payee || ''; },
     cf:(r,a)=>[_keFirst(r.date, esc(r.desc||'')), r.kind==='laiphi'?'Phí + lãi':'Trả gốc ngoài sổ', _keMoney(a,r.kind==='laiphi'?'#b45309':'#0369a1'), '—'],
@@ -19266,6 +19319,7 @@ function updateCashBadge(){
         <option value="cdt">Chủ đầu tư</option>
         <option value="tc">Thầu chính</option>
         <option value="ld">LĐ chuyển khoản (tiền cá nhân)</option>
+        <option value="lainh">Lãi tiền gửi NH</option>
         <option value="other">Khác</option>
       </select>
     </div>
