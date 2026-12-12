@@ -330,7 +330,7 @@
 
       "userRoles": {
         // v81: Dũng đọc được CẢ node (để hiện danh sách "duyệt tài khoản"). Người khác chỉ đọc bản thân (ở $uid).
-        ".read": "auth != null && root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung'",
+        ".read": "auth != null && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien')",   // v158: + GĐ (quản trị Cài đặt)
         "$uid": {
           // VÒNG 2: trước đây "auth != null" → người lạ vừa tự đăng ký đọc được tên/email/phòng/lần đăng nhập của MỌI nhân viên
           ".read": "auth != null && auth.uid === $uid",
@@ -340,7 +340,7 @@
           // (phải giữ nguyên như cũ) — chống tự cấp quyền xem. Chỉ Dũng mới đặt/đổi approved.
           // v125 P.KH: trường dept (phòng: ketoan/kehoach/both) cũng KHÓA như approved — chỉ Dũng đổi được,
           // chống người P.Kế hoạch tự đổi mình thành Kế toán để vượt rào đọc dữ liệu (bước 5).
-          ".write": "auth != null && ((auth.uid === $uid && newData.child('approved').val() === data.child('approved').val() && newData.child('dept').val() === data.child('dept').val() && newData.child('role2').val() === data.child('role2').val() && newData.child('hdWrite').val() === data.child('hdWrite').val() && newData.child('bankKT').val() === data.child('bankKT').val() && newData.child('bookView').val() === data.child('bookView').val() && (newData.child('role').val() === 'other' || (newData.child('role').val() === 'dung' && auth.token.email === 'vandung0802@gmail.com') || (data.exists() && newData.child('role').val() === data.child('role').val()))) || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung')",
+          ".write": "auth != null && ((auth.uid === $uid && newData.child('approved').val() === data.child('approved').val() && newData.child('dept').val() === data.child('dept').val() && newData.child('role2').val() === data.child('role2').val() && newData.child('hdWrite').val() === data.child('hdWrite').val() && newData.child('bankKT').val() === data.child('bankKT').val() && newData.child('bookView').val() === data.child('bookView').val() && (newData.child('role').val() === 'other' || (newData.child('role').val() === 'dung' && auth.token.email === 'vandung0802@gmail.com') || (data.exists() && newData.child('role').val() === data.child('role').val()))) || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien' && data.child('role').val() !== 'dung' && newData.child('role').val() !== 'dung'))",
           // ── ĐỘI ĐỎ 22/09/2026: DANH SÁCH TRẮNG + GIỚI HẠN CỠ cho hồ sơ ──
           // Trước đây hồ sơ (do chính người dùng ghi) không giới hạn gì: người lạ tự đăng ký nhồi được hàng trăm MB
           // → làm treo trang "Duyệt tài khoản" của Dũng, đốt băng thông. Đúng 6 trường app thật sự ghi:
@@ -348,7 +348,7 @@
           "name":      { ".validate": "newData.isString() && newData.val().length <= 200" },
           // email trong hồ sơ PHẢI đúng là email đăng nhập thật (Google xác thực). Trước đây tự ghi tuỳ ý →
           // người lạ ghi email của 1 nhân viên quen để danh sách duyệt KHÔNG báo đỏ "email lạ", lừa Dũng bấm duyệt.
-          "email":     { ".validate": "newData.isString() && newData.val().length <= 320 && (newData.val() === auth.token.email || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung')" },
+          "email":     { ".validate": "newData.isString() && newData.val().length <= 320 && (newData.val() === auth.token.email || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien')" },
           "lastLogin": { ".validate": "newData.isNumber()" },
           // VÒNG 2: email đăng nhập KHÔNG chứng minh người đó sở hữu hộp thư (Firebase không bắt xác minh) →
           // app gửi thư xác minh lúc đăng ký; cờ ev chỉ thành true khi TOKEN nói đã xác minh (không tự khai được).
@@ -369,8 +369,9 @@
         // Chỉ Dũng mới sửa được danh sách người/công trình (v39 — D 27/11/2026 "cho Hiền quyền giống Dũng để thêm công trình": danh sách CÔNG TRÌNH Hiền cũng sửa được)
         ".write": "auth != null && root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung'",
         "sites": { ".write": "auth != null && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien')", ".validate": "newData.hasChildren() || !newData.exists()", "$i": { ".validate": "newData.isString() && newData.val().length <= 200" } },
+        "persons": { ".write": "auth != null && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien')" },   // v158: GĐ sửa danh sách người đề xuất
         "cashStart": { ".write": "auth != null && root.child('pva379/userRoles').child(auth.uid).child('approved').val() === true && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'thuquy' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien')", ".validate": "newData.isString() && newData.val().matches(/^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$/)" },
-        "accounts": { "$k": { "open": { ".write": "auth != null && root.child('pva379/userRoles').child(auth.uid).child('approved').val() === true && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'thuquy' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien')", ".validate": "newData.isNumber() && newData.val() >= -1000000000000 && newData.val() <= 1000000000000" } } }
+        "accounts": { ".write": "auth != null && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien')", "$k": { "open": { ".write": "auth != null && root.child('pva379/userRoles').child(auth.uid).child('approved').val() === true && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'thuquy' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien')", ".validate": "newData.isNumber() && newData.val() >= -1000000000000 && newData.val() <= 1000000000000" } } }
       },
 
       "proposals": {
@@ -1021,11 +1022,11 @@
       },
       "ktKind": {   // v84 (D 30/11/2026): loại người có sổ thu chi — kythuat | kehoach | khac (nhãn trong Sổ thu chi CB, ô chọn phiếu tạm ứng); CT ghi khi cấp vai Kỹ thuật / bật "Có sổ thu chi"
         ".read": "auth != null && (root.child('pva379/userRoles').child(auth.uid).child('approved').val() === true || auth.token.email === 'vandung0802@gmail.com')",
-        "$uid": { ".write": "auth != null && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || auth.token.email === 'vandung0802@gmail.com')", ".validate": "newData.val() === 'kythuat' || newData.val() === 'kehoach' || newData.val() === 'khac'" }
+        "$uid": { ".write": "auth != null && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien' || auth.token.email === 'vandung0802@gmail.com')", ".validate": "newData.val() === 'kythuat' || newData.val() === 'kehoach' || newData.val() === 'khac'" }
       },
       "ktDir": {   // v79: danh bạ CB CT (tên) — để phiếu tạm ứng chọn người; CT ghi khi cấp vai CB CT
         ".read": "auth != null && (root.child('pva379/userRoles').child(auth.uid).child('approved').val() === true || auth.token.email === 'vandung0802@gmail.com')",
-        "$uid": { ".write": "auth != null && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || auth.token.email === 'vandung0802@gmail.com')", ".validate": "newData.isString() && newData.val().length <= 200" }
+        "$uid": { ".write": "auth != null && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien' || auth.token.email === 'vandung0802@gmail.com')", ".validate": "newData.isString() && newData.val().length <= 200" }
       },
       "delReqs": {
         // v43 (D 27/11/2026 "tất cả nút xoá khi 1 ai đó xoá phải được sự đồng ý của tôi"): ĐỀ NGHỊ XOÁ phiếu / công trình / vật tư / nhân viên.
@@ -1219,11 +1220,11 @@
 
       "pendingOtp": {
         // Gia Bình: Dũng đọc được CẢ nhánh để app hiện mã xác nhận trong Cài đặt → Duyệt tài khoản
-        ".read": "auth != null && root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung'",
+        ".read": "auth != null && (root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien')",
         "$uid": {
-          // Chỉ chính mình hoặc Dũng đọc/xóa OTP
-          ".read": "auth != null && (auth.uid === $uid || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung')",
-          ".write": "auth != null && (auth.uid === $uid || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung')",
+          // Chỉ chính mình hoặc Dũng / Hiền (v158) đọc/xóa OTP
+          ".read": "auth != null && (auth.uid === $uid || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien')",
+          ".write": "auth != null && (auth.uid === $uid || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'dung' || root.child('pva379/userRoles').child(auth.uid).child('role').val() === 'hien')",
           "otp":    { ".validate": "newData.isString() && newData.val().length <= 10" },
           "name":   { ".validate": "newData.isString() && newData.val().length <= 200" },
           "ts":     { ".validate": "newData.isNumber()" },

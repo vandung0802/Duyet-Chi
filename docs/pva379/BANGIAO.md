@@ -55,6 +55,14 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v158 (D 12/12/2026) — GĐ (Hiền) quản trị Cài đặt như CT
+- D: "cho Hiền quyền trong cài đặt như Dũng nhé: thêm tk, thêm mục, cấp quyền...".
+- `_isAdm()` = CT | GĐ. GĐ thấy và làm được: duyệt / thu hồi tài khoản, cấp vai + vai thêm Kế toán + phòng, 🏦 Phụ trách NH, 📖 Xem sổ quỹ, 📑 Nhập app Hợp đồng, 📒 Có sổ thu chi, sửa tên, xoá tài khoản, ➕ Tạo tài khoản cho nhân viên, danh sách người đề xuất (thêm / xoá), tài khoản ngân hàng (thêm / đổi tên / ẩn / xoá).
+- CHẶN: GĐ không sửa / thu hồi / xoá tài khoản CT (hàng CT khoá, `_admGuard` + `_apvRoles`) và không cấp vai CT cho ai — luật `userRoles/$uid` nhánh GĐ đòi `data.role !== 'dung' && newData.role !== 'dung'`.
+- Giữ CT: 🪪 Đồng bộ tên lên phiếu (ghi vào phiếu đã duyệt — luật chỉ CT), xem như người khác, nối Google Sheet, chuyển ảnh cũ, khôi phục / xoá hẳn thùng rác. GĐ đổi tên tài khoản thì chỉ đổi hồ sơ, nhắc CT đồng bộ tên.
+- Luật: `userRoles` đọc cả nhánh + email + `pendingOtp` thêm GĐ; `meta/persons`, `meta/accounts` (.write), `ktDir`, `ktKind` thêm GĐ. pushToFirebase nhánh GĐ ghi thêm `meta/persons`.
+- Thử máy giả lập smoke116: 17/17 OK (kể cả GĐ không đổi vai / thu hồi CT, thủ quỹ không cấp quyền).
+
 ## v157 (D 12/12/2026) — Chi riêng gom theo mục
 - D: "ở mục chi riêng muốn gom các món theo các mục… làm thế cho tiện thôi, vì khoản này nhắn là kế toán chi, ko vào chi phí chung"; chốt danh sách "GĐ, CT, Trang, ngoại giao, CP khác, Thẻ CN, Khoản vay nhỏ"; "cái này chỉ để xem cho dễ thôi".
 - Trường mới `cat` trên khoản `cashflow` type `rieng`. CHỈ LÀ NHÃN — không đổi bất kỳ phép tính nào (số dư TK, chi phí, báo cáo, Cân đối).
