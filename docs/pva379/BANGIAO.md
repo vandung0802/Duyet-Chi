@@ -55,6 +55,18 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## Luật đợt 5 (14/12/2026) — chỉ đổi `database.rules.json`, KHÔNG đổi bản app
+
+Rà soát bảo mật đợt 5 (tiếp v160–v163), dựng lại trên máy giả lập rồi mới vá:
+
+- **Quản trị tài khoản**: nhánh quản trị (CT / GĐ) của luật `userRoles/$uid` đòi người ghi còn `approved === true` (CT: hoặc đúng email). Tài khoản đã thu hồi không còn quản trị được.
+- **Trường liên kết trên phiếu**: khoá GỠ ở `.validate` cấp phiếu, cùng chỗ với khoá `payee` của v160 — chỉ CT / GĐ, hoặc người lập khi phiếu CHƯA duyệt, mới gỡ được.
+  `proposals`: loanId, advUid, blId, blFee, blDep, tbId, tbPay, site, person, note, kind, salKind, month, forWho, approvedHAmount, approvedDAmount. `khProposals`: advUid, advPerson, site, person, note, kind, forWho, approvedHAmount, approvedDAmount.
+  Sau này thêm trường liên kết mới trên phiếu thì thêm vào danh sách này.
+- Cỡ file luật: bản gọn 251.155 byte (trước 249.097).
+- Thử: `v165.js` 27/27 đạt; chạy lại v160 (25), v161 (8), v162 (11), v163 (28), v164 (21) đều đạt.
+- Các điểm khác của đợt rà: xem báo cáo gửi riêng D (không ghi trong kho mã).
+
 ## v164 (14/12/2026) — nút NHẬN HÀNG, ô "Chưa nhận hàng" / "✅ Hoàn thành" (D 14/12 "ok làm thêm nút nhận hàng")
 
 D bàn 2 lượt rồi chốt làm. Cách làm:
