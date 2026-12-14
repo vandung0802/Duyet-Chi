@@ -55,6 +55,25 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v163 (14/12/2026) — rà soát bảo mật đợt 4 (rà từng dòng toàn bộ mã)
+
+Các chỗ đã dựng lại được trên máy giả lập và vá hẹp, không đổi cách dùng của người hợp lệ:
+
+- **Thùng rác**: mục trong thùng rác lấy `kind` / `id` theo ĐƯỜNG DẪN trên máy chủ, không tin trường trong bản ghi (`{...raw, kind, id}`); nhãn loại qua `esc()`. Luật `trash/$kind/$id`: trường `kind` phải trùng ngăn, không nhận trường `id`.
+- **Hộp chi tiết công trình** (`openSiteDetail`): ngày của khoản sổ quỹ qua `esc()`.
+- **Tên tài khoản** ở góc màn hình và trong Cài đặt qua `esc()`.
+- **Luật `userRoles`**: tài khoản vai `cbct` không tự đổi vai mình sang `other` được nữa (trước đây đổi được và thoát khỏi hàng rào `role !== cbct`).
+- **Đề nghị ngân hàng**: dấu duyệt `bankReq/<id>/ok` đã có thì không ghi đè — hai người cùng bấm duyệt, lô ghi của người thứ hai bị máy chủ từ chối trọn (không còn ghi hai bộ khoản sổ quỹ). Hộp duyệt bảng kê nhớ nội dung lúc mở (`_bkFp`), kế toán sửa bảng sau đó thì bắt mở lại.
+- **Thiết bị – kết thúc một phần** (CT / GĐ làm thẳng, khối VP / cho thuê): chú thích `// v142` nằm giữa dòng từng nuốt mất đoạn gán giá trị + trạng thái của dòng tách ra → dòng tách giữ nguyên giá trị cả lô và vẫn "đang dùng". Đã chuyển chú thích về cuối dòng. Dữ liệu cũ nếu có dòng tách sai phải sửa tay.
+- **Bỏ duyệt bảo lãnh**: chỉ gỡ phiếu thật sự lập từ bảo lãnh đó (`blFee` / `blDep` trùng mã bảo lãnh).
+- **Hoàn tác lần chuyển** trên phiếu đã bị từ chối: phiếu giữ trạng thái từ chối, không tự về "đã duyệt".
+- **Đề nghị xoá** có khoá chứa chữ tiếng Việt (công trình): nút Đồng ý / Từ chối / Huỷ dùng `ejs()` thay `sid()` (trước đây `sid()` bỏ mất chữ có dấu nên bấm không ăn).
+- **TC CT tc15**: bấm xổ nhóm thiết bị theo số thứ tự (`_grpKeys`), không ghép tên nơi để vào mã; hàm nén ảnh có lại bước thu về cạnh dài 1100 (cũng bị chú thích giữa dòng nuốt).
+
+Thử: bài thử máy giả lập v163 (28 mục) đạt; v160 / v161 / v162 chạy lại đạt. File luật gọn ~249,1 KB.
+
+BẪY ĐÃ GẶP 2 LẦN: chú thích `//` chèn GIỮA dòng (do chèn bằng kịch bản) nuốt hết phần mã phía sau. Chèn chú thích bằng kịch bản thì luôn đặt ở CUỐI dòng hoặc dùng `/* */`.
+
 ## v162 (D 14/12/2026 — rà soát bảo mật đợt 3: ảnh sổ CB CT)
 - **Lỗi đã dựng lại được trên máy giả lập**: ảnh chứng từ trong sổ thu chi (`pva379/ktImg/<uid>/<khoản>`) do chính người có sổ tải lên, luật chỉ kiểm "là chuỗi". Ở mục Sổ CB CT, bấm ảnh để phóng to thì app mở cửa sổ mới rồi ghép thẳng chuỗi ảnh vào HTML (`document.write`) → một "ảnh" có dấu nháy chèn được mã chạy trong phiên của người đang xem (kế toán / thủ quỹ / GĐ / CT).
 - **Sửa ở app**: `ktShowImg` chỉ nhận đúng dạng ảnh nén (`_ktImgOk`: jpeg / png / webp, base64 thuần), tệp khác bỏ qua kèm dòng cảnh báo; phóng to bằng khung xem ảnh sẵn có của app (`ktImgZoom` → `showModalImg`, gán thuộc tính `src`, không ghép HTML, không mở cửa sổ mới).

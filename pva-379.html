@@ -2196,7 +2196,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261214-v162';
+const APP_VERSION = '20261214-v163';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -3308,7 +3308,7 @@ function setRole(role, skipFcm){
   _cardCache.clear();
   const r = ROLES[role]||ROLES.other;
   const badgeName = currentUserName || r.label; // hiện tên người (vd Ngọc) thay vì nhãn vai trò chung "Khác"
-  document.getElementById('role-badge').innerHTML = `<span style="color:${r.color};font-weight:800">${r.icon}</span> ${badgeName}`;
+  document.getElementById('role-badge').innerHTML = `<span style="color:${r.color};font-weight:800">${r.icon}</span> ${esc(badgeName)}`;
   document.getElementById('role-screen').style.display='none';
   const _gated = _trialGate(role);   // giai đoạn thử: không phải Dũng → chặn màn hình, không đăng ký thông báo
   // Đăng ký FCM nếu đã có quyền — BỎ QUA khi gọi lúc mở app từ cache (skipFcm): v147 ghi Firebase TRƯỚC auth
@@ -4081,7 +4081,7 @@ function initFirebaseSync(){
     db.ref('pva379/trash').off('value');
     db.ref('pva379/trash').on('value', snap=>{
       const raw = snap.val() || {}; trashItems = [];
-      Object.keys(raw).forEach(kind=>Object.keys(raw[kind]||{}).forEach(id=>trashItems.push({kind, id, ...raw[kind][id]})));
+      Object.keys(raw).forEach(kind=>Object.keys(raw[kind]||{}).forEach(id=>trashItems.push({...raw[kind][id], kind, id})));
       trashItems.sort((a,b)=>(b.deletedAt||0)-(a.deletedAt||0));
       const pg = document.getElementById('page-settings'); if(pg && pg.style.display!=='none') renderTrash();
     }, ()=>{});
@@ -5758,7 +5758,8 @@ Không hoàn tác được — hãy kiểm tra lại bên Cân đối → Ký qu
   const totalLeft = getTotalTransferred(p);
   const officialApproved = getOfficialApprovedAmount(p) || 0;
   // Sau hoàn tác, nếu chưa chuyển đủ số đã duyệt (hoặc về 0) → không còn "đã chuyển xong"
-  if(totalLeft<=0){ p.status='approved'; }
+  if(p.status==='rejected'){ /* v163: phiếu đã bị TỪ CHỐI thì hoàn tác lần chuyển không tự đưa về "đã duyệt" */ }
+  else if(totalLeft<=0){ p.status='approved'; }
   else if(p.status==='transferred' && totalLeft < officialApproved - 0.0001){ p.status='approved'; }
   save();
   if(_depId){
@@ -9367,7 +9368,7 @@ function renderTrash(){
   if(!items.length){ el.innerHTML = '<div style="font-size:12px;color:var(--text-sub);text-align:center;padding:8px">Trống</div>'; return; }
   el.innerHTML = items.slice(0,100).map(t=>{ const K = TRASH_KIND[t.kind]||{label:t.kind, icon:'📦'}; return `<div style="border-top:1px solid var(--gray-border);padding:7px 0">
     <div style="font-size:12.5px;font-weight:700;color:var(--text);word-break:break-word">${K.icon} ${esc(_trashTitle(t))}</div>
-    <div style="font-size:10.5px;color:var(--text-sub)">${K.label} · xóa bởi <b>${esc(t.deletedByName||'?')}</b> · ${fmtFull(t.deletedAt||0)}</div>
+    <div style="font-size:10.5px;color:var(--text-sub)">${esc(K.label)} · xóa bởi <b>${esc(t.deletedByName||'?')}</b> · ${fmtFull(t.deletedAt||0)}</div>
     ${currentRole==='dung' ? `<div style="display:flex;gap:6px;margin-top:5px;justify-content:flex-end">
       <button onclick="restoreTrash('${sid(t.kind)}','${sid(t.id)}')" style="${_CASH_BTN}background:#ecfdf5;color:#047857;border:1px solid #a7f3d0">↩️ Khôi phục</button>
       <button onclick="purgeTrash('${sid(t.kind)}','${sid(t.id)}')" style="${_CASH_BTN}background:#fef2f2;color:var(--red);border:1px solid #fecaca">✕ Xóa hẳn</button></div>` : ''}
@@ -9446,7 +9447,7 @@ function renderSettings(){
   if(infoEl && currentUser){
     const r = ROLES[currentRole]||ROLES.other;
     const displayName = currentUserName || r.label;
-    infoEl.innerHTML = `<span style="font-weight:700;color:${r.color};font-size:14px">${r.icon} ${displayName}</span> <span style="color:var(--text-sub);font-size:12px">${currentUser.email}</span>`;
+    infoEl.innerHTML = `<span style="font-weight:700;color:${r.color};font-size:14px">${r.icon} ${esc(displayName)}</span> <span style="color:var(--text-sub);font-size:12px">${esc(currentUser.email||'')}</span>`;
   }
   // Điền dropdown cập nhật tên
   const selRole = document.getElementById('update-role-name');
@@ -9699,7 +9700,8 @@ async function unapproveBl(id){
   (Array.isArray(b.ext)?b.ext:[]).forEach((e,i)=>{ if(e && e.pid) refs.push(['ext/'+i+'/pid', e.pid]); });
   _blFees(b).forEach((x,i)=>{ if(x && x.pid) refs.push(['fees/'+i+'/pid', x.pid]); });
   const kill=[], keep=[], up={};
-  refs.forEach(([path,pid])=>{ const p=proposals.find(x=>String(x.id)===String(pid)); if(p && !_blPropFree(p)){ keep.push(p); return; } up[P+path]=null; if(p) kill.push(p); });
+  refs.forEach(([path,pid])=>{ const p=proposals.find(x=>String(x.id)===String(pid)); if(p && String(p.blFee||'')!==String(id) && String(p.blDep||'')!==String(id)) return;   /* v163: mã phiếu ghi trên bảo lãnh trỏ sang phiếu KHÔNG lập từ bảo lãnh này → không đụng */
+    if(p && !_blPropFree(p)){ keep.push(p); return; } up[P+path]=null; if(p) kill.push(p); });
   const dep=b.depId && !String(b.depId).startsWith('p_') && (cashflow||[]).find(x=>x.id===b.depId);
   if(!confirm('Bỏ duyệt "'+(b.name||'')+'"?\n\n• Bảo lãnh về "chờ duyệt" để sửa, sửa xong GĐ / CT bấm Duyệt & ghi sổ lại.'+(dep?'\n• Gỡ khoản ký quỹ '+fmtVND(dep.amount)+' khỏi sổ quỹ (vào thùng rác).':'')+(kill.length?'\n• Gỡ '+kill.length+' phiếu ký quỹ / phí chưa duyệt (vào thùng rác).':'')+(keep.length?'\n• Giữ '+keep.length+' phiếu đã duyệt / đã chuyển.':''))) return;
   const uid=(currentUser&&currentUser.uid)||'', nm=getCurrentUserName()||'';
@@ -10592,7 +10594,7 @@ async function saveTbEnd(id){
   const up={}; let tid=id, tx=x;
   if(part){   // tách phần kết thúc thành dòng riêng (đã kết thúc), dòng gốc giữ phần còn lại
     const rest=Math.round((all-eq)*1000)/1000, vPart = x.value ? Math.round(x.value*eq/all) : 0;
-    const nrec=JSON.parse(JSON.stringify(x)); delete nrec.id; delete nrec.srcId; _tbSplitThue(nrec, x, id, up); nrec.qty=eq;   // v142 if(vPart>0) nrec.value=vPart; else delete nrec.value; nrec.status='closed'; nrec.upd=Date.now(); nrec.updBy=nm;
+    const nrec=JSON.parse(JSON.stringify(x)); delete nrec.id; delete nrec.srcId; _tbSplitThue(nrec, x, id, up); nrec.qty=eq; if(vPart>0) nrec.value=vPart; else delete nrec.value; nrec.status='closed'; nrec.upd=Date.now(); nrec.updBy=nm;   // v142; v163: chú thích nằm giữa dòng từng nuốt mất phần sau
     tid=db.ref('pva379/tb/items').push().key; tx=nrec;
     up['pva379/tb/items/'+id+'/qty']=rest; if(x.value) up['pva379/tb/items/'+id+'/value']=Math.max(0, x.value-vPart);
     const moves=(Array.isArray(x.moves)?x.moves:(x.moves?Object.values(x.moves):[])).slice();
@@ -11853,8 +11855,8 @@ function renderDelReqPanel(){
       <div><b>${esc(DELREQ_KIND[q.kind]||q.kind)}</b>: ${esc(rr.label)}${rr.amount?' · <b>'+fmtVND(rr.amount)+'</b>':''}${rr.found ? (rr.st?' <span style="font-size:11px;color:var(--text-sub)">· '+esc(rr.st)+'</span>':'') : (_isApprover() ? ' <span style="font-size:11px;color:#b91c1c">· không còn trong sổ</span>' : '')}</div>
       <div style="font-size:11px;color:var(--text-sub)">${esc(_delReqWho(q))} đề nghị · ${fmtFull(q.ts||0)}</div>
       <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:5px">${_isApprover()
-        ? `<button onclick="approveDelReq('${sid(q.k)}')" style="${B}background:#dc2626;color:#fff;border:none">✅ Đồng ý xoá</button><button onclick="rejectDelReq('${sid(q.k)}')" style="${B}background:#fff;color:var(--text);border:1px solid #d1d5db">✖ Không đồng ý</button>`
-        : `<button onclick="rejectDelReq('${sid(q.k)}')" style="${B}background:#fff;color:var(--text-sub);border:1px solid #d1d5db">✕ Huỷ đề nghị</button>`}</div></div>`; }).join('')}
+        ? `<button onclick="approveDelReq('${ejs(q.k)}')" style="${B}background:#dc2626;color:#fff;border:none">✅ Đồng ý xoá</button><button onclick="rejectDelReq('${ejs(q.k)}')" style="${B}background:#fff;color:var(--text);border:1px solid #d1d5db">✖ Không đồng ý</button>`
+        : `<button onclick="rejectDelReq('${ejs(q.k)}')" style="${B}background:#fff;color:var(--text-sub);border:1px solid #d1d5db">✕ Huỷ đề nghị</button>`}</div></div>`; }).join('')}
     ${cashN ? `<div style="margin-top:7px;padding-top:7px;border-top:1px solid #fee2e2;font-size:12.5px">${cashN} khoản sổ quỹ chờ xoá — <a href="javascript:void(0)" onclick="showPage('cash', document.getElementById('nav-cash'))" style="font-weight:700;color:#b91c1c">mở Cân đối để duyệt</a></div>` : ''}
   </div></div>`;
 }
@@ -16440,7 +16442,7 @@ function openSiteDetail(site, col){
   else { secs=[['Thu về', O.thu, 1], ['Đã chi', O.chi, -1], ['Nợ treo', O.no, -1], ['Ký quỹ còn treo (không tính vào thu − chi)', O.kq, 0]]; want=o.thu-o.chi-(o.blno||0); }
   const got = secs.reduce((x,[,L,sg])=>x+sg*sum(L),0);
   const nm = site==='*' ? 'Tất cả công trình' : site===KT_HOLD_KEY ? 'CB CT đang giữ' : (site||'Chung công ty');
-  const row=i=>`<div class="dd-row"${i.pid?` data-pid="${esc(i.pid)}" style="cursor:pointer"`:''}><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span style="font-size:13px;font-weight:600;word-break:break-word">${i.pid?'📄 ':''}${esc(i.t)}</span><b style="white-space:nowrap;font-size:13px;color:${i.a<0?'#b91c1c':'var(--text)'}">${fmtVND(i.a)}</b></div><div style="font-size:11.5px;color:var(--text-sub)">${i.d?_dmy2(i.d)+' · ':''}${esc(i.s||'')}</div></div>`;
+  const row=i=>`<div class="dd-row"${i.pid?` data-pid="${esc(i.pid)}" style="cursor:pointer"`:''}><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span style="font-size:13px;font-weight:600;word-break:break-word">${i.pid?'📄 ':''}${esc(i.t)}</span><b style="white-space:nowrap;font-size:13px;color:${i.a<0?'#b91c1c':'var(--text)'}">${fmtVND(i.a)}</b></div><div style="font-size:11.5px;color:var(--text-sub)">${i.d?esc(_dmy2(i.d))+' · ':''}${esc(i.s||'')}</div></div>`;
   const body = secs.map(([lb,L,sg])=>`<div style="margin-top:10px"><div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;padding:5px 8px;background:var(--gray-light);border-radius:8px"><span>${sg<0?'− ':''}${esc(lb)} <span style="font-weight:600;color:var(--text-sub)">(${L.length})</span></span><span>${fmtVND(sum(L))}</span></div>${L.length?L.map(row).join(''):'<div style="font-size:12px;color:var(--text-sub);padding:6px 8px">Không có khoản nào</div>'}</div>`).join('');
   const off = Math.abs(got-want)>0.5 ? `<div style="margin-top:8px;padding:7px 9px;border-radius:8px;background:#fef2f2;color:#b91c1c;font-size:12.5px;font-weight:700">⚠️ Cộng danh sách ${fmtVND(got)} lệch số trong bảng ${fmtVND(want)} (lệch ${fmtVND(got-want)}) — báo CT kiểm tra</div>` : '';
   const old=document.getElementById('dd-modal'); if(old) old.remove();
@@ -18840,10 +18842,12 @@ async function saveBankKe(){
   finally{ _cashBusySet(false); }
 }
 // GĐ duyệt bảng kê: bỏ tick dòng sai + số bù từng TK (mặc định = tổng trích của TK đó)
+let _bkaFp='';
+function _bkFp(q){ try{ return JSON.stringify([q&&q.ts, q&&q.kind, q&&q.lines, q&&q.loan, q&&q.note]); }catch(e){ return ''; } }   // v163: dấu vết nội dung đề nghị lúc mở hộp duyệt
 function openBkApprove(id){
   if(!_isApprover()) return; const q=bankReq[id]; if(!q || q.ok || q.kind!=='ke') return;
   const old=document.getElementById('bka-ov'); if(old) old.remove();
-  const ov=document.createElement('div'); ov.id='bka-ov'; ov.dataset.id=id;
+  const ov=document.createElement('div'); ov.id='bka-ov'; ov.dataset.id=id; _bkaFp=_bkFp(q);
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:10px;overflow:auto';
   ov.innerHTML=`<div style="background:#fff;border-radius:14px;padding:14px;width:100%;max-width:600px;margin-top:3vh">
     <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:15px;font-weight:800">✅ Duyệt bảng kê — ${esc(q.byName||'')}</div><button type="button" onclick="document.getElementById('bka-ov').remove()" style="border:none;background:#f1f5f9;border-radius:8px;padding:4px 10px;font-size:15px;cursor:pointer">✕</button></div>
@@ -18871,6 +18875,7 @@ function bkaSum(){
 }
 async function bkApproveKe(){
   if(_cashBusy() || !_isApprover()) return; const ov=document.getElementById('bka-ov'); if(!ov) return; const id=ov.dataset.id, q=bankReq[id]; if(!q || q.ok) return;
+  if(_bkaFp!==_bkFp(q)){ ov.remove(); showToast('⚠️ Bảng kê vừa được kế toán sửa sau khi mở — bấm Duyệt lại để xem số mới'); return; }   // v163
   const on=new Set([...ov.querySelectorAll('.bka-ln')].filter(c=>c.checked).map(c=>c.dataset.i));
   const lines=_bkLines(q).filter(x=>on.has(String(x.i)));
   if(!lines.length){ showToast('⚠️ Không còn dòng nào — muốn bỏ cả bảng thì bấm Từ chối'); return; }
