@@ -2196,7 +2196,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261214-v161';
+const APP_VERSION = '20261214-v162';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -11717,13 +11717,26 @@ async function ktRej(uid, id, on){
   try{ await db.ref('pva379/kt/'+uid+'/chi/'+id+'/rej').set(on ? {by:getCurrentUserName()||'', ts:Date.now(), ...(reason?{reason}:{})} : null); showToast(on?'⛔ Đã loại bỏ':'↩ Đã bỏ loại'); }
   catch(e){ showToast('❌ '+(e.code||e.message||'')); }
 }
+// v162 BẢO MẬT: ảnh sổ CB CT do chính cán bộ tải lên. Trước đây bấm phóng to = mở cửa sổ mới rồi GHI THẲNG chuỗi ảnh vào HTML
+// → một "ảnh" có dấu nháy chèn được mã chạy trong phiên của người xem (kế toán / GĐ / CT). Nay: chỉ nhận đúng dạng ảnh nén
+// (jpeg / png / webp, base64 thuần), và phóng to bằng khung xem ảnh của app (gán thuộc tính src, không ghép HTML).
+let _ktImgs = [];
+function _ktImgOk(x){ return typeof x==='string' && x.length<=700000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+=*$/.test(x); }
+function ktImgZoom(i){
+  if(!_ktImgs.length) return;
+  modalProposalId = null; modalKind = 'img'; modalImages = _ktImgs.slice(); modalIdx = (i>=0 && i<_ktImgs.length) ? i : 0;
+  showModalImg(); document.getElementById('imgModal').classList.add('open');
+}
 async function ktShowImg(uid, id){
   const box=document.getElementById('ktimg-'+id); if(!box) return;
   if(box.innerHTML){ box.innerHTML=''; return; }
   box.innerHTML='<div style="font-size:12px;color:var(--text-sub);margin-top:4px">⏳ Đang tải ảnh…</div>';
-  try{ const s=await db.ref('pva379/ktImg/'+uid+'/'+id).get(); const arr=_ktArr(s.val()).map(x=>typeof x==='string'?x:'');
-    const imgs=(Array.isArray(s.val())?s.val():Object.values(s.val()||{})).filter(x=>typeof x==='string' && /^data:image\//.test(x));
-    box.innerHTML = imgs.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${imgs.map(src=>`<img src="${esc(src)}" style="max-width:46%;border-radius:8px;border:1px solid #e5e7eb;cursor:zoom-in" onclick="window.open().document.write('<img src=&quot;'+this.src+'&quot; style=&quot;max-width:100%&quot;>')">`).join('')}</div>` : '<div style="font-size:12px;color:var(--text-sub);margin-top:4px">Không có ảnh</div>'; }
+  try{ const s=await db.ref('pva379/ktImg/'+uid+'/'+id).get();
+    const all=(Array.isArray(s.val())?s.val():Object.values(s.val()||{}));
+    const imgs=all.filter(_ktImgOk); const bad=all.length-imgs.length;
+    _ktImgs = imgs;
+    box.innerHTML = (imgs.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${imgs.map((src,i)=>`<img src="${esc(src)}" style="max-width:46%;border-radius:8px;border:1px solid #e5e7eb;cursor:zoom-in" onclick="ktImgZoom(${i})">`).join('')}</div>` : '<div style="font-size:12px;color:var(--text-sub);margin-top:4px">Không có ảnh</div>')
+      + (bad ? `<div style="font-size:12px;color:#b91c1c;margin-top:4px">⚠️ ${bad} tệp không phải ảnh hợp lệ — đã bỏ qua. Báo CT kiểm tra tài khoản này.</div>` : ''); }
   catch(e){ box.innerHTML='<div style="font-size:12px;color:#b91c1c;margin-top:4px">❌ Không tải được ảnh</div>'; }
 }
 function _cbctBlock(){

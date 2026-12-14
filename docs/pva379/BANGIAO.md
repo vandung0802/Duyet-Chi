@@ -55,6 +55,14 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v162 (D 14/12/2026 — rà soát bảo mật đợt 3: ảnh sổ CB CT)
+- **Lỗi đã dựng lại được trên máy giả lập**: ảnh chứng từ trong sổ thu chi (`pva379/ktImg/<uid>/<khoản>`) do chính người có sổ tải lên, luật chỉ kiểm "là chuỗi". Ở mục Sổ CB CT, bấm ảnh để phóng to thì app mở cửa sổ mới rồi ghép thẳng chuỗi ảnh vào HTML (`document.write`) → một "ảnh" có dấu nháy chèn được mã chạy trong phiên của người đang xem (kế toán / thủ quỹ / GĐ / CT).
+- **Sửa ở app**: `ktShowImg` chỉ nhận đúng dạng ảnh nén (`_ktImgOk`: jpeg / png / webp, base64 thuần), tệp khác bỏ qua kèm dòng cảnh báo; phóng to bằng khung xem ảnh sẵn có của app (`ktImgZoom` → `showModalImg`, gán thuộc tính `src`, không ghép HTML, không mở cửa sổ mới).
+- **Sửa ở luật**: `ktImg/$uid/$id/$i` phải bắt đầu `data:image/`, không có dấu nháy kép, dấu `<`, dấu cách.
+- **Hàm gửi thông báo** (`functions/push379.js`): người gửi chỉ có hồ sơ ở `pva379/userRoles` (tài khoản tạo thẳng trong PVA-379) trước đây bị coi là chưa duyệt nên thông báo bị bỏ; nay đọc thêm cờ `approved` bên pva379. **Chưa có hiệu lực cho tới khi D chạy `firebase deploy --only functions`.**
+- Thử: `v162.js` 11/11 (máy chủ từ chối 3 kiểu chuỗi độc, nhận ảnh thật + ảnh 180 KB; dữ liệu độc cài sẵn không hiện thành ảnh; GĐ và kế toán xem + phóng to ảnh thật như cũ; không mở cửa sổ mới).
+- QUY ƯỚC: không dùng `document.write` / ghép chuỗi dữ liệu vào HTML trong trình xử lý bấm; ảnh phóng to đi qua `showModalImg`.
+
 ## v161 (D 14/12/2026) — Rà soát bảo mật đợt 2: đơn vị số tiền, quyền kế toán NH trên sổ quỹ, hộp duyệt xoá
 - Tiếp đợt rà soát v160 (D: "kiểm tra từng chi tiết nhỏ"). Ba chỗ dưới đây đều đã tái hiện trên máy giả lập rồi mới vá.
 - **Đơn vị số tiền.** `migrateAmountsToVND()` là mã chuyển đổi của app cũ (đơn vị triệu → đồng): phiếu nào thiếu `amountUnit` thì mọi máy tự nhân số tiền, số duyệt, số đã chuyển ×1.000.000 rồi ghi lên. PVA-379 chưa từng có dữ liệu đơn vị triệu, nhưng luật không cấm gỡ trường này → gỡ `amountUnit` của một phiếu là mọi máy hiện số gấp 1 triệu lần và kẹt "Không đồng bộ được" liên tục. Nay: hàm để trống (phiếu thiếu trường vẫn hiểu là đồng); luật `proposals` / `khProposals` không cho gỡ `amountUnit`, phiếu mới bắt buộc `amountUnit === 'dong'` (cũng chặn luôn việc ghi lẻ một trường vào mã phiếu không tồn tại — "phiếu ma").

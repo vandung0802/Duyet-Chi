@@ -206,8 +206,13 @@ exports.processPushQueue = functions
         // ĐỘI ĐỎ (mức CAO): CHỈ đọc đúng cờ approved. Hồ sơ userRoles/<uid> do chính người dùng ghi được —
         // người lạ nhồi hồ sơ vài trăm MB rồi bắn hàng loạt gói tin nhỏ là ép hàm tải cả đống đó mỗi lần
         // (tràn bộ nhớ, tốn tiền, nghẽn database). Cờ approved thì chỉ Dũng đặt được → luôn là null/true/false.
-        const a = await rtdb379().ref('duyetchi/userRoles/' + sender.uid + '/approved').once('value');
-        sender.profile = { approved: a.val() };
+        // 14/12/2026: tài khoản tạo thẳng trong PVA-379 chỉ có hồ sơ ở pva379/userRoles — trước đây bị coi là "chưa duyệt"
+        // nên thông báo họ gửi bị bỏ. Cờ approved bên pva379 cũng chỉ CT / GĐ đặt được.
+        const [a, a2] = await Promise.all([
+          rtdb379().ref('duyetchi/userRoles/' + sender.uid + '/approved').once('value'),
+          rtdb379().ref('pva379/userRoles/' + sender.uid + '/approved').once('value'),
+        ]);
+        sender.profile = { approved: (a.val() === true || a2.val() === true) ? true : a.val() };
       }
 
       let d = guard.authorizeQueueItem(item, sender);
