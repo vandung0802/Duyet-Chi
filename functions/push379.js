@@ -11,6 +11,8 @@
  *   (2) processPushQueue: tin tuyệt đối mọi thứ ghi vào push-queue, mà luật database cho MỌI tài khoản
  *       đăng nhập ghi vào đó — trong khi app cho ĐĂNG KÝ TỰ DO. Khoá (1) mà để (2) thì vô nghĩa.
  * Bản này bịt cả hai. Mọi quyết định cho/chặn nằm ở pushGuard.js (thuần logic, có 70 phép thử tấn công).
+ * 14/12/2026: thông báo của người ĐÃ duyệt được máy chủ mở đầu nội dung bằng "👤 <vai thật> <tên>:" (pushSender.js,
+ * `node test-pushsender.js`) — chữ thì ai cũng gõ được, vai thì không.
  * Đã qua 1 vòng "đội đỏ" độc lập 28 người soi (22/09/2026) — các ghi chú "ĐỘI ĐỎ" bên dưới là chỗ họ bắt được.
  *
  * KHOÁ BÍ MẬT — không có gì nằm trong repo (repo PUBLIC). Tất cả ở RTDB, nhánh fn-secrets/
@@ -25,6 +27,7 @@
 const functions = require('firebase-functions/v1');
 const webpush = require('web-push');
 const guard = require('./pushGuard');
+const who = require('./pushSender');
 const { rtdb379, rateAllow, pushAuthMode } = require('./fnState');
 
 const SEND_TIMEOUT_MS = 10000; // ĐỘI ĐỎ: 1 địa chỉ nhận bị treo không được phép giữ cả lượt gửi
@@ -69,6 +72,36 @@ async function recipientAllowed(uid, cache) {
 }
 
 const UID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
+/**
+ * NGƯỜI GỬI THẬT (14/12/2026): tiêu đề / nội dung do máy người gửi soạn, tài khoản đã duyệt nào cũng gõ được chữ
+ * tuỳ ý ("CT: chuyển gấp …") tới máy thủ quỹ. Máy chủ mở đầu NỘI DUNG bằng dòng tự soạn "👤 <vai thật> <tên hồ sơ>:"
+ * — vai lấy từ hồ sơ (người dùng không tự đặt được vai cao), xem pushSender.js. Chỉ đọc từng trường nhỏ, không đọc cả hồ sơ.
+ * Đọc hồ sơ lỗi → vẫn gửi, ghi "Tài khoản đã duyệt" (không vì thế mà làm rơi thông báo thật).
+ */
+async function tagSender(title, body, uid, email) {
+  let role = '';
+  let name = '';
+  try {
+    if (uid && UID_RE.test(uid)) {
+      const db = rtdb379();
+      const get = (p) => db.ref(p).once('value').then((s) => s.val());
+      const pvBase = 'pva379/userRoles/' + uid + '/';
+      const dcBase = 'duyetchi/userRoles/' + uid + '/';
+      const [pa, pr, pr2, pd, pn, da, dr, dn] = await Promise.all([
+        get(pvBase + 'approved'), get(pvBase + 'role'), get(pvBase + 'role2'), get(pvBase + 'dept'), get(pvBase + 'name'),
+        get(dcBase + 'approved'), get(dcBase + 'role'), get(dcBase + 'name'),
+      ]);
+      const pv = { approved: pa, role: pr, role2: pr2, dept: pd, name: pn };
+      const dc = { approved: da, role: dr, name: dn };
+      role = who.senderRole(pv, dc, email);
+      name = who.senderName(pv, dc);
+    }
+  } catch (e) {
+    console.error('tagSender: không đọc được hồ sơ người gửi', e && e.message);
+  }
+  return who.withSender(title, body, role, name);
+}
 
 /** Đọc đăng ký nhận của các kênh → { kênh: { khoá: sub } } (bản ghi đời cũ lưu dạng chuỗi JSON). */
 async function loadSubs(channels) {
@@ -239,14 +272,17 @@ exports.processPushQueue = functions
         const t = guard.cleanText(item && item.title, guard.MAX_TITLE);
         const r = guard.cleanRoles(item && item.roles, guard.ROLES_379);
         if (!t || !r.length) return;
-        const lr = await sendToRoles(t, guard.cleanText(item && item.body, guard.MAX_BODY), r);
+        const mt = await tagSender(t, guard.cleanText(item && item.body, guard.MAX_BODY), sender.uid, sender.email);
+        const lr = await sendToRoles(mt.title, mt.body, r);
         console.log(`processPushQueue (monitor) sent=${lr.sent} failed=${lr.failed}`);
         return;
       }
 
       // Chỉ ghi TIÊU ĐỀ vào nhật ký — nội dung có thể chứa mã xác nhận
       console.log(`processPushQueue: tier=${d.tier} title="${d.title}" roles=${JSON.stringify(d.roles)} names=${(d.names || []).length}`);
-      const result = await sendToRoles(d.title, d.body, d.roles, d.names, sender.uid);
+      // Người ĐÃ duyệt tự soạn chữ → gắn người gửi thật. Người chưa duyệt: nội dung vốn do máy chủ soạn theo khuôn, giữ nguyên.
+      const out = d.tier === 'approved' ? await tagSender(d.title, d.body, sender.uid, sender.email) : { title: d.title, body: d.body };
+      const result = await sendToRoles(out.title, out.body, d.roles, d.names, sender.uid);
       console.log(`processPushQueue result: sent=${result.sent} failed=${result.failed} revoked=${result.revoked} tagged=${result.tagged}`);
     } catch (e) {
       console.error('processPushQueue lỗi', e && e.message);
