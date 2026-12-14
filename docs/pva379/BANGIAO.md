@@ -55,6 +55,26 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v166 (14/12/2026) — rà soát bảo mật đợt 7 (D "đồng ý đợt 1")
+
+Sáu chỗ đã siết, app + luật cùng một lần đưa lên.
+
+1. **Thu hồi tài khoản** (`revokeUser`): ngoài khoá xem còn hạ vai về Thành viên, gỡ vai thêm và các ô quyền (`role2`, `bankKT`, `bookView`, `hdWrite`), gỡ tên khỏi danh bạ sổ thu chi (`ktDir` / `ktKind`). CB KT giữ vai `cbct`. Cho xem lại (`approveUser`): CB KT / phòng Kế hoạch có lại sổ thu chi; vai khác phải cấp lại ở ô vai (app nhắc). Tài khoản đã thu hồi từ trước mà còn mang vai / ô quyền: dòng đó có nút "⚠️ Gỡ vai cũ" (bấm tay, app không tự sửa dữ liệu).
+   Luật: 14 luật đọc / ghi trước đây chỉ xét vai nay đòi thêm `approved` cho vai GĐ / thủ quỹ / kế toán — `userRoles` (đọc cả danh sách), `meta/sites`, `meta/persons`, `meta/accounts`, `kt/$uid` (đọc, `ung`, `chi`, `lockTs`), `ktImg`, `ktKind`, `ktDir`, `pendingOtp`. Nhánh của CT giữ nguyên.
+2. **Phiếu mới** (`proposals`, `khProposals`): người không có quyền duyệt chỉ tạo được phiếu ở trạng thái `pending` (luật `status`). CT / GĐ / thủ quỹ như cũ (khôi phục từ thùng rác vẫn ghi lại được phiếu đã duyệt).
+3. **Bảo lãnh**: bảo lãnh chờ duyệt — người không ghi sổ không đặt / đổi / gỡ được `depId`, `depPid`, `feePid`, `feeId` (luật `.validate` cấp bản ghi); dòng giảm trừ `reds` chỉ ghi được khi bảo lãnh đang hiệu lực. Trong app, lúc "Duyệt & ghi sổ" (`saveBl`) máy người ghi sổ soi lại từng mã: bảo lãnh chưa từng có hiệu lực thì không giữ mã nào; bảo lãnh từng bị bỏ duyệt chỉ giữ mã trỏ đúng phiếu lập từ chính nó (`_blPidOk`, `_blCfOk`, `_blRowLk`, `_blFeeLk`) — mã không hợp lệ bị gỡ và phiếu ký quỹ / phí được lập lại. Duyệt bảo lãnh đòi dữ liệu đã tải xong.
+4. **Máy đi thuê — cọc cũ**: khoản ký quỹ `tb_<mã máy>` do kế toán ghi phải đi kèm đúng máy đi thuê đó (`kind thue`, `depOld`, `depId` trỏ lại, `depAmount` bằng số tiền) trong cùng lần ghi; `tb/items/<mã>/depId` kế toán chỉ đặt được đúng `tb_<mã máy>`. Mã máy mới không chứa chuỗi `tb_` (`saveTb`).
+5. **Mật khẩu tự sinh** khi CT / GĐ tạo tài khoản: dạng `pva-xxxxx-xxxxx` (10 ký tự chữ + số ngẫu nhiên, bỏ ký tự dễ nhầm). Máy không sinh được số ngẫu nhiên an toàn thì ô để trống cho người tạo tự gõ.
+6. **Khoá bot Telegram**: chuyển từ `pva379/meta` sang nhánh riêng `pva379/tgCfg` (`token`, `chat`) — luật chỉ cho CT / GĐ / thủ quỹ đã duyệt đọc, chỉ CT ghi, kiểm dạng. Máy CT tự chuyển một lần (`_tgMove`) rồi xoá khỏi `meta`. Cài đặt của CT có khung "🤖 Bot Telegram gửi báo cáo" để nhập mã mới (không hiện mã đang có).
+
+Lưu ý khi sửa tiếp:
+- Thêm vai / ô quyền mới trên `userRoles` thì thêm vào danh sách gỡ trong `revokeUser` và điều kiện `_stale` ở `renderApproveList`.
+- Thêm trường liên kết mới trên bảo lãnh thì thêm vào `.validate` cấp bản ghi `baoLanh/$id` và đoạn soi mã trong `saveBl`.
+- Luật mới viết cho vai GĐ / thủ quỹ / kế toán phải kèm `approved` (kiểm bằng cách thử một tài khoản `approved:false` còn giữ vai).
+- File luật gọn 254,9 KB — gần đầy, thêm luật phải gọn file trước.
+
+Thử trên máy giả lập: luật 56 mục (19 mục tái hiện được trên luật cũ), app 36 mục trên trình duyệt (3 máy CT / GĐ / kế toán); chạy lại các bộ v160–v165 và các bài cũ về bảo lãnh, máy thuê, tài khoản — không lệch so với v165 ngoài dòng kiểm số bản và dạng mật khẩu.
+
 ## Tác vụ rà trùng sổ quỹ — kết quả in dạng mã hoá (14/12/2026)
 
 Kho mã công khai nên nhật ký GitHub Actions ai có tài khoản GitHub cũng đọc được. D đồng ý 14/12: xoá nhật ký 8 lần chạy ngày 26/11 (bản sao D giữ riêng) và sửa tác vụ. Không đổi bản app.

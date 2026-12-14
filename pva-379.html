@@ -1276,6 +1276,17 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
     </div>
   </div>
 
+  <!-- v166: khoá bot Telegram — nằm ở nhánh riêng, chỉ CT nhập -->
+  <div class="card" id="tg-card" style="display:none">
+    <div class="card-header">🤖 Bot Telegram gửi báo cáo</div>
+    <div class="card-body" style="padding:10px 12px">
+      <div id="tg-cfg-state" style="font-size:12px;color:var(--text-sub);margin-bottom:8px"></div>
+      <input class="form-input" id="inp-tg-token" type="password" autocomplete="off" placeholder="Mã bot mới (để trống = giữ mã đang có)" style="font-size:12px;margin-bottom:6px">
+      <input class="form-input" id="inp-tg-chat" type="text" autocomplete="off" placeholder="Mã nhóm nhận báo cáo (chat id)" style="font-size:12px;margin-bottom:8px">
+      <button class="btn-sm btn-outline-full" onclick="saveTgCfg()">Lưu khoá bot</button>
+    </div>
+  </div>
+
   <!-- v48: xem thử app với vai khác (chỉ D) -->
   <div class="card" id="viewas-card" style="display:none">
     <div class="card-header">👁 Xem thử app với vai khác</div>
@@ -2201,7 +2212,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261214-v165';
+const APP_VERSION = '20261214-v166';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -3309,7 +3320,7 @@ function checkNotifBanner() {
 function setRole(role, skipFcm){
   currentRole = role;
   if(role==='cbct'){ try{ _cbctBlock(); }catch(e){} }   // v79: CB CT dùng app TC CT PVA 379
-  else { setTimeout(()=>{ try{ _ktDirListen(); _ktChotListen(); }catch(e){} try{ _navInit(); }catch(e){} }, 0); }   // v80: nạp danh sách CB CT ngay khi biết vai; v87: nút quay lại
+  else { setTimeout(()=>{ try{ _ktDirListen(); _ktChotListen(); }catch(e){} try{ _navInit(); }catch(e){} try{ _tgListen(); }catch(e){} }, 0); }   // v80: nạp danh sách CB CT ngay khi biết vai; v87: nút quay lại
   _cardCache.clear();
   const r = ROLES[role]||ROLES.other;
   const badgeName = currentUserName || r.label; // hiện tên người (vd Ngọc) thay vì nhãn vai trò chung "Khác"
@@ -3859,7 +3870,7 @@ function initFirebaseSync(){
     const meta = _metaData;
     persons = _normPersons(meta.persons);   // v130: chữ → {name, role} // v180 (379): xoá tay 1 phần tử trong Console → Firebase trả object
     sites   = (Array.isArray(meta.sites)   ? meta.sites   : Object.values(meta.sites||{})).filter(Boolean);
-    _tgToken = meta.telegramBotToken || ''; _tgChatId = meta.telegramChatId || ''; // v167: cấu hình bot Telegram (chỉ nằm trong Firebase, không nằm trong file)
+    _tgApply(meta);   // v166: khoá bot Telegram đọc từ nhánh riêng pva379/tgCfg (chỉ CT / GĐ / thủ quỹ đọc được); meta chỉ còn là chỗ cũ
     sheetViewUrl = sanitizeViewUrl(meta.sheetViewUrl);   // v41
     { const _iv=document.getElementById('inp-sheet-view'); if(_iv && document.activeElement!==_iv) _iv.value = sheetViewUrl; const _bv=document.getElementById('btn-sheet-view'); if(_bv) _bv.style.display = (sheetViewUrl && _fullView()) ? '' : 'none'; }   // v10: bảng tính Google (số cả công ty) chỉ người xem toàn bộ
     if(('sheetUrl' in meta) && !(typeof _viewAs!=='undefined' && _viewAs)){   // v62: Dũng xoá link thì máy khác cũng xoá theo; đang xem thử không nạp lại link
@@ -8983,9 +8994,11 @@ async function renderApproveList(){
           <option value="ketoan" ${u.role2==='ketoan'?'selected':''}>➕ Vai thêm: 📒 Kế toán</option>
         </select>`;   // v77
     const _otp = otps[uid] && otps[uid].otp ? `<div style="margin-top:3px;font-size:12px;font-weight:800;color:#b45309;background:#fffbeb;border:1px dashed #f59e0b;border-radius:6px;padding:3px 8px;display:inline-block">🔐 Mã xác nhận: <span style="letter-spacing:2px">${esc(String(otps[uid].otp))}</span> — đọc mã này cho họ</div>` : '';
+    // v166: tài khoản đã thu hồi từ trước mà còn mang vai / ô quyền → nút gỡ (bấm tay, app không tự sửa)
+    const _stale = !ok && !_isMe && (['hien','thuquy','ketoan','vattu'].indexOf(u.role)>=0 || !!u.role2 || u.bankKT===true || u.bookView===true || u.hdWrite===true);
     const btn = _lk ? '' : ok
       ? `<button onclick="revokeUser('${sid(uid)}')" style="padding:4px 10px;font-size:11px;font-weight:700;background:#fef2f2;color:var(--red);border:none;border-radius:20px;cursor:pointer;flex-shrink:0">Thu hồi</button>`
-      : `<button onclick="approveUser('${sid(uid)}')" style="padding:4px 10px;font-size:11px;font-weight:700;background:#16a34a;color:#fff;border:none;border-radius:20px;cursor:pointer;flex-shrink:0">✅ Cho xem</button>`;
+      : (_stale ? `<button onclick="revokeUser('${sid(uid)}')" title="Tài khoản chưa được xem nhưng còn mang vai / ô quyền cũ" style="padding:4px 8px;font-size:11px;font-weight:700;background:#fff7ed;color:#c2410c;border:1px solid #fdba74;border-radius:20px;cursor:pointer;flex-shrink:0">⚠️ Gỡ vai cũ</button>` : '') + `<button onclick="approveUser('${sid(uid)}')" style="padding:4px 10px;font-size:11px;font-weight:700;background:#16a34a;color:#fff;border:none;border-radius:20px;cursor:pointer;flex-shrink:0">✅ Cho xem</button>`;
     // v99: nút XÓA tài khoản (trừ chính mình) — để dọn tài khoản lạ ngay trong app
     const delBtn = (_isMe || _lk) ? '' :
       `<button onclick="deleteUserAccount('${sid(uid)}')" title="Xóa tài khoản này" style="padding:4px 8px;font-size:12px;background:#fef2f2;color:var(--red);border:1px solid #fecaca;border-radius:20px;cursor:pointer;flex-shrink:0">🗑</button>`;
@@ -9032,7 +9045,7 @@ function _apvSearch(v){ window._apvQ=v; clearTimeout(_apvT); _apvT=setTimeout(as
 //  đổi lại: người đó quên mật khẩu thì không tự lấy lại được — CT tạo tài khoản mới).
 const CU_ROLES = [['ketoan','📒 Kế toán'],['kehoach','📐 Kế hoạch'],['cbct','👷 CB KT (app TC CT)'],['thuquy','💸 Thủ quỹ'],['other','👤 Thành viên — chỉ đề xuất']];
 function _cuFold(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase(); }
-function _cuPass(){ const d='23456789'; let p='pva'; const a=new Uint32Array(5); try{ crypto.getRandomValues(a); }catch(e){ for(let i=0;i<5;i++) a[i]=Math.floor(Math.random()*1e6); } for(let i=0;i<5;i++) p+=d[a[i]%d.length]; return p; }
+function _cuPass(){ const d='abcdefghjkmnpqrstuvwxyz23456789', a=new Uint32Array(10); try{ crypto.getRandomValues(a); }catch(e){ return ''; } let p='pva'; for(let i=0;i<10;i++){ if(i%5===0) p+='-'; p+=d[a[i]%d.length]; } return p; }   // v166: pva-xxxxx-xxxxx (10 ký tự ngẫu nhiên, bỏ chữ dễ nhầm l / o / 0 / 1); máy không sinh được số ngẫu nhiên an toàn thì để trống cho CT tự gõ
 function _cuLogin(name){ const w=_cuFold(name).replace(/[^a-z ]/g,' ').trim().split(/\s+/).filter(Boolean); const base=(w.length?w[w.length-1]+(w.length>1?w.slice(0,-1).map(x=>x[0]).join(''):''):'nv').slice(0,16); const a=new Uint32Array(1); try{ crypto.getRandomValues(a); }catch(e){ a[0]=Math.floor(Math.random()*1e6); } return base+String(100+a[0]%900)+'@pva379.invalid'; }
 function openCreateUser(){
   if(!_isAdm()) return; const old=document.getElementById('cu-ov'); if(old) old.remove();
@@ -9234,17 +9247,29 @@ async function setUserRole2(uid, r2){   // v77: vai thêm — 1 người 2 vai (
 }
 async function approveUser(uid){
   if(!_admGuard(uid)) return;
-  try{ await db.ref('pva379/userRoles/'+uid+'/approved').set(true); showToast('✅ Đã cho tài khoản này xem dữ liệu'); }
+  try{ await db.ref('pva379/userRoles/'+uid+'/approved').set(true);
+    let u={}; try{ u=((await db.ref('pva379/userRoles/'+uid).get()).val())||{}; }catch(e){}
+    // v166: thu hồi đã gỡ tên khỏi danh bạ sổ thu chi — cho xem lại thì CB KT / phòng Kế hoạch có lại sổ
+    const plain = !u.role || u.role==='other';
+    try{ if((u.role==='cbct' || (u.dept==='kehoach' && plain)) && !(ktDir||{})[uid]) await db.ref().update({['pva379/ktDir/'+uid]:String(u.name||u.email||'Cán bộ').slice(0,200), ['pva379/ktKind/'+uid]: u.role==='cbct' ? 'kythuat' : 'kehoach'}); }catch(e){}
+    showToast(plain && u.dept!=='kehoach' ? '✅ Đã cho xem — tài khoản đang là Thành viên, cần vai khác thì chọn lại ở ô vai' : '✅ Đã cho tài khoản này xem dữ liệu'); }
   catch(e){ showToast('❌ Không lưu được: '+e.message); }
   renderApproveList();
 }
 async function revokeUser(uid){
   if(!_admGuard(uid)) return;
   if(uid===currentUser.uid){ showToast('Không thể thu hồi chính mình'); return; }
-  if(!confirm('Thu hồi quyền XEM dữ liệu của tài khoản này? Họ sẽ không xem được phiếu cho tới khi bạn cho xem lại.')) return;
-  try{ await db.ref('pva379/userRoles/'+uid+'/approved').set(false); showToast('⛔ Đã thu hồi quyền xem'); }
-  catch(e){ showToast('❌ Không lưu được: '+e.message); }
-  // Gỡ luôn mọi đăng ký NHẬN THÔNG BÁO của họ — nếu không, người đã bị thu hồi vẫn nhận tin tài chính mãi
+  // v166 (D 14/12 rà soát đợt 1): thu hồi = khoá xem + HẠ VAI về Thành viên + gỡ vai thêm và các ô quyền + gỡ tên khỏi danh bạ sổ thu chi.
+  //  Trước đây chỉ đổi cờ "được xem" — tài khoản vẫn mang vai cũ. CB KT giữ vai (vai đó vốn bị chặn khỏi PVA-379).
+  let u=null; try{ u=(await db.ref('pva379/userRoles/'+uid).get()).val(); }catch(e){}
+  if(!u){ showToast('❌ Không đọc được tài khoản này — kiểm tra mạng rồi bấm lại'); return; }
+  let con=0; try{ const b=(typeof ktBooks!=='undefined' && ktBooks) ? ktBooks[uid] : null, s=b ? _ktPeriod(b, uid) : null; if(s && Math.abs(s.con)>=1) con=s.con; }catch(e){}
+  if(!confirm('Thu hồi tài khoản "'+(u.name||u.email||'')+'"?\n\n• Không xem, không ghi được gì nữa.\n• Vai về "Thành viên"; gỡ vai thêm và các ô quyền (ngân hàng, xem sổ quỹ, nhập Hợp đồng, sổ thu chi).\n• Muốn cho dùng lại: bấm "Cho xem" rồi cấp lại vai.'+(con?'\n\n⚠️ Sổ thu chi của người này đang còn '+fmtVND(con)+' — nên chốt sổ trước.':''))) return;
+  const P='pva379/userRoles/'+uid+'/', up={[P+'approved']:false, [P+'role2']:null, [P+'bankKT']:null, [P+'bookView']:null, [P+'hdWrite']:null};
+  if(u.role!=='cbct') up[P+'role']='other';
+  try{ await db.ref().update(up); showToast('⛔ Đã thu hồi — vai và các ô quyền đã gỡ'); }
+  catch(e){ showToast('❌ Không lưu được: '+(e.code||e.message||'')); renderApproveList(); return; }
+  try{ await db.ref().update({['pva379/ktDir/'+uid]:null, ['pva379/ktKind/'+uid]:null}); }catch(e){}
   renderApproveList();
 }
 
@@ -9514,6 +9539,7 @@ function renderSettings(){
   if(selRole) selRole.innerHTML = '<option value="">-- Chọn tên của bạn --</option>'+persons.map(p=>`<option value="${esc(p.name)}">${esc(p.name)}${p.role?' — '+esc(p.role):''}</option>`).join('');
   // Mục chuyển ảnh cũ lên Kho ảnh — chỉ D thấy; hiện số phiếu còn ảnh trong database
   { const _sh=document.getElementById('sheet-connect-card'); if(_sh) _sh.style.display = currentRole==='dung' ? '' : 'none'; }
+  { const _tc=document.getElementById('tg-card'); if(_tc){ _tc.style.display = currentRole==='dung' ? '' : 'none'; try{ _tgCfgState(); }catch(e){} } }   // v166
   { const _ac=document.getElementById('acct-card'); if(_ac) _ac.style.display = _canSetOpening() ? '' : 'none'; if(_canSetOpening()) try{ renderAccountsSettings(); }catch(e){} }   // 24/11: thủ quỹ / kế toán cũng vào được để nhập đầu kỳ   // v40: khối Kết nối Google Sheets chỉ D thấy
   const migSec = document.getElementById('admin-migrate-section');
   if(migSec){
@@ -9671,6 +9697,12 @@ function _blDepProposal(b, blId){
   p.note=('Tự lập từ bảo lãnh '+(BL_KIND[b.kind]||'')+' — thủ quỹ chuyển xong tự vào Cân đối → Ký quỹ').slice(0,500);
   return p; }
 function _blDepFrom(b){ const r=b && b.depId && (cashflow||[]).find(x=>x.id===b.depId); if(r) return CASH_ACCT[r.acct] ? r.acct : ''; return (b && !b.depPid && CASH_ACCT[b.depAcct]) ? b.depAcct : ''; }   // TK đã trừ ký quỹ
+// v166 (D 14/12 rà soát đợt 1): mã phiếu / mã khoản ghi sẵn trên bảo lãnh CHƯA có hiệu lực chỉ được tin khi bảo lãnh từng có hiệu lực (có dấu bỏ duyệt)
+//  và mã trỏ đúng phiếu lập từ chính bảo lãnh đó. Chỉ máy người ghi sổ (thủ quỹ / GĐ / CT) soi — máy khác không đọc đủ phiếu để soi nên giữ như cũ.
+function _blPidOk(blId, pid, f){ if(!blId || !pid) return false; const p=(proposals||[]).find(q=>String(q.id)===String(pid)); return !!(p && String(p[f]||'')===String(blId)); }
+function _blCfOk(cid, type){ if(!cid) return false; const r=(cashflow||[]).find(c=>c && c.id===cid); return !!(r && r.type===type); }
+function _blRowLk(b, blId, x){ if(!x || !(x.pid || x.feeId)) return false; if(!_cashWriter() || (b && (b.status==='active' || b.status==='closed'))) return true; if(!(b && b.unap)) return false; return x.pid ? _blPidOk(blId, x.pid, 'blFee') : _blCfOk(x.feeId, 'bankpay'); }
+function _blFeeLk(b, blId){ if(!b || !(b.feePid || b.feeId)) return false; if(!_cashWriter() || b.status==='active' || b.status==='closed') return true; if(!b.unap) return false; return b.feePid ? _blPidOk(blId, b.feePid, 'blFee') : _blCfOk(b.feeId, 'bankpay'); }
 function _blDepProp(b){ return b && b.depPid ? (proposals||[]).find(q=>String(q.id)===String(b.depPid)) : null; }
 function _blDepPropTxt(b){ const p=_blDepProp(b); if(!p) return '<b style="color:#b91c1c">phiếu ký quỹ không còn</b>';
   if(p.status==='rejected') return '<b style="color:#b91c1c">❌ phiếu ký quỹ bị từ chối</b>'; const off=getOfficialApprovedAmount(p)||0;
@@ -9849,8 +9881,8 @@ function openBlModal(id, approve, isOld){
   const showAcct = _cashWriter() && !(lock && b.depId);   // v93: BL đã có khoản ký quỹ → không đổi TK ở đây
   // v124 (D 04/12 "khi chưa duyệt thì bảo lãnh được sửa, nhưng chỗ phí không sửa được, phải làm lại rất mất công"):
   //  BL chưa duyệt → các dòng phí kỳ / gia hạn đã nhập hiện thành ô sửa được (sửa / ✕ bỏ); chỉ dòng đã thành phiếu (pid / feeId — phiếu đã duyệt giữ lại khi Bỏ duyệt) mới khoá.
-  const _lk = x => !!(x && (x.pid || x.feeId));
-  const feeLock = !!(b && (b.feePid || b.feeId));
+  const _lk = x => _blRowLk(b, id, x);   // v166: mã ghi sẵn phải trỏ đúng phiếu của bảo lãnh này mới khoá
+  const feeLock = _blFeeLk(b, id);
   const extAll = (b && Array.isArray(b.ext)) ? b.ext.filter(Boolean) : [];
   const feesShow = lock ? _blFees(b) : _blFees(b).filter(_lk), extShow = lock ? extAll : extAll.filter(_lk);
   const feesEdit = lock ? [] : _blFees(b).filter(x=>!_lk(x)), extEdit = lock ? [] : extAll.filter(e=>!_lk(e));
@@ -9967,8 +9999,8 @@ async function saveBl(id, approve, oldMode){
   if(!lock){
     if((g('bl-dep-mode')||{}).value==='pct'){ const pc=parseFloat(String(g('bl-dep-pct').value).replace(',','.'))||0; if(pc<0 || pc>100){ showToast('⚠️ Phần trăm ký quỹ 0–100'); return; } if(pc>0 && !(rec.amount>0)){ showToast('⚠️ Ký quỹ theo % cần nhập Số tiền bảo lãnh'); return; } rec.depPct=pc||0; rec.depAmount=Math.round((rec.amount||0)*pc/100); if(!pc) delete rec.depPct; }
     else { rec.depAmount=amtVal(g('bl-dep').value); delete rec.depPct; }
-    if(!(old && (old.feePid || old.feeId))) rec.fee = amtVal(g('bl-fee').value); }   // v124: phí ban đầu đã thành phiếu (giữ khi bỏ duyệt) → không đổi   // v118: BL cũ còn phí phải trả cũng nhập → phiếu đề xuất
-  const _lk = x => !!(x && (x.pid || x.feeId));   // v124: dòng đã thành phiếu → giữ nguyên; dòng khác lấy theo ô trên form (sửa / bỏ được)
+    if(!_blFeeLk(old, id)) rec.fee = amtVal(g('bl-fee').value); }   // v124: phí ban đầu đã thành phiếu (giữ khi bỏ duyệt) → không đổi   // v118: BL cũ còn phí phải trả cũng nhập → phiếu đề xuất
+  const _lk = x => _blRowLk(old, id, x);   // v166; v124: dòng đã thành phiếu → giữ nguyên; dòng khác lấy theo ô trên form (sửa / bỏ được)
   const newFees = _blFeeRead().filter(x=>x.amount>0 || x.date!==ymdLocal() || x.pre);
   for(const x of newFees){ if(!(x.amount>0)){ showToast('⚠️ Dòng phí: nhập số tiền'); return; } if(!/^\d{4}-\d{2}-\d{2}$/.test(x.date)){ showToast('⚠️ Dòng phí: chọn ngày thu'); return; } if(false && !CASH_ACCT[x.acct]){ showToast('⚠️ Dòng phí: chọn tài khoản trích'); return; } }
   // v60: các lần gia hạn thêm trong form (hiệu lực đến + phí) — xếp theo ngày, mỗi lần phải sau lần trước; ngày hết hạn = lần cuối
@@ -9983,9 +10015,15 @@ async function saveBl(id, approve, oldMode){
     if(rec.depAmount>0 && !rec.depAcct){ showToast('⚠️ Chọn tài khoản trích ký quỹ'); return; } }
   // Có hiệu lực ngay: người ghi sổ (thủ quỹ / GĐ / CT) thêm mới, hoặc bấm "Duyệt & ghi sổ" (GĐ / CT), hoặc tự sửa bảo lãnh chờ của chính mình
   const goLive = !lock && W && (!old || ((old.status==='pending' || old.status==='rejected') && ((approve && _isApprover()) || (old.by===uid && (!old.unap || _isApprover())))));   // v94: BL bị bỏ duyệt → chỉ GĐ / CT duyệt lại
+  if(goLive && old && _chuaTaiXong()) return;   // v166: duyệt bảo lãnh phải soi mã phiếu / mã khoản trên dữ liệu đã tải đủ
   const key = id || db.ref('pva379/baoLanh').push().key; const feePs=[];   // v89: phí → phiếu đề xuất
   if(!old){ rec.by=uid; rec.byName=nm; rec.ts=Date.now(); }
   if(goLive){
+    { const was=!!(old && old.unap);   // v166: bảo lãnh chưa từng có hiệu lực thì không có mã nào hợp lệ; từng có thì mã phải trỏ đúng phiếu / khoản của chính nó
+      if(rec.depPid && !(was && _blPidOk(key, rec.depPid, 'blDep'))) delete rec.depPid;
+      if(rec.depId && !(was && rec.depPid && String(rec.depId).indexOf('p_'+rec.depPid+'_')===0 && _blCfOk(rec.depId, 'dep'))) delete rec.depId;
+      if(rec.feePid && !(was && _blPidOk(key, rec.feePid, 'blFee'))) delete rec.feePid;
+      if(rec.feeId && !(was && _blCfOk(rec.feeId, 'bankpay'))) delete rec.feeId; }
     rec.status='active'; delete rec.unap;
     if(old && old.status==='pending' && old.by!==uid) rec.okH={by:uid, name:nm, ts:Date.now()};
     const base={date:rec.issueDate, ts:Date.now(), by:uid, byName:nm};
@@ -10573,7 +10611,8 @@ async function saveTb(id, kind){
     _cashBusySet(false); return;
   }
   _cashBusySet(true);
-  try{ const key = old ? id : db.ref('pva379/tb/items').push().key, up={};
+  try{ let key = old ? id : db.ref('pva379/tb/items').push().key; const up={};
+    for(let n=0; !old && key.indexOf('tb_')>=0 && n<5; n++) key=db.ref('pva379/tb/items').push().key;   // v166: luật đối chiếu khoản cọc cũ tb_<mã máy> với đúng máy đó — mã máy không được chứa "tb_"
     const loc0 = rec.loc || (old && old.loc) || '';
     if(lotRows.length){ rec.lot=key; rec.lotLead=true; lotRows.forEach(o=>{ o.lot=key; up['pva379/tb/items/'+db.ref('pva379/tb/items').push().key]=o; }); }   // v142
     const depName = lotRows.length ? 'lô '+(lotRows.length+1)+' món ('+[rec.name].concat(lotRows.map(o=>o.name)).join(', ')+')' : rec.name;
@@ -12925,6 +12964,39 @@ function syncRejectedByToSheet(id, rejectedBy){
 // (KHÔNG nằm trong file này — repo public). Thư viện PDF tải LƯỜI khi bấm nút.
 // ══════════════════════════════════════════════════════════════════════
 let _tgToken='', _tgChatId='', _tgSending=false;
+// v166 (D 14/12 rà soát đợt 1): khoá bot Telegram chuyển khỏi meta (ai đã duyệt cũng đọc được) sang pva379/tgCfg — luật chỉ cho CT / GĐ / thủ quỹ đọc, CT ghi.
+let _tgCfg=null, _tgOn=false, _tgMeta={}, _tgMoved=false;
+const _TG_TOKEN_RE=/^[0-9]{5,15}:[-_A-Za-z0-9]{20,80}$/, _TG_CHAT_RE=/^(-?[0-9]{3,20}|@[A-Za-z0-9_]{3,40})$/;
+function _tgApply(meta){ if(meta) _tgMeta=meta; const c=_tgCfg||{}, m=_tgMeta||{}; _tgToken=c.token||m.telegramBotToken||''; _tgChatId=c.chat||m.telegramChatId||''; try{ _tgMove(); }catch(e){} try{ _tgCfgState(); }catch(e){} }
+function _tgListen(){
+  const ok=(currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy');
+  if(!ok){ if(_tgOn){ try{ db.ref('pva379/tgCfg').off('value'); }catch(e){} _tgOn=false; } _tgCfg=null; _tgApply(); return; }
+  if(_tgOn) return; _tgOn=true;
+  db.ref('pva379/tgCfg').on('value', s=>{ _tgCfg=s.val()||{}; _tgApply(); }, ()=>{ _tgOn=false; });
+}
+// Máy CT chuyển khoá từ chỗ cũ sang chỗ kín — một lần; luật chỉ cho CT ghi cả hai chỗ
+function _tgMove(){
+  if(_tgMoved || currentRole!=='dung' || (typeof _viewAs!=='undefined' && _viewAs) || !_tgCfg) return;
+  const m=_tgMeta||{}; if(m.telegramBotToken==null && m.telegramChatId==null) return;
+  const tk=String(m.telegramBotToken||'').trim(), ch=String(m.telegramChatId||'').trim(), up={};
+  if(!_tgCfg.token){ if(!_TG_TOKEN_RE.test(tk) || !_TG_CHAT_RE.test(ch)) return; up['pva379/tgCfg/token']=tk; up['pva379/tgCfg/chat']=ch; }
+  up['pva379/meta/telegramBotToken']=null; up['pva379/meta/telegramChatId']=null;
+  _tgMoved=true; db.ref().update(up).catch(()=>{ _tgMoved=false; });
+}
+function _tgCfgState(){ const el=document.getElementById('tg-cfg-state'); if(!el) return; const c=_tgCfg||{}, m=_tgMeta||{};
+  el.textContent = c.token ? '✅ Đã có mã bot (không hiện ra đây). Chỉ CT, GĐ, thủ quỹ dùng được để gửi báo cáo.' : m.telegramBotToken ? '⏳ Mã bot còn nằm ở chỗ cũ — app đang chuyển sang chỗ kín.' : 'Chưa có mã bot.';
+  const ci=document.getElementById('inp-tg-chat'); if(ci && document.activeElement!==ci && !ci.value && c.chat) ci.value=String(c.chat); }
+async function saveTgCfg(){
+  if(currentRole!=='dung' || (typeof _viewAs!=='undefined' && _viewAs)) return;
+  const g=x=>document.getElementById(x), tk=(g('inp-tg-token').value||'').trim(), ch=(g('inp-tg-chat').value||'').trim(), up={};
+  if(tk){ if(!_TG_TOKEN_RE.test(tk)){ showToast('⚠️ Mã bot không đúng dạng (dạng 123456789:ABC…)'); return; } up['pva379/tgCfg/token']=tk; }
+  else if(!(_tgCfg||{}).token){ showToast('⚠️ Nhập mã bot'); return; }
+  if(!_TG_CHAT_RE.test(ch)){ showToast('⚠️ Mã nhóm không đúng dạng (VD -1001234567890)'); return; }
+  up['pva379/tgCfg/chat']=ch; up['pva379/meta/telegramBotToken']=null; up['pva379/meta/telegramChatId']=null;
+  try{ await db.ref().update(up); g('inp-tg-token').value=''; showToast('✅ Đã lưu khoá bot Telegram'); }
+  catch(e){ showToast('❌ Không lưu được: '+(e.code||e.message||'')); }
+  _tgCfgState();
+}
 // v168 BẢO MẬT: khoá mã kiểm tra (SRI) — CDN có bị chiếm cũng KHÔNG chèn nổi mã lạ vào app
 function _loadScriptUrl(src, sri){ return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; if(sri){ s.integrity=sri; s.crossOrigin='anonymous'; } s.onload=res; s.onerror=()=>rej(new Error('Không tải được thư viện (cần mạng)')); document.head.appendChild(s); }); }
 async function _tgEnsureLibs(){
