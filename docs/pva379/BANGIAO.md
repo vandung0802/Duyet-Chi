@@ -55,6 +55,17 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v160 (D 14/12/2026) — Rà soát bảo mật: khoá mã phiếu, tài khoản nhận, thùng rác, phiếu P.KH
+- D: "kiểm tra lại toàn bộ app… tính bảo mật đã ổn chưa… hacker nó phá và làm chuyển tiền sai". Đợt rà soát chạy thử tấn công trên máy giả lập (bộ thử để ngoài repo); bản này vá các chỗ chắc chắn, hẹp, không đổi thao tác của người dùng thường. Các mục còn lại cần D quyết nằm trong báo cáo riêng (không để trong repo).
+- App: `_mergeAndRender` dựng phiếu với **mã = khoá trên máy chủ** (`{...p, id}`), không lấy trường `id` nằm trong bản ghi. `pushToFirebase` vì thế luôn ghi đúng phiếu theo khoá.
+- App: `restoreTrash` (phiếu) — phiếu cùng mã đang còn trong sổ thì báo và KHÔNG ghi đè; đặt lại `rec.id = id`; phiếu P.KH (mã `kh…`) khôi phục về đúng kho `khProposals` (trước đây ghi nhầm sang `proposals`).
+- App: tải kho ảnh `pva379/images` có `.catch` — P.KH thuần bị chặn đọc kho ảnh kế toán (đúng thiết kế v92) không còn sinh dòng lỗi giả trong 🩺 Lỗi gần đây.
+- Luật `proposals/$id` + `khProposals/$id`: trường `id` phải trùng khoá (`newData.val() === $id`), không gỡ được; khoá phiếu thường không bắt đầu bằng `kh`, khoá phiếu P.KH phải bắt đầu bằng `kh`; `payAcctNo` / `payBank` / `payee` chỉ người lập (khi chưa duyệt) hoặc CT / GĐ gỡ được; `contentSnapshot/payAcctNo|payBank|payee` chỉ CT / GĐ gỡ.
+- Luật `khProposals/$id`: thêm `createdByUid` (khoá như phiếu thường); 13 trường nội dung (nội dung, số tiền, người, công trình, loại chi, tạm ứng, đơn vị nhận, hộ cho ai, tài khoản nhận…) khi chưa duyệt chỉ **người lập** (hoặc CT) sửa — trước đây ai trong phòng Kế hoạch cũng sửa được phiếu của nhau.
+- Luật `trash/proposals/$id` nhánh người lập: bản ghi bỏ vào không được mang dấu duyệt / lịch sử duyệt / lần chuyển tiền, và mã đó phải là phiếu đang có trong sổ do chính người đó lập (CT / GĐ không đổi).
+- Thử: `atk4` 66 ca luật (4 ca còn mở thuộc nhóm chờ D quyết), `atk1–3` không đổi phần đã chặn; trình duyệt `v160.js` 26/26 (lập / sửa / bỏ rồi điền lại TK nhận / duyệt / chuyển / xoá vào thùng rác / CT khôi phục / phiếu P.KH; phiếu nhái bị chặn; phiếu nhái cài sẵn không điều khiển được máy CT / GĐ).
+- Lưu ý dung lượng luật: file thô ~323 KB, bản gọn (bỏ chú thích, khoảng trắng) ~248 KB. Theo trí nhớ, Firebase giới hạn luật 256 KB (chưa tra lại, chưa rõ đo bản thô hay bản gọn — bản thô 317 KB trước đó vẫn đưa lên được). Thêm luật mới phải xem tác vụ đưa luật có xanh không; nếu đỏ vì quá cỡ thì gom các điều kiện lặp lại.
+
 ## v159 (D 12/12/2026) — Lãi ngân hàng (lãi tiền gửi) trong mục Thu
 - D chọn "2" (lãi tiền gửi / không kỳ hạn NH trả vào TK); "khoản nhỏ dưới 500k ko cần duyệt"; "mục thu sẽ có mục lãi ngân hàng, kế toán ngân hàng nhìn thấy và nhập được… dạng bảng kê để nhập nhiều mục".
 - Nguồn thu mới `CASH_SRC.lainh` "Lãi tiền gửi NH" → khoản `cashflow` type `in`, `src:'lainh'`, `site:''` (Chung công ty), `ky` (tháng), `kt` = kế toán NH. Ghi RIÊNG, không trừ vào lãi vay (515 / 635).
