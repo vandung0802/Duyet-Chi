@@ -2212,7 +2212,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261214-v166';
+const APP_VERSION = '20261214-v167';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -3520,16 +3520,38 @@ async function sendPushNotif(title, body, targetRoles, names) {   // v91: names 
     title = '[Thử] ' + title; names = null;
   }
   if(targetRoles.length === 0) return;
-  // Dedup: không gửi lại cùng 1 nội dung trong vòng 10 giây
-  const key = 'pv_notif_' + btoa(unescape(encodeURIComponent(title + body))).substring(0, 20);
-  const last = parseInt(localStorage.getItem(key) || '0');
-  if(Date.now() - last < 10000) return;
-  localStorage.setItem(key, Date.now());
+  // Lọc trùng: không gửi lại ĐÚNG thông báo đó (cùng tiêu đề + nội dung + người nhận) trong vòng 10 giây.
+  // v167: trước đây khoá chỉ lấy 15 byte đầu của tiêu đề → duyệt 2 phiếu liền nhau (tiêu đề giống nhau, nội dung khác) thì thông báo thứ hai bị bỏ.
+  try{
+    const key = 'pv_ntf_' + _ntfHash(String(title||'') + '\n' + String(body||'') + '\n' + targetRoles.join(',') + '\n' + (Array.isArray(names) ? names.join(',') : ''));
+    const now = Date.now(), last = parseInt(localStorage.getItem(key) || '0', 10) || 0;
+    if(now - last < 10000 && now >= last) return;
+    _ntfPrune(now);
+    localStorage.setItem(key, String(now));
+  }catch(e){ /* máy chặn bộ nhớ cục bộ → vẫn gửi, thà trùng còn hơn mất */ }
   // v166 CHỐNG MẤT THÔNG BÁO: trước đây ghi thẳng lên máy chủ 1 phát — sóng chập đúng lúc đó
   // rồi đóng app là thông báo MẤT LUÔN (phiếu thì có cơ chế bù, thông báo thì không) →
   // "thỉnh thoảng không hiện thông báo có đề xuất mới". Nay: bỏ vào HỘP CHỜ trong máy trước,
   // gửi thành công mới gạch; gửi hụt thì lần mở app sau / lúc có mạng lại tự gửi tiếp.
   { const it={ title, body, roles: targetRoles, ts: Date.now() }; if(Array.isArray(names) && names.length) it.names=names.slice(0,10); _pushOutboxAdd(it); }
+}
+// v167: băm cả chuỗi (53 bit) làm khoá lọc trùng; dọn khoá quá 1 phút (khoá đời cũ 'pv_notif_…' cũng dọn, trừ 'pv_notif_seen' là danh sách đã xem)
+function _ntfHash(str){
+  let h1=0xdeadbeef, h2=0x41c6ce57;
+  for(let i=0;i<str.length;i++){ const ch=str.charCodeAt(i); h1=Math.imul(h1^ch, 2654435761); h2=Math.imul(h2^ch, 1597334677); }
+  h1=Math.imul(h1^(h1>>>16), 2246822507) ^ Math.imul(h2^(h2>>>13), 3266489909);
+  h2=Math.imul(h2^(h2>>>16), 2246822507) ^ Math.imul(h1^(h1>>>13), 3266489909);
+  return (4294967296*(2097151&h2) + (h1>>>0)).toString(36) + '_' + str.length;
+}
+function _ntfPrune(now){
+  const dead=[];
+  for(let i=0;i<localStorage.length;i++){
+    const k=localStorage.key(i); if(!k || k==='pv_notif_seen') continue;
+    if(k.indexOf('pv_ntf_')!==0 && k.indexOf('pv_notif_')!==0) continue;
+    const t=parseInt(localStorage.getItem(k)||'0', 10) || 0;
+    if(now - t > 60000 || t > now) dead.push(k);
+  }
+  dead.forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
 }
 function _pushOutboxLoad(){ try{ const v=JSON.parse(localStorage.getItem('pv_push_outbox')||'[]'); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
 function _pushOutboxSave(a){ try{ localStorage.setItem('pv_push_outbox', JSON.stringify(a.slice(-20))); }catch(e){} }
@@ -3632,11 +3654,21 @@ function pushToFirebase(){
     const imgImages = Array.isArray(p.imgImages) && p.imgImages.length ? p.imgImages : (p.imgB64?[p.imgB64]:[]);
     const proofImages = Array.isArray(p.proofImages) ? p.proofImages : (p.proofB64?[p.proofB64]:[]);
     const invoiceImages = Array.isArray(p.invoiceImages) ? p.invoiceImages : [];   // v41: ảnh hóa đơn
-    if(!imgImages.length && !proofImages.length && !invoiceImages.length) return; // không có ảnh thì khỏi tốn node
-    const imgJson = JSON.stringify({imgImages, proofImages, invoiceImages});
-    nowImagesMap[p.id] = imgJson;
-    if(prevImagesMap[p.id] !== imgJson){
-      updates[_imgNodeFor(p.id)+p.id] = {imgImages, proofImages, invoiceImages}; // v125: phiếu P.KH → khImages
+    // v167: ghi theo TỪNG LOẠI ẢNH, chỉ loại thực sự đổi VÀ mình có quyền (_imgCan). Trước đây ghi đè cả 3 loại một lần:
+    // thủ quỹ đính ảnh chuyển khoản là ghi luôn ảnh đề xuất / hoá đơn theo bản máy mình đang giữ. Loại không có quyền thì
+    // không gửi (máy chủ từ chối là cả gói ghi kèm bị từ chối theo) và coi như chưa đổi.
+    const cur = {imgImages, proofImages, invoiceImages};
+    let prevImg = null; try{ prevImg = prevImagesMap[p.id] ? JSON.parse(prevImagesMap[p.id]) : null; }catch(e){ prevImg = null; }
+    const eff = {imgImages:[], proofImages:[], invoiceImages:[]}, kindUp = [];
+    IMG_KINDS.forEach(k=>{
+      const a = (prevImg && Array.isArray(prevImg[k])) ? prevImg[k] : [], b = cur[k];
+      if(JSON.stringify(a) === JSON.stringify(b) || !_imgCan(p, k)){ eff[k] = a; return; }
+      eff[k] = b; kindUp.push(k);
+    });
+    if(!eff.imgImages.length && !eff.proofImages.length && !eff.invoiceImages.length) return; // không còn ảnh nào → vòng dưới xoá cả node (như cũ)
+    nowImagesMap[p.id] = JSON.stringify(eff);
+    if(kindUp.length){
+      kindUp.forEach(k=>{ updates[_imgNodeFor(p.id)+p.id+'/'+k] = eff[k].length ? eff[k] : null; }); // v125: phiếu P.KH → khImages
       hasChange = true;
       // Đóng dấu "ảnh phiếu này vừa đổi" NGAY TRONG PHIẾU (node phiếu rất nhẹ, đồng bộ realtime)
       // → máy khác thấy dấu mới là tải lại ảnh ĐÚNG PHIẾU ĐÓ, không phải kéo cả kho ảnh (nặng hàng chục MB).
@@ -3644,7 +3676,7 @@ function pushToFirebase(){
       _imagesStamps[p.id] = p.imgStamp; // máy mình đang giữ bản ảnh mới nhất, khỏi tự tải lại
       _offloadQueue.add(p.id); // ảnh mới/đổi → lát nữa ngầm đưa phần base64 lên Kho ảnh (nếu có)
       // Cập nhật cache local ngay để lazy loader biết ảnh đã có
-      if(typeof _imagesData !== 'undefined') _imagesData[p.id] = {imgImages, proofImages, invoiceImages};
+      if(typeof _imagesData !== 'undefined') _imagesData[p.id] = {imgImages:eff.imgImages, proofImages:eff.proofImages, invoiceImages:eff.invoiceImages};
       if(typeof _hasImagesSet !== 'undefined') _hasImagesSet.add(p.id);
     }
   });
@@ -3752,6 +3784,7 @@ async function _offloadImagesToStorage(pid){
   for(const kind of ['imgImages','proofImages','invoiceImages']){
     const p = proposals.find(x=>x.id===pid);
     if(!p) return;
+    if(!_imgCan(p, kind)) continue;   // v167: loại ảnh mình không có quyền ghi thì để máy của người có quyền (hoặc CT) đưa lên kho
     const srcs = (Array.isArray(p[kind]) ? p[kind] : []).filter(s=>typeof s==='string' && s.startsWith('data:'));
     for(const src of srcs){
       let url;
@@ -4913,11 +4946,13 @@ function attachThumbLongPress(container){
         : (Array.isArray(p.imgImages) && p.imgImages.length ? p.imgImages : (p.imgB64?[p.imgB64]:[]));
       return arr[idx]||'';
     };
-    const p = proposals.find(x=>x.id===pid);
-    const canDel = _isApprover() || (p && p.person===getCurrentUserName() && getCurrentUserName());   // v51: Hiền như Dũng
-    const getDeleteFn = canDel
-      ? (kind==='proof' ? (()=>(()=>removeProofImage(pid, idx))) : kind==='invoice' ? (()=>(()=>removeInvoiceImage(pid, idx))) : (()=>(()=>removeZaloImage(pid, idx))))
-      : null;
+    // v167: mục Xoá chỉ hiện cho người có quyền với ĐÚNG loại ảnh đó, xét lúc nhấn giữ (trước đây so theo tên người đề xuất, xét lúc vẽ thẻ)
+    const getDeleteFn = ()=>{
+      const p = proposals.find(x=>x.id===pid); if(!p) return null;
+      if(kind==='proof') return _imgCan(p,'proofImages') ? (()=>removeProofImage(pid, idx)) : null;
+      if(kind==='invoice') return _isMyProposal(p) ? (()=>removeInvoiceImage(pid, idx)) : null;
+      return _imgCan(p,'imgImages') ? (()=>removeZaloImage(pid, idx)) : null;
+    };
     attachLongPress(img, getSrc, getDeleteFn);
   });
 }
@@ -6410,6 +6445,18 @@ function _canSeeP(p){
   if(currentRole==='thuquy' && (getOfficialApprovedAmount(p)||0) > 0) return true;
   return Array.isArray(p.chat) && p.chat.some(m=>_mentionsMe(m && m.text));
 }
+// v167: ai được THÊM / THAY / XOÁ ảnh loại nào trên phiếu — khớp luật máy chủ (images / khImages):
+//   proofImages (ảnh chuyển khoản) = thủ quỹ; imgImages (ảnh đề xuất) = người lập khi phiếu CHƯA có lần duyệt nào;
+//   invoiceImages (ảnh hoá đơn) = người lập (cả sau khi chuyển tiền) hoặc kế toán trên phiếu tạm ứng (kê sổ tạm ứng); CT / GĐ cả ba.
+const IMG_KINDS = ['imgImages','proofImages','invoiceImages'];
+function _imgCan(p, kind){
+  if(!p) return false;
+  if(currentRole==='dung' || currentRole==='hien') return true;
+  if(kind==='proofImages') return currentRole==='thuquy';
+  const mine = !!(currentUser && p.createdByUid && p.createdByUid===currentUser.uid);
+  if(kind==='invoiceImages') return mine || (p.kind!=='kh' && p.costType==='tamung' && _isKT());
+  return mine && !p.approvedD && !p.approvedH && !(Array.isArray(p.approvedDHistory) && p.approvedDHistory.length) && !(Array.isArray(p.approvedHHistory) && p.approvedHHistory.length);
+}
 function _isMyProposal(p){
   if(!p) return false;
   if(p.createdByUid) return !!(currentUser && p.createdByUid===currentUser.uid);   // v62: đã có uid người lập thì CHỈ so uid (luật máy chủ cũng chỉ nhận uid)
@@ -6744,6 +6791,7 @@ async function saveSettlement(){
   const target = advTargetOf(_advPerson||''); if(!target){ showToast('Không thấy phiếu tạm ứng'); return; }
   if(_settleImgs.length) await _ensureImagesFor(target);   // v62
   if(!_settleCan(target)){ showToast('🔒 Không có quyền'); return; }
+  if(_settleImgs.length && !_imgCan(target,'invoiceImages')){ showToast('🔒 Phiếu này bạn không đính ảnh được — bỏ ảnh rồi ghi lại'); return; }   // v167: ảnh không gửi được thì không ghi dòng kê trỏ tới ảnh đó
   const {items, returned} = _settleRead();
   if(!items.length && returned<=0){ showToast('⚠️ Kê ít nhất 1 khoản đã chi hoặc số tiền nộp lại'); return; }
   if(items.some(x=>!x.desc || x.amount<=0)){ showToast('⚠️ Mỗi dòng cần có nội dung và số tiền'); return; }
@@ -7360,7 +7408,7 @@ function saveEditProposal(){
     if(_payChanged) _chg.push('tài khoản nhận '+(_payAcctText(p)||'(chưa có)')+' → '+(_pa.no ? _payBankName(_pa.bank)+' · '+_pa.no : '(bỏ)'));
     if(note !== (p.note||'')) _chg.push('ghi chú');
     { const _ap=document.getElementById('edit-adv-person'); const _ct2=document.getElementById('edit-costtype'); const _ctv=(_ct2&&!_ct2.disabled)?(_ct2.value||p.costType):p.costType; if(_ap && _ctv==='tamung'){ const v=(_ap.value||'').trim(); if(!v){ showToast('Vui lòng ghi NGƯỜI NHẬN TẠM ỨNG'); return; } if(v!==(p.advPerson||'')){ if(p.advUid){ showToast('🔒 Phiếu này ứng vào sổ thu chi của '+(p.advPerson||'người đã chọn')+' — muốn đổi người nhận thì xoá phiếu và lập lại'); return; } _chg.push('người nhận tạm ứng → '+v); p.advPerson = v; } const _po=((document.getElementById('edit-adv-position')||{}).value||'').trim(); if(_po!==(p.advPosition||'')){ p.advPosition=_po; _chg.push('chức vụ → '+_po); } saveAdvPerson(v, _po); } }   // v51/v53
-    if(editingImages.length !== ((Array.isArray(p.imgImages)&&p.imgImages.length) ? p.imgImages.length : (p.imgB64?1:0))) _chg.push('ảnh đính kèm');
+    if(_imgCan(p,'imgImages') && editingImages.length !== ((Array.isArray(p.imgImages)&&p.imgImages.length) ? p.imgImages.length : (p.imgB64?1:0))) _chg.push('ảnh đính kèm');
     p.person = person;
     p.site = site;
     p.payee = payee;
@@ -7400,8 +7448,12 @@ function saveEditProposal(){
     if(_ePrio !== (p.priority||'normal')) _chg.push('ưu tiên');
     p.priority = _ePrio;
     p.urgentReason = _ePrio==='urgent' ? _urgentReason.edit : null;
-    p.imgImages = editingImages.slice();
-    p.imgB64 = editingImages[0] || null; // giữ tương thích phiếu cũ
+    if(_imgCan(p,'imgImages')){   // v167: phiếu đã có lần duyệt thì người lập không đổi ảnh đề xuất nữa (máy chủ cũng từ chối)
+      p.imgImages = editingImages.slice();
+      p.imgB64 = editingImages[0] || null; // giữ tương thích phiếu cũ
+    } else if(JSON.stringify(editingImages) !== JSON.stringify(Array.isArray(p.imgImages)&&p.imgImages.length ? p.imgImages : (p.imgB64?[p.imgB64]:[]))){
+      showToast('🔒 Phiếu đã duyệt — ảnh đề xuất giữ nguyên');
+    }
   }
   if(_chg.length) logEdit(p, _chg.join(', '));
 
@@ -7496,6 +7548,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
       ()=>modalImages[modalIdx],
       ()=> {
         if(modalKind==='chat') return null; // v114: ảnh chat xóa bằng nút 🗑 trên tin, không xóa qua modal (tránh gọi nhầm hệ ảnh phiếu)
+        { const p0 = proposals.find(x=>x.id===modalProposalId); if(!p0 || !(modalKind==='invoice' ? _isMyProposal(p0) : _imgCan(p0, modalKind==='proof' ? 'proofImages' : 'imgImages'))) return null; }   // v167: không có quyền với loại ảnh này → không hiện mục xoá
         return (()=>{
         const p = proposals.find(x=>x.id===modalProposalId);
         if(modalKind==='proof'){
@@ -7734,6 +7787,7 @@ async function _ensureImagesFor(p){
     p.imgImages = Array.isArray(val.imgImages) ? val.imgImages : (Array.isArray(p.imgImages)?p.imgImages:[]);
     p.proofImages = Array.isArray(val.proofImages) ? val.proofImages : (Array.isArray(p.proofImages)?p.proofImages:[]);
     p.invoiceImages = Array.isArray(val.invoiceImages) ? val.invoiceImages : (Array.isArray(p.invoiceImages)?p.invoiceImages:[]);
+    try{ _syncSnapshotImages(p.id, val); }catch(e){}   // v167: máy chủ đang có đúng chừng này → lần ghi sau chỉ gửi loại ảnh mình vừa đổi
     if(p.imgStamp) _imagesStamps[p.id] = p.imgStamp;
     _cardCache.delete(p.id);
   }catch(e){}
@@ -7741,6 +7795,7 @@ async function _ensureImagesFor(p){
 async function addInvoiceImages(id, files){
   const p=proposals.find(x=>x.id===id); if(!p) return;
   if(!_isMyProposal(p)){ showToast('🔒 Chỉ người lập phiếu mới đính kèm hóa đơn'); return; }
+  if(!_imgCan(p,'invoiceImages')){ showToast('🔒 Phiếu cũ chưa ghi mã người lập — không đính thêm ảnh hoá đơn ở phiếu này được'); return; }   // v167: khớp luật máy chủ
   await _ensureImagesFor(p);   // v62
   if(!Array.isArray(p.invoiceImages)) p.invoiceImages = [];
   const validFiles = files.filter(f=>isAttachFile(f)); if(!validFiles.length) return;
@@ -7755,7 +7810,7 @@ async function addInvoiceImages(id, files){
 }
 function removeInvoiceImage(id, idx){
   const p=proposals.find(x=>x.id===id); if(!p || !Array.isArray(p.invoiceImages)) return;
-  if(!_isMyProposal(p)){ showToast('🔒 Chỉ người lập phiếu mới xóa được ảnh hóa đơn'); return; }
+  if(!_isMyProposal(p) || !_imgCan(p,'invoiceImages')){ showToast('🔒 Chỉ người lập phiếu mới xóa được ảnh hóa đơn'); return; }   // v167
   p.invoiceImages.splice(idx,1); logEdit(p, 'xóa 1 ảnh hóa đơn'); _cardCache.delete(p.id); save(); renderAll(); showToast('Đã xóa ảnh hóa đơn');
 }
 
@@ -7774,6 +7829,7 @@ function uploadProof(id){
 async function addProofImages(id, files){
   const p=proposals.find(x=>x.id===id);
   if(!p) return;
+  if(!_imgCan(p,'proofImages')){ showToast('🔒 Chỉ thủ quỹ / GĐ đính ảnh chuyển khoản'); return; }   // v167
   await _ensureImagesFor(p);   // v62
   if(!Array.isArray(p.proofImages)) p.proofImages = p.proofB64 ? [p.proofB64] : [];
   const validFiles = files.filter(f=>isAttachFile(f));
@@ -7834,6 +7890,7 @@ document.addEventListener('paste', (e)=>{
 function removeProofImage(id, idx){
   const p=proposals.find(x=>x.id===id);
   if(!p || !Array.isArray(p.proofImages)) return;
+  if(!_imgCan(p,'proofImages')){ showToast('🔒 Chỉ thủ quỹ / GĐ xoá được ảnh chuyển khoản'); return; }   // v167
   p.proofImages.splice(idx,1);
   save();
   renderAll();
@@ -7845,6 +7902,7 @@ function removeZaloImage(id, idx){
   if(!p) return;
   const arr = Array.isArray(p.imgImages) ? p.imgImages : (p.imgB64 ? [p.imgB64] : []);
   if(!arr.length) return;
+  if(!_imgCan(p,'imgImages')){ showToast(_isMyProposal(p) ? '🔒 Phiếu đã duyệt — không xoá được ảnh đề xuất' : '🔒 Chỉ người lập phiếu (khi chưa duyệt) xoá được ảnh đề xuất'); return; }   // v167
   arr.splice(idx,1);
   p.imgImages = arr;
   if(arr.length===0){ p.imgB64=null; }

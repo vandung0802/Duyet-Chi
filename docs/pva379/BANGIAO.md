@@ -55,6 +55,25 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v167 (14/12/2026) — rà soát bảo mật đợt 8 (D "đồng ý đợt 2")
+
+Ba chỗ đã siết: hàm máy chủ gửi thông báo, lọc trùng thông báo trong app, ảnh chứng từ (app + luật).
+
+1. **Thông báo đẩy có người gửi do máy chủ ghi** (`functions/pushSender.js` mới, `functions/push379.js` hàm `tagSender`): thông báo của tài khoản đã duyệt, trước khi gửi đi, được ghi vào đầu nội dung "👤 <vai> <tên>:". Vai lấy từ hồ sơ trên máy chủ (`pva379/userRoles`; tài khoản chỉ có ở app Duyệt Chi thì theo `duyetchi/userRoles`; tài khoản đã thu hồi hiện "Thành viên"). Tên chỉ giữ chữ cái, bỏ các chữ chức danh (CT, GĐ, chủ tịch, giám đốc, thủ quỹ…), tối đa 24 ký tự. Ký hiệu 👤 / 👥 trong chữ người dùng gõ bị gỡ. Mã OTP (máy chủ tự soạn) và thông báo từ máy chủ không gắn. Không đọc được hồ sơ thì vẫn gửi, ghi "Tài khoản đã duyệt". `functions/pushGuard.js` (dùng chung với trạm Gia Bình) và `gbRelay.js` KHÔNG đổi.
+   **Chỉ có hiệu lực sau khi D chạy** `firebase deploy --only functions:sendPush,functions:processPushQueue --project duyetchi-pva379` (đúng 2 hàm của 379, kèm luôn thay đổi v162 đang chờ). Kiểm: `node test-pushsender.js` (41 phép), `node test-pushguard.js` (101 phép).
+2. **Lọc trùng thông báo** (`sendPushNotif`): khoá lọc trùng 10 giây tính trên cả tiêu đề + nội dung + người nhận (`_ntfHash`), khoá máy `pv_ntf_*` — hai thông báo cùng tiêu đề, khác nội dung gửi liền nhau đều đi. Khoá đời cũ `pv_notif_*` được dọn (`_ntfPrune`; `pv_notif_seen` giữ nguyên).
+3. **Ảnh chứng từ** (`pva379/images`, `pva379/khImages`):
+   - App ghi THEO TỪNG LOẠI ảnh (`…/<mã phiếu>/imgImages | proofImages | invoiceImages`), chỉ loại có đổi và mình được ghi (`IMG_KINDS`, `_imgCan`): ảnh đề xuất — người lập khi phiếu chưa duyệt; ảnh chuyển khoản — thủ quỹ; ảnh hoá đơn — người lập (cả sau khi đã chuyển tiền) và kế toán trên phiếu tạm ứng; CT / GĐ cả ba loại. Không còn ghi cả cụm `images/<mã phiếu>` mỗi lần lưu, nên máy này không đè ảnh máy khác vừa thêm ở loại khác.
+   - Nút xoá, nhấn giữ để xoá, đính ảnh chuyển khoản, sửa ảnh trong hộp Sửa phiếu đều theo đúng quyền đó; sai quyền báo 🔒 và không ghi gì. Đưa ảnh lên Kho ảnh (`_offloadImagesToStorage`) chỉ làm loại mình được ghi. Tải ảnh của một phiếu về (`_ensureImagesFor`) thì ghi nhớ luôn bản đó làm mốc so sánh.
+   - Luật 2 nhánh: tên loại phải là một trong ba; từng ảnh là một chuỗi và chỉ đúng vai nêu trên mới thêm / đổi được; gỡ loại ảnh hay gỡ từng ảnh chỉ CT / GĐ / thủ quỹ / người lập. Máy còn chạy bản v166 (ghi cả cụm) vẫn qua khi nội dung không đổi hoặc đổi đúng quyền.
+
+Lưu ý khi sửa tiếp:
+- Thêm loại ảnh mới: thêm vào `IMG_KINDS`, `_imgCan` và 2 khối luật `images/$id`, `khImages/$id` (tên loại + ai được ghi). Mã mới KHÔNG được ghi cả cụm `images/<mã phiếu>`; chỉ xoá cả cụm khi phiếu không còn ảnh nào.
+- Luật ảnh có 2 phần chuyển tiếp cho máy bản cũ: nhánh đổi ảnh `data:` thành đường dẫn Kho ảnh, và danh sách giữ ảnh theo vị trí. Khi mọi máy đã ở v167 trở lên: đưa quyền ghi xuống từng loại ảnh (`$k/.write`) rồi bỏ 2 phần đó.
+- Thêm vai mới thì thêm tên hiện ra vào `VAI_379` trong `functions/pushSender.js` (thiếu thì hiện "Thành viên") rồi chạy lại lệnh đưa hàm lên.
+- Chuỗi trong `functions/*.js` và file test của nó: không viết ký tự điều khiển / escape, dùng mã số ký tự (như `pushGuard.js`).
+- File luật đã viết gọn đường dẫn hồ sơ: `root.child('pva379/userRoles/'+auth.uid+'/role')` thay cho ba `.child()` nối nhau (973 chỗ, nghĩa không đổi — đã so từng luật và chạy lại toàn bộ phép thử luật v160–v166). Luật mới viết theo kiểu gọn này. Cỡ file gọn: xem `node` đếm trước khi đưa lên, giữ dưới mức 254,9 KB đã từng đưa lên được.
+
 ## v166 (14/12/2026) — rà soát bảo mật đợt 7 (D "đồng ý đợt 1")
 
 Sáu chỗ đã siết, app + luật cùng một lần đưa lên.
