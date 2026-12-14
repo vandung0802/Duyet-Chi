@@ -55,6 +55,23 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v164 (14/12/2026) — nút NHẬN HÀNG, ô "Chưa nhận hàng" / "✅ Hoàn thành" (D 14/12 "ok làm thêm nút nhận hàng")
+
+D bàn 2 lượt rồi chốt làm. Cách làm:
+
+- **Dùng lại dấu `p.recv` của v150** (người lập / CT / GĐ ghi, luật máy chủ đã có — KHÔNG thêm luật). Không thêm trường dữ liệu nào.
+- **Trang Đề xuất, dải ô xếp lại**: Tất cả · Chờ duyệt · Đã duyệt, chờ chuyển · Chờ duyệt thêm · 🏦 Chờ giải ngân (ẩn khi 0) · Từ chối · **Chưa nhận hàng** (`data-f="norecv"`) · 📦 Còn nợ hàng (ẩn khi 0) · **✅ Hoàn thành** (`data-f="done"`, thay ô "Đã chuyển xong").
+- **Chờ duyệt** không còn đếm phiếu đã nằm ở Chờ duyệt thêm / Chờ giải ngân (thay phần "vẫn tính trong Chờ duyệt" của v148). Áp cho cả dải ô tab P.KH và Lương và NC vì dùng chung `_expenseMatch`.
+- **Hoàn thành** = chuyển đủ số duyệt + đã nhận hàng (`_recvDone`); **Chưa nhận hàng** = chuyển đủ mà chưa xác nhận. Khoá lọc `transferred` cũ giữ nguyên nghĩa cho tab P.KH / Lương.
+- **Loại không cần xác nhận** (`_recvNeed` = false → chuyển đủ là hoàn thành): lương, P.KH, tạm ứng, ký quỹ / cọc, trả cọc, phí bảo lãnh, phí + lãi NH, chi phí khác NH, trả nợ vay, phiếu tự lập từ thiết bị thuê (`tbPay`) / bảo lãnh (`blId`, `blFee`, `blDep`) / khoản vay (`loanId`). Mua máy, TB tính theo nút "📦 Đã nhận hàng" của mục Thiết bị (v145).
+- **Phiếu cũ** (`_recvOld`): đã duyệt đủ dự kiến TRƯỚC mốc `_recvSince()` = 14/12/2026 15:00 thì coi như đã nhận hàng — tính theo giờ các lần duyệt, không ghi gì vào dữ liệu. Phiếu cũ đang chờ duyệt thêm thì phải xác nhận như phiếu mới.
+- **Trên thẻ phiếu** (`_recvChip`): có lần chuyển tiền mà chưa xác nhận → nút vàng "⏳ Chờ nhận hàng — bấm khi đã nhận" (người lập đúng `createdByUid`, CT, GĐ; người khác chỉ thấy nhãn). Bấm (`recvConfirm`) → "✅ Đã nhận hàng". Bấm khi CHƯA chuyển đủ: phiếu vẫn ở ô tiền của nó, phần còn nợ treo công nợ như v150 (hộp hỏi nói rõ). Mục ⋯ "Đã lấy hàng — treo công nợ" trước khi chuyển tiền giữ nguyên. Bỏ dấu: như v150 (CT / GĐ).
+- **Dòng nhắc đỏ** đầu trang Đề xuất (`#recv-warn`, `renderRecvWarn`): "N phiếu của bạn đã chuyển đủ tiền — CHƯA xác nhận nhận hàng", còn phiếu là còn nhắc; bấm (`recvWarnGo`) mở ô Chưa nhận hàng chỉ gồm phiếu của mình (`_norecvMine`). Số đỏ nút Đề xuất cộng thêm số này.
+
+Thử: bài thử máy giả lập v164 (21 mục) đạt; v160–v163 chạy lại đạt.
+
+Chưa làm (chờ D nói): ô Chưa nhận hàng / nút xác nhận cho tab P.KH và Nhân công-khoán; chữ nút riêng cho phiếu không phải mua hàng.
+
 ## v163 (14/12/2026) — rà soát bảo mật đợt 4 (rà từng dòng toàn bộ mã)
 
 Các chỗ đã dựng lại được trên máy giả lập và vá hẹp, không đổi cách dùng của người hợp lệ:
