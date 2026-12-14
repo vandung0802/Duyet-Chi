@@ -114,7 +114,7 @@ const firebaseConfig = {
   messagingSenderId: "366275914302",
   appId: "1:366275914302:web:c9d7aefd880fa0985c7f6f"
 };
-const APP_VERSION = '20261203-tc14';
+const APP_VERSION = '20261214-tc15';
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const $ = id => document.getElementById(id);
@@ -250,7 +250,7 @@ function openChi(id){
     <button class="btn" id="c-save" style="width:100%;margin-top:12px" onclick="saveChi()">Lưu khoản chi</button>`);
 }
 function _compress(file){ return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>{ const img=new Image(); img.onload=()=>{
-  let w=img.width, h=img.height, M=1100;   // v2 (D 29/11 chọn "a"): ảnh ~80–100 KB, hoá đơn vẫn đọc được if(Math.max(w,h)>M){ const k=M/Math.max(w,h); w=Math.round(w*k); h=Math.round(h*k); }
+  let w=img.width, h=img.height, M=1100; if(Math.max(w,h)>M){ const k=M/Math.max(w,h); w=Math.round(w*k); h=Math.round(h*k); }   // v2 (D 29/11 chọn "a"): ảnh ~80–100 KB, hoá đơn vẫn đọc được; tc15: chú thích nằm giữa dòng từng nuốt mất phần thu nhỏ
   const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(img,0,0,w,h);
   let q=0.55, out=c.toDataURL('image/jpeg', q); while(out.length>140000 && q>0.3){ q-=0.08; out=c.toDataURL('image/jpeg', q); }
   let sc=1; while(out.length>180000 && sc>0.3){ sc*=0.8; const c2=document.createElement('canvas'); c2.width=Math.round(w*sc); c2.height=Math.round(h*sc); c2.getContext('2d').drawImage(c,0,0,c2.width,c2.height); out=c2.toDataURL('image/jpeg',0.4); }
@@ -310,7 +310,8 @@ function tbList(){ return tbAll().filter(x=>x.status!=='closed'); }
 const condOf = x => TB_COND[x.cond] ? x.cond : 'run';
 function setTbTab(t){ tbTab=t; if(t!=='loc' && tbCond==='closed') tbCond='all'; renderTb(); }
 function setTbCond(c){ tbCond=c; renderTb(); }
-function toggleGrp(k){ if(tbOpen.has(k)) tbOpen.delete(k); else tbOpen.add(k); renderTb(); }
+let _grpKeys=[];
+function toggleGrp(i){ const k=_grpKeys[i]; if(k===undefined) return; if(tbOpen.has(k)) tbOpen.delete(k); else tbOpen.add(k); renderTb(); }   // tc15: bấm theo SỐ THỨ TỰ nhóm, không ghép tên nơi để vào mã
 // tc12 (D 01/12): trạng thái phiếu sửa chữa gần nhất — máy kế toán / thủ quỹ / GĐ / CT ghi vào pva379/tb/rep, ở đây chỉ đọc, không hiện tiền
 let tbRep={};
 const REP_LBL={ cho:'⏳ Phiếu sửa chữa — chờ duyệt', ctduyet:'🟡 Phiếu sửa chữa — CT đã duyệt, chờ GĐ', duyet:'✅ Phiếu sửa chữa — đã duyệt, chờ chuyển tiền', motphan:'💸 Phiếu sửa chữa — đã chuyển một phần', chuyen:'💸 Phiếu sửa chữa — đã chuyển tiền', tuchoi:'✖ Phiếu sửa chữa — bị từ chối' };
@@ -358,8 +359,8 @@ function renderTb(){
   const G={}; L.forEach(x=>{ const k=x.loc||'__chuaro'; (G[k]=G[k]||[]).push(x); });
   const rank=k=> k==='__kho'?-1 : k==='__vpct'?8e6 : k==='__vphn'?8e6+1 : k==='__chuaro'?8e6+2 : (sites.indexOf(k)>=0?sites.indexOf(k):5e6);
   const keys=Object.keys(G).sort((a,b)=>rank(a)-rank(b) || a.localeCompare(b,'vi'));
-  $('tb-list').innerHTML=`<div style="font-size:12px;color:var(--text-sub);margin:0 4px 6px">${L.length} dòng · bấm tên nơi để xổ danh sách</div>`+keys.map(k=>{ const arr=G[k], open=tbOpen.has(k), pend=arr.filter(x=>actOf(x.id)).length;
-    return `<div class="card" style="margin-bottom:8px;${k==='__kho'?'background:#fff7ed':''}"><div class="cb" style="padding:10px 12px;cursor:pointer" onclick="toggleGrp('${k.replace(/[\\'"]/g,'')}')"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="font-size:14px;min-width:0;word-break:break-word">${open?'▾':'▸'} ${esc(tbLoc(k))}</b><span style="font-size:12px;color:var(--text-sub);white-space:nowrap">${arr.length} dòng${pend?' · <b style="color:var(--red)">'+pend+' chờ</b>':''}</span></div></div>${open?'<div style="border-top:1px solid var(--border)">'+arr.map(tbCard).join('')+'</div>':''}</div>`; }).join('');
+  $('tb-list').innerHTML=`<div style="font-size:12px;color:var(--text-sub);margin:0 4px 6px">${L.length} dòng · bấm tên nơi để xổ danh sách</div>`+(_grpKeys=keys).map((k,gi)=>{ const arr=G[k], open=tbOpen.has(k), pend=arr.filter(x=>actOf(x.id)).length;
+    return `<div class="card" style="margin-bottom:8px;${k==='__kho'?'background:#fff7ed':''}"><div class="cb" style="padding:10px 12px;cursor:pointer" onclick="toggleGrp(${gi})"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="font-size:14px;min-width:0;word-break:break-word">${open?'▾':'▸'} ${esc(tbLoc(k))}</b><span style="font-size:12px;color:var(--text-sub);white-space:nowrap">${arr.length} dòng${pend?' · <b style="color:var(--red)">'+pend+' chờ</b>':''}</span></div></div>${open?'<div style="border-top:1px solid var(--border)">'+arr.map(tbCard).join('')+'</div>':''}</div>`; }).join('');
 }
 function openTb(id){
   const x=(tbItems||{})[id]; if(!x){ toast('Máy không còn'); return; } const a=actOf(id), solo=tbSolo(x), closed=x.status==='closed';
@@ -480,7 +481,7 @@ function navInit(){
   const wrap=(name, before)=>{ const f=window[name]; if(typeof f!=='function') return; window[name]=function(...a){ let e=null; if(navReady && !navRest){ try{ e=before.apply(this,a); }catch(_){} } const r=f.apply(this,a); if(e) navPush(e); return r; }; };
   wrap('setTab', t=>{ const p=tab; return p===t ? null : {kind:'nav', undo:()=>setTab(p)}; });
   wrap('setTbTab', t=>{ const p=tbTab; return p===t ? null : {kind:'nav', undo:()=>setTbTab(p)}; });
-  wrap('toggleGrp', k=>tbOpen.has(k) ? null : {kind:'nav', undo:()=>{ if(tbOpen.has(k)){ tbOpen.delete(k); renderTb(); } }});
+  wrap('toggleGrp', i=>{ const k=_grpKeys[i]; return (k===undefined || tbOpen.has(k)) ? null : {kind:'nav', undo:()=>{ if(tbOpen.has(k)){ tbOpen.delete(k); renderTb(); } }}; });
   const oOpen=window.openModal, oClose=window.closeModal;
   window.openModal=function(html){ const was=!$('modal-bg').hidden; const r=oOpen(html); if(navReady && !navRest){ if(was){ const top=navSt[navSt.length-1]; if(top && top.kind==='modal' && !top.dead){ setTimeout(()=>{ top.snap=navSnap($('modal')); }, 300); return r; } } const e={kind:'modal', snap:null, undo:()=>oClose()}; navPush(e); setTimeout(()=>{ e.snap=navSnap($('modal')); }, 300); } return r; };
   window.closeModal=function(){ const r=oClose(); if(!navRest){ const e=[...navSt].reverse().find(x=>x.kind==='modal' && !x.dead); if(e){ e.dead=true; navFlush(); } } return r; };
