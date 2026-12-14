@@ -357,7 +357,11 @@ async function chayBaoCao(nguon, url) {
 
 // ─────────────────────────── Hàm xuất ───────────────────────────
 
-/** 6h00 sáng giờ Việt Nam, mỗi ngày. */
+/**
+ * 6h00 sáng giờ Việt Nam, mỗi ngày.
+ * 14/12/2026 D bảo DỪNG báo cáo Telegram hằng ngày của 379 → chỉ còn dọn push-queue.
+ * Bật lại: thêm lại `await chayBaoCao('hen-gio');` (try/catch) rồi deploy hàm này.
+ */
 exports.baoCaoTelegram6h = functions
   .region('us-central1')
   .runWith({ memory: '256MB', timeoutSeconds: 120 })
@@ -365,12 +369,6 @@ exports.baoCaoTelegram6h = functions
   .timeZone('Asia/Ho_Chi_Minh')
   .onRun(async () => {
     try { await donHangDoiPush(); } catch (e) { functions.logger.warn('Dọn push-queue lỗi', e && e.message); }
-    try {
-      await chayBaoCao('hen-gio');
-    } catch (e) {
-      functions.logger.error('Báo cáo Telegram lỗi', e);
-      throw e;
-    }
     return null;
   });
 
