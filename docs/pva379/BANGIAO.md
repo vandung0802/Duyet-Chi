@@ -55,6 +55,17 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v165 (14/12/2026) — rà soát đợt 6: cảnh báo đổi tài khoản nhận, ô Chờ duyệt khi CT duyệt trước, khung Sửa phiếu
+
+Đọc nốt hai đoạn mã chưa rà (thẻ phiếu, khung Sửa phiếu); mỗi lỗi dựng lại trên máy giả lập rồi mới vá.
+
+- **Cảnh báo "khác tài khoản lần chi trước"** (`_payWarn`): mốc so là lần ĐÃ CHI tiền gần nhất cho cùng đơn vị (`_payLast(..., paid)`), không còn lấy phiếu chưa chi làm mốc. Đơn vị chưa từng được chi thì so với phiếu trước như cũ. Ô gợi ý ở form lập phiếu giữ nguyên.
+- **Ô thống kê khi CT duyệt trước GĐ** (sửa sót của v164): "Chờ duyệt thêm" = GĐ đã duyệt một phần (`approvedAmtOf(p,'H')>0`); phiếu mới có CT duyệt, GĐ chưa duyệt vẫn nằm ở "Chờ duyệt" với đủ số đề xuất (trước: rơi sang Chờ duyệt thêm, hoặc đếm 1 phiếu mà cộng 0 đ). Chuông và số đỏ của GĐ tính cả phiếu CT đã duyệt mà GĐ chưa duyệt lần nào.
+- **Tên tài khoản ngân hàng** (nhóm + tên do CT / GĐ đặt) in ra thẻ phiếu, nút đổi nguồn tiền, sổ quỹ qua `esc()` — 7 chỗ.
+- **Khung Sửa phiếu**: (1) CT / GĐ / thủ quỹ mở phiếu người khác rồi mở phiếu của mình — ô nội dung được mở lại (trước phải tải lại trang); (2) lưu chỉ ghi ô ý kiến của đúng vai (CT → `opinionD`, GĐ → `opinionH`), không ghi lại ô kia bằng giá trị lúc mở khung; (3) phiếu tạm ứng đã gắn sổ thu chi (`advUid`) không đổi được tên người nhận trong khung Sửa — muốn đổi thì xoá, lập lại.
+- **Service worker**: bỏ đoạn gỡ đăng ký các service worker nằm ngoài thư mục app (thừa hưởng từ app cũ). App chỉ đụng service worker của chính nó.
+- Thử: `v165app.js` 23/23 đạt; chạy lại v160 (25), v161 (8), v162 (11), v163 (28), v164 (21), luật đợt 5 (27) đều đạt.
+
 ## Luật đợt 5 (14/12/2026) — chỉ đổi `database.rules.json`, KHÔNG đổi bản app
 
 Rà soát bảo mật đợt 5 (tiếp v160–v163), dựng lại trên máy giả lập rồi mới vá:
