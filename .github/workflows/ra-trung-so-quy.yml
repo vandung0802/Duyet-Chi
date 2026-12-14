@@ -1,5 +1,8 @@
 # RÀ KHOẢN GHI TRÙNG sổ quỹ PVA-379 + xoá đúng bản thừa theo mã — chạy TAY khi D bảo.
-# lenh = "ra" (mặc định, chỉ đọc) | "xoa-khoan" (ids = ID1,ID2) | "bo-lan-chuyen" (ids = PID:IDX,...). Nhật ký không in nội dung / người.
+# lenh = "ra" (mặc định, chỉ đọc) | "xoa-khoan" (ids = ID1,ID2) | "bo-lan-chuyen" (ids = PID:IDX,...) | "so-tien" | "liet-ke-luong" | "xoa-phieu".
+# KHO MÃ CÔNG KHAI (D 14/12/2026): nhật ký chỉ in SỐ ĐẾM. Dòng chi tiết (mã, ngày, tài khoản, số tiền) mã hoá bằng khoá công khai ở ô "khoa"
+# (dòng MAHOA:…, người giữ khoá riêng giải); không truyền khoa thì không in chi tiết. Ô "ids" KHÔNG đưa vào biến môi trường
+# (Actions in biến môi trường ra nhật ký) — kịch bản tự đọc từ tệp sự kiện.
 name: Ra trung so quy PVA-379
 
 on:
@@ -10,7 +13,11 @@ on:
         required: true
         default: 'ra'
       ids:
-        description: 'Danh sách mã, cách nhau dấu phẩy (chỉ dùng với xoa-khoan / bo-lan-chuyen)'
+        description: 'Danh sách mã, cách nhau dấu phẩy (xoa-khoan / bo-lan-chuyen / xoa-phieu) hoặc số tiền (so-tien)'
+        required: false
+        default: ''
+      khoa:
+        description: 'Khoá công khai (SPKI DER, base64) để mã hoá phần chi tiết. Bỏ trống = chỉ in số đếm'
         required: false
         default: ''
 
@@ -41,15 +48,8 @@ jobs:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
           SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           LENH: ${{ github.event.inputs.lenh }}
-          IDS: ${{ github.event.inputs.ids }}
+          KHOA: ${{ github.event.inputs.khoa }}
         run: |
           if [ "$HAS_SA" = "true" ]; then printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"; unset FIREBASE_TOKEN; fi
-          case "$LENH" in
-            xoa-khoan) node scripts/ra-trung-so-quy.js --xoa-khoan "$IDS" ;;
-            bo-lan-chuyen) node scripts/ra-trung-so-quy.js --bo-lan-chuyen "$IDS" ;;
-            so-tien) node scripts/ra-trung-so-quy.js --so-tien "$IDS" ;;
-            liet-ke-luong) node scripts/ra-trung-so-quy.js --liet-ke-luong ;;
-            xoa-phieu) node scripts/ra-trung-so-quy.js --xoa-phieu "$IDS" ;;
-            *) node scripts/ra-trung-so-quy.js ;;
-          esac
+          node scripts/ra-trung-so-quy.js --tu-actions
           rm -f "$RUNNER_TEMP/sa.json"

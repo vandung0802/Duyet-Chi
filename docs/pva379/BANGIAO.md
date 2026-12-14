@@ -55,6 +55,17 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## Tác vụ rà trùng sổ quỹ — kết quả in dạng mã hoá (14/12/2026)
+
+Kho mã công khai nên nhật ký GitHub Actions ai có tài khoản GitHub cũng đọc được. D đồng ý 14/12: xoá nhật ký 8 lần chạy ngày 26/11 (bản sao D giữ riêng) và sửa tác vụ. Không đổi bản app.
+
+- `scripts/ra-trung-so-quy.js`: dòng không có số liệu (tiêu đề, số đếm) in thẳng qua `noi()`; dòng chi tiết (mã bản ghi, ngày, tài khoản, số tiền) qua `chi()`. Chạy trên Actions (`GITHUB_ACTIONS`) hoặc có `KHOA` thì chi tiết gom lại, cuối cùng mã hoá thành một dòng `MAHOA:<khoá bọc>.<iv>.<tag>.<bản mã>` (base64; RSA-OAEP-256 bọc AES-256-GCM, cùng dạng `scripts/xem-vai-pva379.js`). Không có `KHOA` thì chỉ in số đếm. Khoá sai dạng thì dừng trước khi đọc / ghi. Chạy ở máy riêng / máy giả lập in thẳng như cũ.
+- Lệnh ghi (`xoa-khoan`, `xoa-phieu`, `bo-lan-chuyen`) in thêm `XONG — đã làm: N · bỏ qua: M`.
+- `.github/workflows/ra-trung-so-quy.yml`: thêm ô `khoa`; gọi `node scripts/ra-trung-so-quy.js --tu-actions` — lệnh lấy ở biến `LENH`, ô `ids` đọc từ tệp sự kiện (`GITHUB_EVENT_PATH`), KHÔNG đưa qua biến môi trường vì Actions in biến môi trường ra nhật ký.
+- Cách dùng: phiên làm việc tự tạo cặp khoá RSA 2048, đưa khoá công khai (SPKI DER, base64) vào ô `khoa`; đọc dòng `MAHOA:` trong nhật ký, tách 4 phần theo dấu chấm, giải khoá AES bằng khoá riêng (RSA-OAEP, SHA-256) rồi giải AES-256-GCM. Đọc xong thì xoá nhật ký lần chạy đó.
+- Đã thử trên máy giả lập 32 mục: bản mới in / ghi giống hệt bản cũ khi chạy ở máy riêng; kiểu Actions không lộ mã, số tiền, tài khoản, ngày; giải mã ra đúng từng dòng; danh sách mã trống, lệnh lạ, không đọc được tệp sự kiện → chỉ rà, không ghi.
+- QUY TẮC: tác vụ nào in số liệu sổ ra nhật ký Actions cũng phải làm kiểu này (mã hoá hoặc chỉ in số đếm).
+
 ## v165 (14/12/2026) — rà soát đợt 6: cảnh báo đổi tài khoản nhận, ô Chờ duyệt khi CT duyệt trước, khung Sửa phiếu
 
 Đọc nốt hai đoạn mã chưa rà (thẻ phiếu, khung Sửa phiếu); mỗi lỗi dựng lại trên máy giả lập rồi mới vá.
