@@ -2196,7 +2196,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261212-v159';
+const APP_VERSION = '20261214-v160';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -3866,13 +3866,14 @@ function initFirebaseSync(){
     proposals = Object.keys(_proposalsData).map(id=>{
       const p = _proposalsData[id];
       const imgs = _imagesData[id] || {};
-      return {...p, imgImages: imgs.imgImages||[], proofImages: imgs.proofImages||[], invoiceImages: imgs.invoiceImages||[]};
+      // v160: mã phiếu LUÔN lấy theo khoá trên máy chủ — không tin trường id nằm trong bản ghi
+      return {...p, id, imgImages: imgs.imgImages||[], proofImages: imgs.proofImages||[], invoiceImages: imgs.invoiceImages||[]};
     }).concat(
       // v125 P.KH: trộn phiếu Kế hoạch (kho riêng) vào danh sách chung — LUÔN đóng dấu kind:'kh'
       Object.keys(_khData).map(id=>{
         const p = _khData[id];
         const imgs = _imagesData[id] || {};
-        return {...p, kind:'kh', imgImages: imgs.imgImages||[], proofImages: imgs.proofImages||[], invoiceImages: imgs.invoiceImages||[]};
+        return {...p, id, kind:'kh', imgImages: imgs.imgImages||[], proofImages: imgs.proofImages||[], invoiceImages: imgs.invoiceImages||[]};
       })
     ).sort((a,b)=>b.ts-a.ts);
 
@@ -3971,7 +3972,7 @@ function initFirebaseSync(){
         // THỬ LẠI ở lượt _mergeAndRender sau khi đăng nhập, thay vì đánh dấu "đã tải" với kho rỗng
         // (trước đây làm ảnh trống vĩnh viễn tới khi tải lại trang).
         _imagesLoadStarted=false;
-      });
+      }).catch(()=>{});   // v160: P.KH thuần bị chặn kho ảnh kế toán (đúng thiết kế) — bắt lỗi để khỏi ghi "lỗi" giả vào 🩺 Lỗi gần đây mỗi lần mở app
     }
     // Ảnh phiếu nào có dấu imgStamp mới hơn bản đang giữ (máy khác vừa thêm/xóa ảnh) → tải lại ĐÚNG phiếu đó
     if(_imagesLoaded){
@@ -9393,8 +9394,11 @@ async function restoreTrash(kind, id){
   try{
     const rec = Object.assign({}, t.rec||{}); delete rec.deleteReq;   // v62: đề nghị xoá cũ không đi theo
     if(kind==='proposals'){
+      // v160: phiếu cùng mã đang còn trong sổ thì KHÔNG khôi phục đè lên; mã trong bản ghi luôn theo khoá
+      if(proposals.some(x=>String(x.id)===String(id))){ alert('⚠️ Phiếu mang mã này đang còn trong sổ.\n\nKhôi phục sẽ ghi đè lên phiếu đang có nên app không làm. Nếu mục trong thùng rác này lạ thì bấm "✕ Xóa hẳn".'); return; }
+      rec.id = id;
       const {imgImages, proofImages, invoiceImages, ...light} = rec;
-      const up = {}; up[K.node+id] = light;
+      const up = {}; up[_propNodeFor(id)+id] = light;   // v160: phiếu P.KH (mã kh…) về đúng kho khProposals — trước đây khôi phục nhầm sang kho phiếu thường
       if((imgImages&&imgImages.length)||(proofImages&&proofImages.length)||(invoiceImages&&invoiceImages.length)) up[_imgNodeFor(id)+id] = {imgImages:imgImages||[], proofImages:proofImages||[], invoiceImages:invoiceImages||[]};
       up['pva379/trash/'+kind+'/'+id] = null;
       await db.ref().update(up);
