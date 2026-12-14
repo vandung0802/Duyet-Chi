@@ -2196,7 +2196,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261214-v160';
+const APP_VERSION = '20261214-v161';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -4380,23 +4380,10 @@ function esc(s){
 // ejs() đổi mọi ký tự nguy hiểm thành \uXXXX: hàm nhận vẫn được đúng chuỗi gốc, nhưng không thoát ra khỏi chuỗi được.
 function ejs(s){ return String(s==null?'':s).replace(/[^A-Za-z0-9 _.,:;@\/+\-\u00C0-\u1EF9]/g, function(c){ return '\\u'+('0000'+c.charCodeAt(0).toString(16)).slice(-4); }); }
 function sid(id){ return String(id==null?'':id).replace(/[^a-zA-Z0-9_-]/g,''); }
-// Chuyển đổi dữ liệu cũ (đơn vị triệu) sang đồng — chỉ chạy 1 lần
-function migrateAmountsToVND(){
-  let changed=false;
-  proposals.forEach(p=>{
-    if(p.amountUnit==='dong') return;
-    const x=1000000;
-    p.amount=(parseFloat(p.amount)||0)*x;
-    if(p.approvedDAmount!=null) p.approvedDAmount=(parseFloat(p.approvedDAmount)||0)*x;
-    if(p.approvedHAmount!=null) p.approvedHAmount=(parseFloat(p.approvedHAmount)||0)*x;
-    if(Array.isArray(p.approvedDHistory)) p.approvedDHistory.forEach(h=>{if(h.amount!=null)h.amount=(parseFloat(h.amount)||0)*x;});
-    if(Array.isArray(p.approvedHHistory)) p.approvedHHistory.forEach(h=>{if(h.amount!=null)h.amount=(parseFloat(h.amount)||0)*x;});
-    if(Array.isArray(p.transfers)) p.transfers.forEach(t=>{if(t.amount!=null)t.amount=(parseFloat(t.amount)||0)*x;});
-    p.amountUnit='dong';
-    changed=true;
-  });
-  if(changed){save(); console.log('Migrated amounts to VND');}
-}
+// v161 (rà soát bảo mật): BỎ việc tự nhân số tiền ×1.000.000 cho phiếu thiếu amountUnit. Đó là mã chuyển đổi của app cũ (đơn vị triệu);
+// PVA-379 chưa từng có dữ liệu đơn vị triệu — mọi chỗ lập phiếu đều ghi amountUnit:'dong'. Để lại thì chỉ cần ai đó gỡ trường amountUnit
+// của một phiếu là mọi máy tự nhân số tiền (cả số đã duyệt / đã chuyển) lên 1 triệu lần rồi kẹt đồng bộ. Nay: phiếu thiếu trường này vẫn hiểu là ĐỒNG, không sửa gì.
+function migrateAmountsToVND(){ /* cố ý để trống — xem chú thích trên */ }
 function fmtT(ts){return new Date(ts).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}
 function fmtFull(ts){const d=new Date(ts);return d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+' '+d.toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric'})}
 function initials(name){return String(name||'').trim().split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()}
@@ -7927,6 +7914,7 @@ function _loadAcctNames(){
   db.ref('pva379/userRoles').get().then(s=>{
     const a=[];
     if(s.exists()) Object.entries(s.val()||{}).forEach(([uid,u])=>{ const n = u && String(u.name||'').trim(); if(n && n!=='undefined') _uidNames[uid]=n; if(n && n!=='undefined' && (u.approved===true || u.role==='dung') && a.indexOf(n)<0) a.push(n); });   // v108: _uidNames cho cột Người ĐX trên Sheet
+    try{ if(typeof renderDelReqPanel==='function') renderDelReqPanel(); }catch(e){}   // v161: khung đề nghị xoá hiện tên thật theo tài khoản
     a.sort((x,y)=>x.localeCompare(y,'vi'));
     if(a.join('|')===_acctNames.join('|')) return;
     _acctNames = a;
@@ -11772,6 +11760,27 @@ const DELREQ_KIND = { p:'Phiếu', s:'Công trình', k:'Đề xuất vật tư',
 let delReqs = {};
 function _delKey(kind, id){ return kind+'_'+String(id).replace(/[.#$\[\]\/\s]/g,'_').slice(0,180); }
 function _delPending(kind, id){ return !!delReqs[_delKey(kind, id)]; }
+// v161 (rà soát bảo mật): nội dung + số tiền của đề nghị xoá lấy từ BẢN GHI THẬT theo mã — không tin dòng chữ người gửi ghi kèm
+// (người gửi có thể ghi nhãn "phiếu nháp 0 đ" cho mã của một phiếu lớn). Tên người đề nghị lấy theo tài khoản (uid) khi máy có bảng tên.
+function _delReqReal(q){
+  const r = {found:false, label:String((q&&(q.label||q.id))||''), amount:0, st:''};
+  if(!q) return r;
+  try{
+    if(q.kind==='p'){ const p=(proposals||[]).find(x=>String(x.id)===String(q.id));
+      if(p){ const off=getOfficialApprovedAmount(p)||0, tr=getTotalTransferred(p)||0; r.found=true;
+        r.label=(p.kind==='kh'?'P.KH · ':p.kind==='salary'?'Lương · '+(p.person||'')+' · ':'')+(p.desc||'')+(p.site?' ('+p.site+')':'');
+        r.amount=off||parseFloat(p.amount)||0; r.st=(off>0?'đã duyệt '+fmtVND(off):'chưa duyệt')+(tr>0?' · đã chuyển '+fmtVND(tr):''); } }
+    else if(q.kind==='s'){ if((sites||[]).indexOf(q.id)>=0){ r.found=true; r.label=String(q.id); } }
+    else if(q.kind==='k'){ const x=(plans||[]).find(y=>String(y.id)===String(q.id)); if(x){ r.found=true; r.label=(x.material||x.desc||'Vật tư')+(x.site?' ('+x.site+')':''); } }
+    else if(q.kind==='n'){ const e=(employees||[]).find(y=>String(y.id)===String(q.id)); if(e){ r.found=true; r.label=(e.name||'')+(e.group?' ('+e.group+')':''); } }
+    else if(q.kind==='t'){ const x=(typeof tbItems!=='undefined' && tbItems) ? tbItems[q.id] : null; if(x){ r.found=true; r.label=(x.code?x.code+' · ':'')+(x.name||''); } }
+  }catch(e){}
+  return r;
+}
+function _delReqWho(q){
+  if(_isAdm() && typeof _acctNamesLoaded!=='undefined' && !_acctNamesLoaded){ _acctNamesLoaded = true; try{ _loadAcctNames(); }catch(e){} }   // nạp bảng tên 1 lần (nạp xong tự vẽ lại khung)
+  return (q && ((typeof _uidNames!=='undefined' && _uidNames[q.by]) || q.byName)) || '?';
+}
 async function requestDelete(kind, id, label, amount){
   if(_isApprover()) return false;
   if(typeof _viewAs!=='undefined' && _viewAs){ showToast('👁 Đang xem thử vai — không gửi đề nghị thật'); return true; }
@@ -11790,7 +11799,9 @@ async function requestDelete(kind, id, label, amount){
 async function approveDelReq(key){
   if(!_isApprover()){ showToast('🔒 Chỉ GĐ / CT duyệt xoá'); return; }
   const q = delReqs[key]; if(!q) return;
-  if(!confirm('Đồng ý XOÁ '+(DELREQ_KIND[q.kind]||'')+': "'+(q.label||'')+'"'+(q.amount?' ('+fmtVND(q.amount)+')':'')+' theo đề nghị của '+(q.byName||'?')+'?')) return;
+  const _rr = _delReqReal(q);   // v161: hỏi theo bản ghi THẬT
+  if(!_rr.found){ if(!confirm((DELREQ_KIND[q.kind]||'Mục')+' này KHÔNG còn trong sổ (đã bị xoá hoặc mã không đúng).\n\nGỡ đề nghị xoá này đi?')) return; try{ await db.ref('pva379/delReqs/'+key).remove(); showToast('Đã gỡ đề nghị'); }catch(e){ showToast('❌ '+(e.code||e.message||'')); } return; }
+  if(!confirm('Đồng ý XOÁ '+(DELREQ_KIND[q.kind]||'')+': "'+_rr.label+'"'+(_rr.amount?' ('+fmtVND(_rr.amount)+')':'')+(_rr.st?'\n'+_rr.st:'')+'\n\ntheo đề nghị của '+_delReqWho(q)+'?')) return;
   let done = true;
   try{
     if(q.kind==='p'){ if(proposals.some(x=>x.id===q.id)) del(q.id, {force:true}); }
@@ -11825,12 +11836,12 @@ function renderDelReqPanel(){
   const B = 'padding:5px 10px;font-size:12px;font-weight:700;border-radius:8px;cursor:pointer;';
   el.innerHTML = `<div class="card" style="border-left:4px solid #dc2626;margin-bottom:10px"><div class="card-body" style="padding:10px 12px">
     <div style="font-size:13px;font-weight:800;color:#b91c1c">🗑 ${_isApprover() ? (list.length+cashN)+' đề nghị xoá chờ GĐ / CT duyệt' : 'Đề nghị xoá của bạn đang chờ GĐ / CT duyệt'}</div>
-    ${list.map(q=>`<div style="margin-top:7px;padding-top:7px;border-top:1px solid #fee2e2;font-size:12.5px">
-      <div><b>${esc(DELREQ_KIND[q.kind]||q.kind)}</b>: ${esc(q.label||q.id)}${q.amount?' · <b>'+fmtVND(q.amount)+'</b>':''}</div>
-      <div style="font-size:11px;color:var(--text-sub)">${esc(q.byName||'?')} đề nghị · ${fmtFull(q.ts||0)}</div>
+    ${list.map(q=>{ const rr=_delReqReal(q); return `<div style="margin-top:7px;padding-top:7px;border-top:1px solid #fee2e2;font-size:12.5px">
+      <div><b>${esc(DELREQ_KIND[q.kind]||q.kind)}</b>: ${esc(rr.label)}${rr.amount?' · <b>'+fmtVND(rr.amount)+'</b>':''}${rr.found ? (rr.st?' <span style="font-size:11px;color:var(--text-sub)">· '+esc(rr.st)+'</span>':'') : (_isApprover() ? ' <span style="font-size:11px;color:#b91c1c">· không còn trong sổ</span>' : '')}</div>
+      <div style="font-size:11px;color:var(--text-sub)">${esc(_delReqWho(q))} đề nghị · ${fmtFull(q.ts||0)}</div>
       <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:5px">${_isApprover()
         ? `<button onclick="approveDelReq('${sid(q.k)}')" style="${B}background:#dc2626;color:#fff;border:none">✅ Đồng ý xoá</button><button onclick="rejectDelReq('${sid(q.k)}')" style="${B}background:#fff;color:var(--text);border:1px solid #d1d5db">✖ Không đồng ý</button>`
-        : `<button onclick="rejectDelReq('${sid(q.k)}')" style="${B}background:#fff;color:var(--text-sub);border:1px solid #d1d5db">✕ Huỷ đề nghị</button>`}</div></div>`).join('')}
+        : `<button onclick="rejectDelReq('${sid(q.k)}')" style="${B}background:#fff;color:var(--text-sub);border:1px solid #d1d5db">✕ Huỷ đề nghị</button>`}</div></div>`; }).join('')}
     ${cashN ? `<div style="margin-top:7px;padding-top:7px;border-top:1px solid #fee2e2;font-size:12.5px">${cashN} khoản sổ quỹ chờ xoá — <a href="javascript:void(0)" onclick="showPage('cash', document.getElementById('nav-cash'))" style="font-weight:700;color:#b91c1c">mở Cân đối để duyệt</a></div>` : ''}
   </div></div>`;
 }
