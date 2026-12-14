@@ -55,6 +55,40 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v168 (14/12/2026) — rà soát bảo mật đợt 9 (D "đồng ý đợt 3")
+
+Bốn nhóm đã siết, app + luật cùng một lần đưa lên: lần chuyển tiền trên phiếu, chốt sổ CB CT, mục Thiết bị, hỏi đáp. Trước đó cùng ngày có một lần đưa riêng chỉ viết gọn khoảng trắng trong các biểu thức luật của nhánh `pva379` để lấy chỗ (nghĩa không đổi).
+
+1. **Lần chuyển tiền trên phiếu** (`proposals`, `khProposals`):
+   - Luật `transfers/$i`: lần chuyển mới phải là số dương và phiếu phải đã có lần duyệt của GĐ (`approvedHHistory`). Thủ quỹ ghi thì tổng các lần chuyển sau khi ghi không vượt tổng số GĐ đã duyệt (cho lệch 2 đồng). Luật không cộng được cả mảng nên kê từng vị trí: 20 lần chuyển, 12 lần duyệt; thủ quỹ ghi lần chuyển ở vị trí 0–19, phiếu đã đủ 20 lần thì app báo nhờ GĐ ghi hoặc lập phiếu mới (`confirmTransferAmount`). GĐ ghi không qua hai giới hạn này.
+   - Luật `status`: thủ quỹ chỉ đặt `transferred` khi phiếu có lần duyệt và có lần chuyển; đưa về `approved` chỉ khi phiếu đang có lần chuyển (bước hoàn tác).
+   - `pushToFirebase`: máy chủ từ chối lần lưu thì hiện "🔒 Máy chủ từ chối lần lưu này … tải lại trang rồi làm lại".
+2. **Chốt sổ CB CT** (`kt/$uid/lockTs`, `kt/$uid/lockId`, `ktChot`, `ktUndo`):
+   - `kt/$uid/lockId` (mới): mã lần chốt cuối, phải trỏ đúng bản chốt có `ts` bằng `lockTs`. `saveKtChot` ghi kèm trong cùng lần ghi.
+   - `kt/$uid/lockTs`: thủ quỹ không ghi nữa. Kế toán chỉ làm được hai việc: nâng mốc (không quá giờ máy chủ + 10 phút), hoặc huỷ đúng lần chốt cuối trong một lần ghi — bản chốt đó chưa thu lại / chưa có phiếu chi bù, bị xoá cùng lúc, `lockId` gỡ cùng lúc, mốc quay về đúng `from` của bản chốt. CT / GĐ như cũ.
+   - `ktChot/$uid/$id`: kế toán chỉ TẠO bản chốt (`by` là mình, `ts` trùng mốc chốt mới, `from` trùng mốc cũ) hoặc XOÁ lần chốt cuối kèm dòng nhật ký; bản chốt đã có thì không sửa được. Thủ quỹ chỉ ghi ba ô đã thu `settle/done`, `settle/doneBy`, `settle/cid` (một lần, lần chốt loại thu); kế toán ghi `settle/pid` (một lần, loại chi). CT / GĐ như cũ.
+   - `ktUndo/$uid/$id` (nhánh mới): nhật ký huỷ chốt — ai huỷ, lúc nào, lần chốt nào, số dư lúc chốt. Ghi một lần, không ai sửa / xoá được. Sổ CB CT hiện dòng "↩ N lần huỷ chốt", bấm xổ (`ktUndoLog`, `renderKtSo`).
+   - `undoKtChot`: lần chốt làm ở bản cũ chưa có `lockId` thì máy kế toán đặt `lockId` trỏ về lần chốt cuối rồi mới huỷ. Máy chủ từ chối thì báo "🔒 Máy chủ không cho huỷ lần chốt này…".
+   - Chuyển tiếp: máy còn chạy v167 vẫn chốt sổ, thu lại tiền thừa, lập phiếu chi bù như thường; riêng kế toán muốn huỷ chốt phải tải bản v168 (GĐ / CT huỷ được ở cả hai bản).
+3. **Thiết bị**:
+   - `tb/act/$id` (bấm hai bên): đề nghị đã lập thì bên kỹ thuật không gỡ được các ô đang có `name`, `byName`, `note`, `desc`, `cond`, `item`, `lines`, `end`, `claim`, `ok2`, `rej`. Kế toán / CT / GĐ như cũ.
+   - `tb/thu/$id` (phiếu thu tiền cho thuê): phiếu đã duyệt hoặc đã xác nhận tiền về — ngoài CT / GĐ không ai đổi được `tbId`, `amount`, `acct`, `date`, `by`, `ts`, `note`, `okByName`, `okTs`; trạng thái chỉ đi tiếp `approved` → `done`; đã `done` thì `cashId`, `doneTs`, `doneByName` giữ nguyên.
+   - `trash/tb/$id`: kế toán / bên kỹ thuật bỏ máy vào thùng rác thì máy phải đang có trong danh sách, và bản ghi đưa vào phải trùng tên, loại, vị trí, số lượng, giá trị của chính máy đó.
+   - `restoreTrash`: mục không phải phiếu (máy, bảo lãnh, khoản sổ quỹ…) mà mã đang còn trong sổ thì không khôi phục đè lên, app báo cho người bấm.
+4. **Hỏi đáp** (`proposals/$id/chat`, `khProposals/$id/chat`, `groupChat`, `khChat`): tin mới phải mang `role` đúng vai thật của tài khoản gửi; `uid` nếu có phải là của mình; tin đã có giữ nguyên `role`, `uid`. App ghi kèm `uid` và hiện vai cạnh tên người gửi (`_chatRoleTag`); nhóm chung chỉ hiện vai cho tin gửi từ mốc `CHAT_ROLE_SINCE` (00:00 ngày 16/12/2026).
+5. Gỡ khối luật `pva379/salaryAdvances` (không app nào dùng) — nhánh đó về mặc định: không đọc, không ghi.
+
+Lưu ý khi sửa tiếp:
+- Luật nhánh `pva379` viết KHÔNG có khoảng trắng ngoài chuỗi (`a&&b`, `x===y`); luật mới viết theo kiểu đó. Cỡ gọn sau v168: 251,4 KB (mức đã từng đưa lên được: 254,9 KB) — thêm luật phải gọn file trước.
+- Chốt sổ: quyền của kế toán / thủ quỹ nằm ở điều kiện tạo / xoá của `ktChot/$uid/$id` và ở từng ô con `settle/*`. Thêm đường ghi mới thì thêm ở đúng ô con, không mở lại quyền ghi cả bản chốt. Thêm ô mới vào bản chốt thì kế toán phải ghi ngay lúc tạo.
+- Phần chuyển tiếp cho máy bản v167 trong luật chốt sổ: lần nâng `lockTs` chưa đòi `lockId` đi cùng. Khi mọi máy ở v168 trở lên thì đòi thêm.
+- Đề nghị bấm hai bên (`tb/act`): thêm ô mới mà một bên điền, bên kia không được gỡ → thêm vào danh sách giữ ô trong `.validate` của `tb/act/$id`. Phiếu thu `tb/thu`: thêm ô cần khoá sau duyệt → thêm vào `.validate` của `tb/thu/$id`.
+- Luật lần chuyển kê 20 lần chuyển và 12 lần duyệt trên một phiếu. Đổi hai số này thì đổi ở `transfers/$i` của cả `proposals` lẫn `khProposals`, và số 20 trong `confirmTransferAmount`.
+- Tin nhắn: mã mới gửi tin phải ghi `role: currentRole` và `uid` của người gửi, thiếu `role` máy chủ từ chối.
+- `CHAT_ROLE_SINCE` phải là thời điểm SAU lúc luật này lên máy chủ (tin gửi trước đó chưa được kiểm vai).
+
+Thử trên máy giả lập: luật 38 mục (trên luật trước đó chỉ 10 mục đạt) và chạy lại 208 mục của các đợt v160–v167 — đạt hết. App trên trình duyệt 23 + 20 mục với máy thủ quỹ, GĐ, kế toán, nhân viên, CT: chuyển một phần / chuyển đủ / hoàn tác, phiếu P.KH, chốt sổ, huỷ chốt, thu lại tiền thừa, phiếu chi bù, phiếu thu cho thuê máy, tin nhắn, thùng rác. Bản app v167 chạy với luật mới (máy chưa kịp cập nhật): 15 + 20 mục và các bộ của v167 — đạt; khác biệt duy nhất là kế toán huỷ chốt phải tải bản v168. Các bài cũ về chuyển tiền, bảo lãnh, máy thuê, bấm hai bên, tài khoản: từng dòng không lệch so với v167 ngoài dòng kiểm số bản.
+
 ## v167 (14/12/2026) — rà soát bảo mật đợt 8 (D "đồng ý đợt 2")
 
 Ba chỗ đã siết: hàm máy chủ gửi thông báo, lọc trùng thông báo trong app, ảnh chứng từ (app + luật).
