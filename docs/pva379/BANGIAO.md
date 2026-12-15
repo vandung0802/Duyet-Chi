@@ -55,6 +55,41 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v170 (15/12/2026) — ô "Nợ tiền hàng", nút nhận hàng ở hàng nút, khung nổi "⏳ Chờ duyệt"
+D 15/12: (1) "mục này không đặt là còn nợ hàng được, đây là chưa chuyển đủ tiền nhưng hàng lấy rồi… ok, nợ tiền hàng"; (2) "nút chờ nhận hàng, chỉ để chữ chờ nhận hàng, bấm xong thì thành chữ đã nhận, nằm ngang với nút GĐ duyệt chứ không nằm vào phần nội dung phiếu"; (3) "các mục mới cần duyệt (trừ đề xuất, kế hoạch, lương nhân công), các mục khác như vay, trả nợ, bảo lãnh… khi có đề xuất mới luôn nổi lên phía trên cùng để bấm duyệt cho dễ, duyệt xong thì chạy về đúng mục".
+- **Đổi tên**: ô lọc `data-f="recv"` trang Đề xuất ghi "📦 Nợ tiền hàng" (trước là "Còn nợ hàng"); dòng Excel "NỢ TIỀN HÀNG ĐÃ LẤY". Phép tính không đổi (`_recvDebt` = dự kiến − đã chuyển).
+- **Nút nhận hàng**: `_recvRowBtn(p)` gắn vào `renderApproveRow` cho mọi vai. Điều kiện hiện như v164 (`_recvNeed`, không `_recvOld`, đã có lần chuyển). Người lập / CT / GĐ: nút bấm "Chờ nhận hàng" → `recvConfirm` (hộp hỏi như cũ) → ô "Đã nhận" (không bấm; bỏ dấu vẫn ở ⋯). Thủ quỹ / kế toán: ô viền đứt "Chờ nhận hàng", không bấm được. Hàng nút của CT / GĐ / thủ quỹ dùng ô gọn (`ab-recv-slim`) để không ép nút duyệt. `_recvChip` trong phần nội dung chỉ còn dòng "📦 Nợ tiền hàng <số>" khi đã nhận mà chưa trả đủ.
+- **Khung nổi "⏳ Chờ duyệt"** — chỉ gom việc ĐANG CHỜ MÌNH bấm; bấm xong món đó rời khung, nằm lại đúng mục. Không đổi dữ liệu, không thêm luật; các nút gọi đúng hàm duyệt sẵn có.
+  - **Cân đối** `#cash-pin` (ngay dưới thanh tab, hiện ở mọi tab con kể cả Vay; bấm đầu khung thu gọn): `renderCashPin` ← `_cashPinRows`. CT / GĐ: trả nợ / trả lãi chờ duyệt (`approveRepay`), đề nghị ngân hàng (`_bkPendRows` — tách từ `_bkPendHtml`), đề nghị bù (`_buHtml('pend')`), đề nghị sửa / xoá khoản sổ quỹ (`cashEditReqBox` / `cashDelReqBox`), khoản chi tạm ứng chờ duyệt (CT chỉ thấy món chưa bấm ô CT). Thủ quỹ / GĐ: tiền tạm ứng nộp lại chờ xác nhận. Nút 🔍 Xem → `_cbSrc` (khoản sổ quỹ) / `_pinAdvOpen` (mở sổ tạm ứng đúng người). CT / GĐ không còn thấy đề nghị NH và đề nghị bù chờ duyệt lặp ở khung kế toán NH trong tab Vay (`_cashPinOn`); thủ quỹ, kế toán NH thấy như cũ. Vẽ lại ở `renderCashActive` và `updateNavBadges`.
+  - **Bảo lãnh**: `_blPinList` — CT / GĐ: BL chờ duyệt, đề nghị sửa; người ghi sổ: chờ xác nhận tiền ký quỹ về / chấm dứt. Thẻ lên khung đầu trang (bất kể ô lọc), ra khỏi nhóm loại; bấm xong về nhóm. Người lập (kế toán) không có khung, thấy như cũ.
+  - **Thiết bị**: `_tbPinHtml` đầu `#tb-pending` — phiếu thu tiền thuê chờ GĐ duyệt (`tbThuApprove` / `tbThuReject`), đề nghị xoá máy (`approveDelReq`), phiếu thu đã duyệt chờ xác nhận tiền về (`tbThuDone`). Các khung bấm hai bên / đề nghị sửa / điều chuyển vốn đã ở đầu trang, giữ nguyên.
+  - **Vật tư**: đề xuất chờ CT / GĐ xác nhận xếp trước, xác nhận xong về thứ tự ngày cần; vai khác như cũ.
+- Thêm loại việc chờ duyệt mới ở Cân đối / Bảo lãnh / Thiết bị → thêm vào đúng hàm khung nổi của mục đó, kẻo CT / GĐ phải đi tìm.
+- Thử trên máy giả lập (42 phép thử, 5 tài khoản: người lập, thủ quỹ, GĐ, CT, kế toán): đạt cả; chạy lại bộ v169 / v168 / v167.
+
+## v169 (15/12/2026) — rà soát bảo mật đợt 10 (D "làm đợt 4")
+
+Hai việc, app + luật cùng một lần đưa lên: phiếu đã có chỉ đúng người được ghi; các danh sách dùng chung không ghi đè cả cụm nữa. Trước đó có một lần chỉ viết gọn khoảng trắng trong biểu thức luật của các nhánh ngoài `pva379` (duyetchi, push-subs, push-queue, thietbi, hopdong, congNo — nghĩa không đổi, bớt 3,3 KB).
+
+1. **Phiếu đã có trên máy chủ** (`proposals/$id`, `khProposals/$id`):
+   - Luật `.write` thêm một điều kiện: phiếu đã tồn tại thì chỉ người lập (`createdByUid`), CT, GĐ, thủ quỹ, kế toán (vai chính hoặc vai thêm) ghi được; phiếu P.KH: người lập, CT, GĐ, thủ quỹ. Lập phiếu mới như cũ. Các luật theo từng trường (khoá sau duyệt, lần chuyển, trường liên kết…) giữ nguyên.
+   - Người khác (tài khoản đã duyệt, đúng phòng như luật cũ) chỉ còn ghi được ba thứ, mỗi thứ có `.write` riêng ở nhánh con: `chat` (thêm câu mới, đúng vai + mã tài khoản như v168), `chatSeen`, và `zaloStatus` (`sent` | `muted`) / `zaloAt` khi tên tài khoản trùng `person` hoặc `createdBy` ghi trên phiếu — dấu "đã gửi Zalo" của người đề xuất khi phiếu do người khác lập hộ.
+   - App, trong `pushToFirebase`: `_propCanWrite(id, createdByUid)` (ai được ghi phiếu đó), `_propZaloMine(prev)` (người đề xuất), `_propChatOk(id)` (phần phòng ban của luật hỏi đáp). Máy của người không được ghi phiếu đó KHÔNG gửi trường nào khác lên, không gửi lệnh xoá phiếu đó — gửi kèm là máy chủ từ chối cả lần lưu — và ghi một dòng vào Cài đặt → "🩺 Lỗi gần đây" (`_propSkipNote`).
+   - `sendChatMsg`: tài khoản gõ hỏi đáp trên phiếu mà máy chủ không nhận hỏi đáp của mình (phiếu P.KH với người ngoài phòng Kế hoạch) được báo "🔒 … tin CHƯA gửi". Dấu đã xem trên các phiếu đó cũng không gửi nữa — trước đây một lần đánh dấu như vậy làm máy chủ từ chối mọi lần lưu sau của máy đó cho tới khi tải lại trang.
+2. **Danh sách dùng chung**:
+   - `meta/sites`, `meta/persons`: ghi bằng giao dịch `_metaListTx` + `_listMerge` — lấy bản máy chủ đang có, bỏ dòng mình xoá, đổi dòng mình sửa, thêm dòng mình thêm (so với bản máy mình nhận lần trước, `_metaBase()`), dòng người khác vừa thêm giữ nguyên. `pushToFirebase` chụp phần cần ghi rồi chạy giao dịch SAU khi gửi gói phiếu; `_saveSites` đi cùng đường. Link Apps Script (`meta/sheetUrl`) CT ghi riêng khoá.
+   - `renameSite` (đặt lại cả danh sách cùng lúc với đổi tên trên phiếu / sổ quỹ / kế hoạch): đọc bản máy chủ ngay trước khi ghi, khác bản trên máy thì nạp bản mới và dừng, người bấm làm lại.
+   - `employees`, `plans`: `saveEmployees` / `savePlans` chỉ ghi dòng khác bản máy chủ đang giữ (`_empSrv`, `_planSrv`, cập nhật trong kênh nghe); không đổi gì thì không gọi máy chủ.
+   - `advPeople` vốn ghi từng dòng — không đổi.
+
+Lưu ý khi sửa tiếp:
+- Thêm vai được ghi lên phiếu của người khác, hoặc thêm thao tác cho người KHÔNG lập phiếu (kiểu dấu Zalo) → sửa cả `_propCanWrite` / bộ lọc trong `pushToFirebase` lẫn `.write` của `proposals/$id` và `khProposals/$id` (mở riêng một trường thì thêm nhánh con có `.write`). Lệch nhau thì hoặc máy người đó bị 🔒 mọi lần lưu, hoặc thao tác bấm xong không lên máy chủ.
+- Mã mới sửa `sites` / `persons`: sửa biến rồi gọi `save()` (hoặc `_saveSites`), KHÔNG ghi thẳng cả mảng lên `meta/sites` / `meta/persons`. Hai chỗ còn ghi cả mảng trong một lần ghi nhiều đường: `renameSite` (đã đối chiếu trước) và `_nameSyncRun` của CT.
+- `_metaListTx` phải gọi sau khi gói phiếu đã gửi: giao dịch phát sự kiện ngay trên máy, kênh `meta` gọi `_mergeAndRender` dựng lại `proposals` từ bản máy chủ.
+- Cỡ gọn file luật sau v169: 252,2 KB (mức đã từng đưa lên được: 254,9 KB).
+
+Thử trên máy giả lập: luật 83 mục (trên luật trước đó chỉ 50 mục đạt) và chạy lại 246 mục của các đợt v160–v168 — đạt hết. App trên trình duyệt 39 mục với máy nhân viên, người phòng Kế hoạch, người lập, kế toán, thủ quỹ, GĐ, CT: hỏi đáp và dấu Zalo trên phiếu người khác, lập / sửa / giục phiếu của mình, duyệt, chuyển tiền, CT và GĐ thêm / xoá công trình và người đề xuất khi một máy mất mạng, đổi tên công trình, link Apps Script, hai máy sửa nhân viên / kế hoạch vật tư. Các bài cũ (chuyển tiền, chốt sổ, bảo lãnh, máy thuê, bấm hai bên, tài khoản, ảnh chứng từ): từng dòng không lệch so với v168. Bản app v168 chạy với luật mới (máy chưa kịp cập nhật): 27 + 23 + 20 mục và các bài cũ — đạt, không khác gì trước.
+
 ## v168 (14/12/2026) — rà soát bảo mật đợt 9 (D "đồng ý đợt 3")
 
 Bốn nhóm đã siết, app + luật cùng một lần đưa lên: lần chuyển tiền trên phiếu, chốt sổ CB CT, mục Thiết bị, hỏi đáp. Trước đó cùng ngày có một lần đưa riêng chỉ viết gọn khoảng trắng trong các biểu thức luật của nhánh `pva379` để lấy chỗ (nghĩa không đổi).
