@@ -2212,7 +2212,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261214-v167';
+const APP_VERSION = '20261214-v168';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -3738,7 +3738,8 @@ function pushToFirebase(){
     lastPushedSnapshot = { meta: metaNow, proposalsMap: nowProposalsMap, imagesMap: nowImagesMap };
   }).catch(err=>{
     console.warn('Lỗi ghi Firebase:', err.message);
-    showToast('⚠️ Không đồng bộ được lên máy chủ — kiểm tra mạng. Dữ liệu vẫn lưu tạm trên máy này.');
+    if(/permission/i.test(String((err&&(err.code||err.message))||''))) showToast('🔒 Máy chủ từ chối lần lưu này (số liệu trên máy đã cũ hoặc không đủ quyền) — tải lại trang rồi làm lại');   // v168
+    else showToast('⚠️ Không đồng bộ được lên máy chủ — kiểm tra mạng. Dữ liệu vẫn lưu tạm trên máy này.');
   });
 }
 
@@ -5110,10 +5111,10 @@ function _buildCard(p){
   const _chCan = (_chMe && _chatProposerOf(p)===_chMe) || currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy' || currentRole==='vattu' || _isKT() || _chArr.some(m=>_mentionsMe(m.text));   // v90: người bị nhắc tên cũng trả lời được
   const _chClr = r => r==='dung' ? 'var(--blue-dark)' : r==='hien' ? '#7c3aed' : r==='thuquy' ? '#0e7490' : r==='vattu' ? '#b45309' : r==='ketoan' ? '#0e7490' : '#334155';
   const _chMsgs = _chArr.map(m=>{
-    const mine = (m.by||'')===_chMe;
+    const mine = m.uid ? !!(currentUser && m.uid===currentUser.uid) : (m.by||'')===_chMe;   // v168
     const _tagMe = !mine && _mentionsMe(m.text);   // v90
     return `<div style="max-width:88%;margin:4px 0;${mine?'margin-left:auto;':''}background:${_tagMe?'#fef9c3':mine?'#f1f5f9':'#eff6ff'};${_tagMe?'border:1px solid #facc15;':''}border-radius:${mine?'10px 10px 2px 10px':'10px 10px 10px 2px'};padding:5px 9px">
-      <div style="font-size:9.5px;font-weight:700;color:${_chClr(m.role)}">${esc(m.by||'')} · ${fmtFull(m.ts)}${_tagMe?' · <span style="color:#b45309">📣 nhắc tên bạn</span>':''}</div>
+      <div style="font-size:9.5px;font-weight:700;color:${_chClr(m.role)}">${esc(m.by||'')} <span style="font-weight:600;opacity:.8">(${_chatRoleTag(m.role)})</span> · ${fmtFull(m.ts)}${_tagMe?' · <span style="color:#b45309">📣 nhắc tên bạn</span>':''}</div>
       ${m.img?`<img src="${esc(thumbSrc(m.img))}" loading="lazy" decoding="async" onclick="event.stopPropagation();openCardChatImg('${ejs(m.img)}')" style="max-width:180px;max-height:180px;border-radius:8px;display:block;margin:3px 0;cursor:zoom-in;background:#e2e8f0">`:''}
       ${(m.img && (m.text||'')==='📷') ? '' : `<div style="font-size:12.5px;color:var(--text);white-space:pre-wrap;word-break:break-word">${_cardHighlightTags(esc(m.text||''))}</div>`}</div>`;
   }).join('');
@@ -6249,6 +6250,7 @@ function confirmTransferAmount(){
   if(!val || val<=0){ showToast('Vui lòng nhập số tiền hợp lệ'); return; }
   const approvedAmt = getOfficialApprovedAmount(p);
   const transferred = getTotalTransferred(p);
+  if(currentRole==='thuquy' && Array.isArray(p.transfers) && p.transfers.length>=20){ showToast('⚠️ Phiếu này đã có 20 lần chuyển — nhờ GĐ ghi lần này, hoặc lập phiếu mới cho phần còn lại'); return; }   // v168: máy chủ chỉ cộng kiểm 20 lần chuyển đầu của thủ quỹ
   if(val > _quyLeft(p) + 1){   // v149: không chuyển vào phần chờ NH giải ngân
     // Số liệu vừa đổi (đồng bộ máy khác) trong lúc khung đang mở → tự làm mới theo số THẬT, tránh bấm lại vẫn lỗi.
     const remainNow = _quyLeft(p);
@@ -7433,13 +7435,13 @@ function saveEditProposal(){
     const _chMe2=getCurrentUserName()||'';
     if(currentRole==='dung' && p.opinionD && p.opinionD!==_prevOpD){
       if(!Array.isArray(p.chat)) p.chat=[];
-      p.chat.push({ by:_chMe2||'Dũng', role:'dung', text:p.opinionD, ts:Date.now() });
+      { const _m={ by:_chMe2||'Dũng', role:'dung', text:p.opinionD, ts:Date.now() }; if(currentUser && currentUser.uid) _m.uid=currentUser.uid; p.chat.push(_m); }
       if(currentUser){ (p.chatSeen=p.chatSeen||{})[currentUser.uid]=Date.now(); }
       sendPushNotif('💬 Ý kiến mới của D', (p.desc||'')+': '+p.opinionD.slice(0,90), ['hien','thuquy'], _ownerNames(p));
     }
     if(currentRole==='hien' && p.opinionH && p.opinionH!==_prevOpH){
       if(!Array.isArray(p.chat)) p.chat=[];
-      p.chat.push({ by:_chMe2||'Hiền', role:'hien', text:p.opinionH, ts:Date.now() });
+      { const _m={ by:_chMe2||'Hiền', role:'hien', text:p.opinionH, ts:Date.now() }; if(currentUser && currentUser.uid) _m.uid=currentUser.uid; p.chat.push(_m); }
       if(currentUser){ (p.chatSeen=p.chatSeen||{})[currentUser.uid]=Date.now(); }
       sendPushNotif('💬 Ý kiến mới của '+hlMe(), (p.desc||'')+': '+p.opinionH.slice(0,90), ['dung','thuquy'], _ownerNames(p));
     }
@@ -9535,6 +9537,8 @@ async function restoreTrash(kind, id){
       up['pva379/trash/'+kind+'/'+id] = null;
       await db.ref().update(up);
     } else {
+      const _cur = await db.ref(K.node+id).once('value');   // v168: mục cùng mã đang còn trong sổ thì không khôi phục đè lên
+      if(_cur.exists()){ alert('⚠️ Mục mang mã này đang còn trong sổ.\n\nKhôi phục sẽ ghi đè lên mục đang có nên app không làm. Nếu mục trong thùng rác này lạ thì bấm "✕ Xóa hẳn".'); return; }
       const up = {}; up[K.node+id] = rec; up['pva379/trash/'+kind+'/'+id] = null;
       await db.ref().update(up);
     }
@@ -11716,11 +11720,12 @@ function _ktSum(b){ b=b||{}; const dk=(b.dauKy&&+b.dauKy.amount)||0, ung=_ktArr(
 //  Kỳ sau mở bằng số dư "du" của lần chốt. Thừa → thủ quỹ ghi "đã thu lại" (khoản sổ quỹ 'ktthu' vào TK, giảm ĐÃ CHI; dòng âm ở sổ CB CT).
 //  Thiếu → kế toán lập phiếu tạm ứng chi bù cho CB CT (đi duyệt như thường). Bảng Theo công trình: kỳ đã chốt tính theo công trình CB CT thực chi;
 //  kỳ chưa chốt vẫn theo công trình ghi trên phiếu tạm ứng; số dư CB CT đang giữ sau chốt nằm ở dòng "👷 CB CT đang giữ".
-let ktChot = {}, _ktChotOn = false, _ktSrvOff = 0, _pendingKtTopUp = null;
+let ktChot = {}, _ktChotOn = false, _ktSrvOff = 0, _pendingKtTopUp = null, ktUndoLog = {};
 const KT_HOLD_KEY = '\u0001kt';
 function _srvNow(){ return Date.now() + (_ktSrvOff||0); }
 function _ktChotListen(){ if(_ktChotOn || typeof db==='undefined' || !db || !currentUser || !currentRole || currentRole==='cbct') return; _ktChotOn = true;
   try{ db.ref('.info/serverTimeOffset').on('value', s=>{ _ktSrvOff = +s.val() || 0; }); }catch(e){}
+  try{ db.ref('pva379/ktUndo').on('value', s=>{ ktUndoLog = s.val() || {}; try{ const pg=document.getElementById('page-ktso'); if(pg && pg.style.display!=='none') renderKtSo(); }catch(e){} }, ()=>{}); }catch(e){}   // v168: nhật ký huỷ chốt
   db.ref('pva379/ktChot').on('value', s=>{ ktChot = s.val() || {}; try{ renderKtThuAlert(); }catch(e){} try{ const pg=document.getElementById('page-ktso'); if(pg && pg.style.display!=='none') renderKtSo(); }catch(e){} try{ if(typeof _cashTab!=='undefined' && document.getElementById('page-cash') && document.getElementById('page-cash').style.display!=='none') renderCashActive(); }catch(e){} }, ()=>{ _ktChotOn=false; }); }
 function _ktChots(uid){ const o=(ktChot||{})[uid]||{}; return Object.keys(o).map(k=>Object.assign({id:k}, o[k])).sort((a,b)=>(a.ts||0)-(b.ts||0)); }
 function _ktLastChot(uid){ const a=_ktChots(uid); return a.length ? a[a.length-1] : null; }
@@ -11757,7 +11762,8 @@ async function saveKtChot(uid, T){
   const rec={ ts:T, from:P.lock||0, dk:Math.round(P.dk), ung:Math.round(P.ung), chi:Math.round(P.chi), du, n:P.n, nrej:P.nrej, alloc:P.alloc.map(a=>({site:String(a.site).slice(0,200), amount:Math.round(a.amount)})), by:(currentUser&&currentUser.uid)||'', byName:getCurrentUserName()||'' };
   if(keep) rec.keep=true; else if(Math.abs(du)>=1) rec.settle={kind: du>0?'thu':'chi', amount:Math.abs(du)};
   _cashBusySet(true);
-  try{ const k=db.ref('pva379/ktChot/'+uid).push().key, up={}; up['pva379/ktChot/'+uid+'/'+k]=rec; up['pva379/kt/'+uid+'/lockTs']=T; await db.ref().update(up);
+  try{ const k=db.ref('pva379/ktChot/'+uid).push().key, up={}; up['pva379/ktChot/'+uid+'/'+k]=rec; up['pva379/kt/'+uid+'/lockTs']=T; up['pva379/kt/'+uid+'/lockId']=k; await db.ref().update(up);   // v168: mã lần chốt cuối — máy chủ dựa vào đây để chỉ cho huỷ đúng lần chốt cuối
+   
     const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); showToast('🔒 Đã chốt sổ '+(ktDir[uid]||'')+(rec.settle?(rec.settle.kind==='thu'?' — chờ thủ quỹ thu lại '+fmtVND(rec.settle.amount):' — lập phiếu chi bù '+fmtVND(rec.settle.amount)):'')); }
   catch(e){ showToast('❌ '+(e.code||e.message||'')); }
   _cashBusySet(false);
@@ -11766,8 +11772,13 @@ async function undoKtChot(uid, id){
   if(!_ktCanClose()) return; const a=_ktChots(uid), c=a[a.length-1]; if(!c || c.id!==id){ showToast('⚠️ Chỉ huỷ được lần chốt cuối'); return; }
   if(c.settle && (c.settle.done || c.settle.pid)){ showToast('⚠️ Lần chốt đã thu lại / đã lập phiếu chi bù — không huỷ được'); return; }
   if(!confirm('Huỷ lần chốt sổ '+fmtFull(c.ts)+' của '+(ktDir[uid]||'')+'? Các khoản trong kỳ mở khoá lại.')) return;
-  const prev=a.length>1 ? a[a.length-2].ts : null, up={}; up['pva379/ktChot/'+uid+'/'+id]=null; up['pva379/kt/'+uid+'/lockTs']=prev||null;
-  try{ await db.ref().update(up); showToast('↩ Đã huỷ chốt'); }catch(e){ showToast('❌ '+(e.code||e.message||'')); }
+  const prev=a.length>1 ? a[a.length-2].ts : null, up={}, me=(currentUser&&currentUser.uid)||'', boss=(currentRole==='dung' || currentRole==='hien');
+  up['pva379/ktChot/'+uid+'/'+id]=null; up['pva379/kt/'+uid+'/lockTs']=prev||null; up['pva379/kt/'+uid+'/lockId']=null;
+  up['pva379/ktUndo/'+uid+'/'+id]={ by:me, byName:String(getCurrentUserName()||'').slice(0,200), ts:_srvNow(), recTs:+c.ts||0, du:+c.du||0 };   // v168: nhật ký huỷ chốt (ghi một lần, không sửa / xoá)
+  try{
+    if(!boss && String((ktBooks[uid]||{}).lockId||'')!==String(id)) await db.ref('pva379/kt/'+uid+'/lockId').set(id);   // v168: lần chốt làm ở bản cũ chưa có mã → trỏ mã về lần chốt cuối rồi mới huỷ
+    await db.ref().update(up); showToast('↩ Đã huỷ chốt'); }
+  catch(e){ const den=/permission/i.test(String((e&&(e.code||e.message))||'')); showToast(den ? '🔒 Máy chủ không cho huỷ lần chốt này — tải lại trang rồi thử lại, hoặc nhờ GĐ / CT huỷ giúp' : '❌ '+(e.code||e.message||'')); }
 }
 // Thừa → thủ quỹ nhận lại tiền: khoản sổ quỹ 'ktthu' (vào TK, giảm đã chi) + dòng âm ở sổ CB CT (kỳ sau) + đánh dấu đã thu
 function openKtThu(uid, id){
@@ -11861,6 +11872,7 @@ function renderKtSo(){
         ${lock?`<button onclick="_ktShowOld=!_ktShowOld;renderKtSo()" style="${B}">${_ktShowOld?'Ẩn kỳ đã chốt':'🗂 Xem cả kỳ đã chốt'}</button>`:''}
         ${canRej?`<button onclick="openKtChot('${sid(u)}')" style="${B};background:#c2410c;color:#fff;border:none">🔒 Chốt sổ</button>`:''}</div></div></div>
     ${chotHtml}
+    ${(()=>{ const o=(ktUndoLog||{})[u]||{}, L=Object.keys(o).map(k=>o[k]).filter(Boolean).sort((p,q)=>(q.ts||0)-(p.ts||0)); return L.length ? `<details class="card" style="margin-bottom:8px;padding:8px 12px"><summary style="font-size:12.5px;font-weight:700;cursor:pointer;color:var(--text-sub)">↩ ${L.length} lần huỷ chốt</summary>${L.slice(0,30).map(x=>`<div style="font-size:12px;color:var(--text-sub);padding:3px 0">• ${esc(fmtFull(x.ts))} — ${esc(x.byName||'')} huỷ lần chốt ${esc(fmtFull(x.recTs))} (còn ${fmtVND(+x.du||0)})</div>`).join('')}</details>` : ''; })()}
     ${L.length ? L.map(r=>`<div class="card" style="margin-bottom:6px;${r.rej?'border-left:4px solid #dc2626;':''}${r.old?'opacity:.7;':''}"><div class="card-body" style="padding:8px 12px">
       <div style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0;font-size:13px;font-weight:700;word-break:break-word">${r.old?'🔒 ':''}${r.k==='thu'?'⬇️ ':'⬆️ '}${esc(r.t)}</div><b style="white-space:nowrap;color:${r.k==='thu'?(r.a<0?'#b45309':'#047857'):r.rej?'#9ca3af':'#b91c1c'};${r.rej?'text-decoration:line-through':''}">${fmtVND(r.a)}</b></div>
       <div style="font-size:11.5px;color:var(--text-sub)">${fmtFull(r.ts)}${r.site?' · 🏗 '+esc(r.site):''}${r.payee?' · 🏢 '+esc(r.payee):''}</div>
@@ -14231,7 +14243,7 @@ function sendChatMsg(id){
   if(!text) text='📷';
   const me=getCurrentUserName()||'?';
   if(!Array.isArray(p.chat)) p.chat=[];
-  { const _m={ by: me, role: currentRole||'other', text: text, ts: Date.now() }; if(_img) _m.img=_img; p.chat.push(_m); }
+  { const _m={ by: me, role: currentRole||'other', text: text, ts: Date.now() }; if(currentUser && currentUser.uid) _m.uid=currentUser.uid; if(_img) _m.img=_img; p.chat.push(_m); }   // v168: kèm mã người gửi (máy chủ kiểm đúng tài khoản)
   delete _cardChatImg[id]; try{ const pv=document.getElementById('chat-imgprev-'+id); if(pv) pv.remove(); }catch(e){}
   if(currentUser){ if(!p.chatSeen) p.chatSeen={}; p.chatSeen[currentUser.uid]=Date.now(); }
   if(inp){ inp.value=''; try{ inp.blur(); }catch(e){} }
@@ -14474,6 +14486,9 @@ function _chatSyncHeader(){
     if(eKH){ eKH.textContent=nKH>99?'99+':nKH; eKH.style.display=nKH>0?'inline-block':'none'; }
   }
 }
+// v168: vai của người gửi do MÁY CHỦ kiểm lúc gửi (đúng vai thật của tài khoản) — hiện cạnh tên để tên tự đặt không gây nhầm người. Nhóm chung: chỉ tin gửi từ mốc dưới mới được kiểm.
+const CHAT_ROLE_SINCE = Date.UTC(2026, 11, 15, 17, 0, 0);   // 00:00 ngày 16/12/2026 giờ Việt Nam — phải SAU lúc luật v168 lên máy chủ
+function _chatRoleTag(r){ const L={dung:'CT', hien:'GĐ', thuquy:'Thủ quỹ', ketoan:'Kế toán', vattu:'Vật tư', cbct:'CB KT', other:'Thành viên'}; return L[r] || 'chưa rõ vai'; }
 function _chatRoleClr(r){ return r==='dung' ? 'var(--blue-dark)' : r==='hien' ? '#7c3aed' : r==='thuquy' ? '#0e7490' : r==='vattu' ? '#b45309' : r==='ketoan' ? '#0e7490' : '#334155'; }
 function _chatHighlightTags(escapedText){
   let h=escapedText;
@@ -14515,7 +14530,7 @@ function renderChatMsgs(){
     return sep+`<div id="chatmsg-${esc(m._k||'')}" style="max-width:86%;margin:3px 0;${mine?'margin-left:auto;':''}">
       <div${m._k?` onclick="openChatMsgMenu('${ejs(m._k)}')"`:''} style="background:${isPinned?'#fdecea':(mine?'#d2e7ff':'#fff')};border:1.5px solid ${isPinned?'#e24b4a':(mine?'#b6d7fb':'var(--gray-border)')};border-radius:${mine?'12px 12px 3px 12px':'12px 12px 12px 3px'};padding:6px 10px;${m._k?'cursor:pointer':''}">
         ${isPinned?`<div style="font-size:9.5px;font-weight:800;color:#dc0000">📌 Tin đã ghim</div>`:''}
-        ${mine?'':`<div style="font-size:10px;font-weight:700;color:${_chatRoleClr(m.role)}">${esc(m.by||'')}</div>`}
+        ${mine?'':`<div style="font-size:10px;font-weight:700;color:${_chatRoleClr(m.role)}">${esc(m.by||'')}${(m.ts||0)>=CHAT_ROLE_SINCE?` <span style="font-weight:600;opacity:.8">(${_chatRoleTag(m.role)})</span>`:''}</div>`}
         ${reBox}
         ${body}
         ${m.img?`<img class="chat-img-el" data-k="${esc(m._k||'')}" src="${esc(thumbSrc(m.img))}" loading="lazy" decoding="async" onclick="event.stopPropagation();openChatImg('${ejs(m._k||'')}')" style="max-width:190px;max-height:190px;border-radius:8px;display:block;margin-top:3px;cursor:pointer" alt="Ảnh chat">`:''}
