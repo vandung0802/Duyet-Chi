@@ -2212,7 +2212,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261214-v168';
+const APP_VERSION = '20261215-v169';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -3621,29 +3621,70 @@ let lastPushedSnapshot = null; // bản sao gần nhất đã ghi lên Firebase,
 // (bê từ Duyệt Chi v180) trước khi tải xong, pushToFirebase() bỏ qua im lặng nhưng app vẫn báo "đã gửi/đã duyệt" → lúc dữ liệu về thì bị ghi đè mất
 function _chuaTaiXong(){ if(fbInitialLoadDone) return false; showToast('⏳ Dữ liệu đang tải về — chờ vài giây rồi bấm lại'); return true; }
 
+// v169 (D 15/12 rà soát đợt 10): phiếu ĐÃ CÓ trên máy chủ chỉ nhận ghi từ NGƯỜI LẬP, CT, GĐ, thủ quỹ, kế toán
+// (phiếu P.KH: người lập, CT, GĐ, thủ quỹ). Người khác chỉ ghi được hỏi đáp + dấu đã xem — khớp luật proposals / khProposals;
+// riêng người ĐỀ XUẤT ghi trên phiếu (tên trùng tên tài khoản) ghi thêm được dấu "đã gửi Zalo" (zaloStatus / zaloAt) — _propZaloMine.
+// Thêm vai được ghi lên phiếu của người khác, hay thêm thao tác của người không lập phiếu, thì sửa CẢ 2 hàm này LẪN luật 2 nhánh đó.
+function _propCanWrite(id, createdByUid){
+  if(currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy') return true;
+  if(currentUser && createdByUid && createdByUid===currentUser.uid) return true;
+  return !_isKhId(id) && (currentRole==='ketoan' || currentRole2==='ketoan');
+}
+function _propZaloMine(prev){ const me=currentUserName||''; return !!me && !!prev && (prev.person===me || prev.createdBy===me); }
+// Phần PHÒNG BAN của luật hỏi đáp: phiếu P.KH chỉ nhận hỏi đáp / dấu đã xem từ CT, GĐ, thủ quỹ, người phòng Kế hoạch; phiếu thường không nhận từ
+// tài khoản chỉ thuộc phòng Kế hoạch. Gửi kèm là máy chủ từ chối CẢ lần lưu (mọi việc khác của người đó kẹt theo tới khi tải lại trang).
+function _propChatOk(id){
+  if(_isKhId(id)) return currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy' || currentDept==='kehoach' || currentDept==='both';
+  return currentDept!=='kehoach';
+}
+// v169 (D 15/12 rà soát đợt 10, mục 13): DANH SÁCH DẠNG MẢNG trong meta (công trình, người đề xuất). Trước đây mỗi lần lưu là ghi đè
+// cả danh sách theo bản máy mình đang giữ — hai người sửa cùng lúc thì mất phần của một người. Nay ghi bằng giao dịch trên bản máy chủ
+// ĐANG CÓ: bỏ dòng mình xoá, đổi dòng mình sửa, thêm dòng mình thêm (so với bản mình nhận lần trước), dòng người khác vừa thêm giữ nguyên.
+function _listArr(v){ return (Array.isArray(v) ? v : Object.values(v||{})).filter(x=>x!=null && x!==''); }
+function _listMerge(cur, base, mine, keyOf){
+  const kB={}, kM={}; (base||[]).forEach(x=>{ kB[keyOf(x)]=x; }); (mine||[]).forEach(x=>{ kM[keyOf(x)]=x; });
+  const out=[], have={};
+  (cur||[]).forEach(x=>{ const k=keyOf(x); if(have[k]) return;
+    if((k in kB) && !(k in kM)) return;   /* dòng mình đã xoá */
+    out.push(((k in kB) && (k in kM) && JSON.stringify(kB[k])!==JSON.stringify(kM[k])) ? kM[k] : x); have[k]=1; });
+  (mine||[]).forEach(x=>{ const k=keyOf(x); if(!(k in kB) && !have[k]){ out.push(x); have[k]=1; } });   /* dòng mình thêm */
+  return out;
+}
+function _metaBase(){ try{ return lastPushedSnapshot ? (JSON.parse(lastPushedSnapshot.meta||'{}')||{}) : null; }catch(e){ return null; } }
+function _metaBaseSet(key, list){ const pm=_metaBase(); if(!pm || !lastPushedSnapshot) return; pm[key]=list; lastPushedSnapshot.meta=JSON.stringify({persons:pm.persons||[], sites:pm.sites||[], sheetUrl:pm.sheetUrl||''}); }
+function _metaListKey(key){ return key==='persons' ? (x=>String((x && typeof x==='object') ? (x.name||'') : (x||'')).trim()) : (x=>String(x)); }
+function _metaListNorm(key, v){ return key==='persons' ? _normPersons(v) : _listArr(v); }
+// Trả về Promise → danh sách sau khi ghi (null nếu không ghi được). Máy chủ đang giữ bản khác bản máy mình thì Firebase tự chạy lại
+// phép gộp trên bản mới (base / mine chụp lúc gọi, không đổi). PHẢI gọi SAU khi đã gửi gói phiếu: giao dịch phát sự kiện ngay trên máy
+// → kênh meta dựng lại danh sách phiếu từ bản máy chủ, phiếu sửa dở chưa gửi sẽ mất.
+function _metaListTx(key, base, mine, quiet){
+  const keyOf=_metaListKey(key);
+  return db.ref('pva379/meta/'+key).transaction(cur=>_listMerge(_metaListNorm(key, cur), base, mine, keyOf))
+    .then(r=>{ if(!r || !r.committed) return null; const out=_metaListNorm(key, r.snapshot.val()); _metaBaseSet(key, out); return out; })
+    .catch(err=>{ console.warn('Lỗi ghi danh sách '+key+':', err && err.message); if(!quiet) showToast('⚠️ Không lưu được danh sách lên máy chủ — kiểm tra mạng rồi thử lại'); if(quiet) throw err; return null; });
+}
+const _propSkipSeen = {};
+function _propSkipNote(k){ if(_propSkipSeen[k]) return; _propSkipSeen[k]=1; try{ _errNote('Không gửi trường "'+k+'" của phiếu người khác', 'pushToFirebase'); }catch(e){} }
+
 function pushToFirebase(){
   if(!fbInitialLoadDone) return; // chưa load lần đầu xong thì chưa ghi, tránh ghi đè rác
 
   const updates = {};
-  let hasChange = false;
+  let hasChange = false, _sheetUp = false, _txSites = null, _txPersons = null;
 
-  // 1) Phần meta gồm người đề xuất, công trình, link Sheets — thường nhỏ và ít đổi, gộp chung 1 node
+  // 1) Phần meta gồm người đề xuất, công trình, link Sheets — thường nhỏ và ít đổi
   const metaNow = JSON.stringify({persons, sites, sheetUrl});
-  if(currentRole==='dung' && (!lastPushedSnapshot || lastPushedSnapshot.meta !== metaNow)){   // v62: meta Chỉ CT ghi được — người khác gộp vào là cả gói bị từ chối
-    // v167: ghi TỪNG KHÓA thay vì set đè cả nhánh meta — kẻo xoá mất các khóa khác
-    // (telegramBotToken/telegramChatId do D thêm tay trong Firebase Console).
-    updates['pva379/meta/persons'] = persons;
-    updates['pva379/meta/sites'] = sites;
-    updates['pva379/meta/sheetUrl'] = sheetUrl;
-    updates['pva379/meta/updatedAt'] = Date.now();
-    hasChange = true;
-  }
-  // v40 (D 27/11 "thêm công trình thấy rồi quay ra lại mất"): v39 cho Hiền thêm / xoá công trình nhưng gói meta ở trên Chỉ CT ghi
-  // → Hiền thêm xong chỉ nằm trên máy, tải lại là mất. Hiền ghi RIÊNG khoá sites (luật cho), không kèm persons / sheetUrl.
-  else if(currentRole==='hien' && (!lastPushedSnapshot || lastPushedSnapshot.meta !== metaNow)){
-    const sitesNow = JSON.stringify(sites);
-    if(!lastPushedSnapshot || JSON.stringify((JSON.parse(lastPushedSnapshot.meta||'{}')||{}).sites||[]) !== sitesNow){ updates['pva379/meta/sites'] = sites; hasChange = true; }
-    if(!lastPushedSnapshot || JSON.stringify((JSON.parse(lastPushedSnapshot.meta||'{}')||{}).persons||[]) !== JSON.stringify(persons)){ updates['pva379/meta/persons'] = persons; hasChange = true; }   // v158: GĐ sửa danh sách người đề xuất
+  if((currentRole==='dung' || currentRole==='hien') && (!lastPushedSnapshot || lastPushedSnapshot.meta !== metaNow)){   // v62: meta chỉ CT ghi; v40 / v158: GĐ ghi riêng 2 danh sách
+    // v169 (mục 13): KHÔNG ghi đè cả danh sách nữa. Công trình + người đề xuất ghi bằng GIAO DỊCH (_metaListTx): lấy bản máy chủ
+    // đang có, chỉ áp phần mình vừa thêm / xoá / sửa so với bản mình nhận lần trước — CT và GĐ sửa cùng lúc không mất phần của nhau.
+    const pm = _metaBase();
+    if(!pm || JSON.stringify(pm.sites||[]) !== JSON.stringify(sites)) _txSites = [(pm&&pm.sites)||[], sites.slice()];   /* chụp ngay: gửi gói phiếu xong danh sách trên máy có thể bị nạp lại */
+    if(!pm || JSON.stringify(pm.persons||[]) !== JSON.stringify(persons)) _txPersons = [(pm&&pm.persons)||[], JSON.parse(JSON.stringify(persons))];
+    if(currentRole==='dung' && (!pm || (pm.sheetUrl||'') !== (sheetUrl||''))){   // link Sheets: chỉ CT, ghi riêng khoá (v167: không set đè cả nhánh meta)
+      updates['pva379/meta/sheetUrl'] = sheetUrl;
+      updates['pva379/meta/updatedAt'] = Date.now();
+      hasChange = true; _sheetUp = true;
+    }
   }
 
   // 2) Ảnh — tách hẳn node riêng theo từng phiếu, CHỈ ghi khi nội dung ảnh thực sự đổi
@@ -3707,15 +3748,22 @@ function pushToFirebase(){
         // Mảng lịch sử duyệt/chuyển ghi theo TỪNG PHẦN TỬ mới/đổi; chỉ khi mảng cục bộ NGẮN đi
         // (bỏ duyệt / hoàn tác — thao tác chủ ý) mới ghi cả mảng.
         const MANG_LICH_SU = ['approvedDHistory','approvedHHistory','transfers'];
+        const _chiHoiDap = !_propCanWrite(p.id, prev.createdByUid);   // v169: phiếu của người khác — máy chủ chỉ nhận hỏi đáp + dấu đã xem
+        const _hdDuoc = !_chiHoiDap || _propChatOk(p.id);   /* người ngoài phòng: máy chủ không nhận cả hỏi đáp / dấu đã xem */
+        const _zaloDuoc = _chiHoiDap && _hdDuoc && _propZaloMine(prev);   /* người đề xuất của phiếu do người khác lập hộ */
+        let _coGhi = false;
         Object.keys(Object.assign({}, prev, lightFields)).forEach(k=>{
           const a = prev[k], b = lightFields[k];
           if(JSON.stringify(a===undefined?null:a) === JSON.stringify(b===undefined?null:b)) return;
+          if(_chiHoiDap && (!_hdDuoc || (k!=='chat' && k!=='chatSeen' && !(_zaloDuoc && (k==='zaloStatus' || k==='zaloAt'))))){ _propSkipNote(k); return; }   // gửi kèm là cả gói bị từ chối theo → không gửi, coi như chưa đổi
+          _coGhi = true;
           if(MANG_LICH_SU.includes(k) && Array.isArray(b) && Array.isArray(a) && b.length >= a.length){
             b.forEach((x,i)=>{ if(JSON.stringify(a[i]===undefined?null:a[i]) !== JSON.stringify(x)) updates[goc+'/'+k+'/'+i] = x; });
             return;
           }
           updates[goc+'/'+k] = (b===undefined ? null : b);
         });
+        if(!_coGhi) return;   // v169: không còn gì được phép gửi cho phiếu này
       }
       hasChange = true;
     }
@@ -3723,6 +3771,7 @@ function pushToFirebase(){
   // Phiếu đã bị xóa ở local thì cũng xóa trên Firebase (set null)
   Object.keys(prevProposalsMap).forEach(id=>{
     if(!nowProposalsMap[id]){
+      { let _cu=''; try{ _cu=(JSON.parse(prevProposalsMap[id])||{}).createdByUid||''; }catch(e){} if(!_propCanWrite(id, _cu)){ _propSkipNote('(xoá phiếu)'); return; } }   // v169: phiếu của người khác — không gửi lệnh xoá (máy chủ từ chối cả gói)
       updates[_propNodeFor(id)+id] = null; // v125
       hasChange = true;
     }
@@ -3731,16 +3780,21 @@ function pushToFirebase(){
   // Có ảnh mới/đổi → hẹn đưa phần base64 lên Kho ảnh (chạy ngầm, không chặn gì)
   if(_offloadQueue.size) setTimeout(_processOffloadQueue, 300);
 
-  if(!hasChange) return; // không có gì đổi thì không gọi Firebase, tiết kiệm tối đa
+  const _chayTx = ()=>{ if(_txSites) _metaListTx('sites', _txSites[0], _txSites[1]); if(_txPersons) _metaListTx('persons', _txPersons[0], _txPersons[1]); };   // v169 (mục 13)
+  if(!hasChange){ _chayTx(); return; } // không có gì đổi thì không gọi Firebase, tiết kiệm tối đa
 
   db.ref().update(updates).then(()=>{
     // Ghi thành công mới cập nhật "bản đã lưu", để lần sau so sánh đúng
-    lastPushedSnapshot = { meta: metaNow, proposalsMap: nowProposalsMap, imagesMap: nowImagesMap };
+    // v169 (mục 13): 2 danh sách trong meta đi đường giao dịch riêng (_metaListTx tự chốt phần của nó) — ở đây chỉ chốt link Sheets vừa ghi,
+    // không coi danh sách là "đã lưu" khi giao dịch còn đang chạy / bị lỗi.
+    const _pmNow = _metaBase() || {};
+    lastPushedSnapshot = { meta: JSON.stringify({persons:_pmNow.persons||[], sites:_pmNow.sites||[], sheetUrl: _sheetUp ? sheetUrl : (_pmNow.sheetUrl||'')}), proposalsMap: nowProposalsMap, imagesMap: nowImagesMap };
   }).catch(err=>{
     console.warn('Lỗi ghi Firebase:', err.message);
     if(/permission/i.test(String((err&&(err.code||err.message))||''))) showToast('🔒 Máy chủ từ chối lần lưu này (số liệu trên máy đã cũ hoặc không đủ quyền) — tải lại trang rồi làm lại');   // v168
     else showToast('⚠️ Không đồng bộ được lên máy chủ — kiểm tra mạng. Dữ liệu vẫn lưu tạm trên máy này.');
   });
+  _chayTx();
 }
 
 // Trạng thái đồng bộ + kho ảnh — để Ở NGOÀI initFirebaseSync để các hàm dùng chung
@@ -4147,6 +4201,7 @@ function initFirebaseSync(){
       const raw = snap.val() || {};
       plans = Object.keys(raw).map(k=>raw[k]);
       _lastPlanIds = new Set(plans.map(p=>p.id)); // ghi nhận đúng id đang có TRÊN SERVER, để savePlans() xoá đúng
+      _planSrv = {}; plans.forEach(p=>{ if(p && p.id) _planSrv[p.id] = JSON.stringify(p); });   // v169 (mục 13)
       try{ localStorage.setItem('pv_plans', JSON.stringify(plans)); }catch(e){}
       const pg = document.getElementById('page-plan');
       if(pg && pg.style.display!=='none'){
@@ -4162,6 +4217,7 @@ function initFirebaseSync(){
       const raw = snap.val() || {};
       employees = Object.keys(raw).map(k=>raw[k]);
       _lastEmpIds = new Set(employees.map(e=>e.id));
+      _empSrv = {}; employees.forEach(e=>{ if(e && e.id) _empSrv[e.id] = JSON.stringify(e); });   // v169 (mục 13)
       try{ localStorage.setItem('pv_employees', JSON.stringify(employees)); }catch(e){}
       const pg = document.getElementById('page-luong');
       if(pg && pg.style.display!=='none') renderLuongActive();
@@ -8142,14 +8198,18 @@ function saveAdvPerson(name, position){   // ghi/cập nhật sổ người nh�
 // bảo mật chỉ cấp quyền ghi ở CẤP CON $id, không cấp ở cấp ngăn cha (set() đè cả ngăn bị DENY dù
 // từng phiếu con vẫn được phép ghi riêng lẻ — đây là lỗi thật đã gặp, không phải lỗi mạng/luật).
 let _lastPlanIds = new Set();
+let _planSrv = {};   // v169 (mục 13): bản từng kế hoạch đang có TRÊN MÁY CHỦ (chuỗi JSON theo mã)
 function savePlans(){
   try{ localStorage.setItem('pv_plans', JSON.stringify(plans)); }catch(e){}
   if(!fbInitialLoadDone) return; // dùng chung cờ với proposals, tránh ghi đè rác lúc mới mở app
   const updates = {};
   const nowIds = new Set();
-  plans.forEach(p=>{ updates['pva379/plans/'+p.id] = p; nowIds.add(p.id); });
+  // v169 (mục 13): CHỈ ghi kế hoạch thực sự đổi so với bản máy chủ đang giữ (_planSrv). Trước đây ghi lại TẤT CẢ theo bản máy mình:
+  // máy chưa kịp nhận sửa đổi của người khác mà bấm lưu là ghi đè mất sửa đổi đó.
+  plans.forEach(p=>{ nowIds.add(p.id); if(_planSrv[p.id] !== JSON.stringify(p)) updates['pva379/plans/'+p.id] = p; });
   _lastPlanIds.forEach(id=>{ if(!nowIds.has(id)) updates['pva379/plans/'+id] = null; }); // kế hoạch đã xoá ở local → xoá luôn trên Firebase
   _lastPlanIds = nowIds;
+  if(!Object.keys(updates).length) return;
   db.ref().update(updates).catch(err=>{
     console.warn('Lỗi ghi Kế hoạch lên Firebase:', err.message);
     showToast('⚠️ Không đồng bộ được kế hoạch — kiểm tra mạng. Dữ liệu vẫn lưu tạm trên máy này.');
@@ -12034,7 +12094,8 @@ function renderDelReqPanel(){
 async function _saveSites(label){
   if(typeof _viewAs!=='undefined' && _viewAs){ showToast('👁 Đang XEM THỬ vai khác — bấm thoát xem thử rồi mới thêm / xoá công trình được'); return false; }
   try{
-    await db.ref('pva379/meta/sites').set(sites.slice());
+    const _out = await _metaListTx('sites', ((_metaBase()||{}).sites)||[], sites.slice(), true);   // v169 (mục 13): chỉ áp phần mình thêm / xoá lên bản máy chủ đang có
+    if(!_out) throw new Error('máy chủ chưa nhận');
     try{ localStorage.setItem('pv_sites', JSON.stringify(sites)); }catch(e){}
     showToast('✅ '+label+' — đã lưu lên máy chủ ('+sites.length+' công trình)'); return true;
   }catch(e){ showToast('❌ Không lưu được lên máy chủ: '+(e.code||e.message||'lỗi không rõ')+' — chụp màn hình báo Dũng'); return false; }
@@ -12060,6 +12121,9 @@ async function renameSite(i){
   const list = sites.slice(); list[i] = nw; up['pva379/meta/sites'] = list;
   const kem = [cnt.p?cnt.p+' phiếu':'', cnt.c?cnt.c+' khoản sổ quỹ':'', cnt.k?cnt.k+' kế hoạch vật tư':''].filter(Boolean).join(', ');
   if(!confirm('Đổi tên công trình:\n"'+old+'"\n→ "'+nw+'"'+(kem?'\n\nKèm theo '+kem+' đang ghi tên cũ cũng đổi sang tên mới.':'\n\nChưa có phiếu / khoản nào ghi tên này.'))) return;
+  // v169 (mục 13): lần ghi này đặt lại CẢ danh sách → đối chiếu bản máy chủ ngay trước khi ghi, khác bản trên máy thì dừng (không ghi đè phần người khác vừa thêm / xoá)
+  let _srv = null; try{ _srv = _listArr((await db.ref('pva379/meta/sites').get()).val()); }catch(e){ showToast('❌ Chưa đọc được danh sách trên máy chủ — kiểm tra mạng rồi thử lại'); return; }
+  if(JSON.stringify(_srv) !== JSON.stringify(list.map((x,k)=>k===i ? old : x))){ sites = _srv; try{ renderSettings(); }catch(e){} showToast('⚠️ Danh sách công trình vừa có người khác sửa — đã nạp bản mới, anh / chị bấm sửa tên lại'); return; }
   try{
     await db.ref().update(up);
     sites[i] = nw;
@@ -14240,6 +14304,7 @@ function sendChatMsg(id){
   const _img=_cardChatImg[id]||'';   // v101: ảnh chờ gửi
   if(_cardChatImgBusy[id]){ showToast('⏳ Ảnh đang tải lên — chờ chút rồi bấm Gửi'); return; }
   if(!text && !_img){ showToast('Nhập nội dung hoặc dán ảnh trước đã'); return; }
+  if(!_propCanWrite(p.id, p.createdByUid) && !_propChatOk(p.id)){ showToast(_isKhId(p.id) ? '🔒 Phiếu P.KH: chỉ người phòng Kế hoạch, CT, GĐ, thủ quỹ hỏi đáp được — tin CHƯA gửi' : '🔒 Tài khoản phòng Kế hoạch không hỏi đáp được trên phiếu này — tin CHƯA gửi'); return; }   // v169: máy chủ không nhận, gửi là kẹt cả lần lưu
   if(!text) text='📷';
   const me=getCurrentUserName()||'?';
   if(!Array.isArray(p.chat)) p.chat=[];
@@ -14839,6 +14904,7 @@ function showToast(msg){
 // Luồng: ai đã duyệt cũng ĐỀ XUẤT ứng → CT duyệt số → GĐ duyệt số → Trang chuyển (như phiếu chi).
 // ══════════════════════════════════════════════════════════════════════════
 let _lastEmpIds = new Set(employees.map(e=>e.id));
+let _empSrv = {};   // v169 (mục 13): bản từng nhân viên đang có TRÊN MÁY CHỦ (chuỗi JSON theo mã)
 
 function monthKeyNow(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
 function monthLabel(mk){ if(!mk) return '—'; const p=String(mk).split('-'); return esc('Tháng '+p[1]+'/'+p[0]); }   // bảo mật 28/11: lọc ký tự (tháng là dữ liệu từ máy chủ)
@@ -14852,9 +14918,10 @@ function saveEmployees(){
   try{ localStorage.setItem('pv_employees', JSON.stringify(employees)); }catch(e){}
   if(!fbInitialLoadDone) return;
   const updates={}, now=new Set();
-  employees.forEach(e=>{ updates['pva379/employees/'+e.id]=e; now.add(e.id); });
+  employees.forEach(e=>{ now.add(e.id); if(_empSrv[e.id] !== JSON.stringify(e)) updates['pva379/employees/'+e.id]=e; });   // v169 (mục 13): chỉ ghi nhân viên thực sự đổi — không ghi đè sửa đổi của người khác
   _lastEmpIds.forEach(id=>{ if(!now.has(id)) updates['pva379/employees/'+id]=null; });
   _lastEmpIds=now;
+  if(!Object.keys(updates).length) return;
   db.ref().update(updates).catch(err=>{ console.warn('Lỗi ghi nhân viên:',err.message); showToast('⚠️ Không đồng bộ được nhân viên — kiểm tra mạng.'); });
 }
 
