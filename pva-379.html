@@ -2222,7 +2222,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261216-v171';
+const APP_VERSION = '20261216-v172';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -5316,6 +5316,7 @@ function renderApproveRow(p){
     parts.push(`<button class="approve-box ab-act-btn" onclick="openChatWithRef('${sid(p.id)}')" title="Gửi phiếu vào Chat nhóm">💬 Chat</button>`);
     if(_payDueCan(p)) parts.push(`<button class="approve-box ab-act-btn" style="color:#c2410c;border-color:#fed7aa;background:#fff7ed" onclick="openPayDueModal('${sid(p.id)}')" title="Hẹn ngày chuyển nốt phần còn lại">⏰ Hẹn</button>`);   // v99
     if(_partCan(p)) parts.push(`<button class="approve-box ab-act-btn" style="color:#c2410c;border-color:#fdba74;background:#fff7ed;font-weight:800" onclick="partAdd('${sid(p.id)}')" title="Xin duyệt thêm một lần nữa (chia nhiều lần)">➕ Xin thêm</button>`);   // v150
+    if(_balMine(p)) parts.push(`<button class="approve-box ab-act-btn" style="color:#6d28d9;border-color:#c4b5fd;background:#f5f3ff;font-weight:800" onclick="openSettle('${sid(p.id)}')" title="Cân / đo xong số tăng giảm: đề xuất phần còn lại cộng / trừ số chênh, GĐ duyệt một lần">⚖️ Cân đối</button>`);   // v172
     const _rm2=renderBtnRemind(p); if(_rm2) parts.push(_rm2);
     if(_recvCanMark(p) || _recvCanUnmark(p)) parts.push(`<button class="approve-box ab-menu-btn" onclick="openCardMenu('${sid(p.id)}')" title="Thêm thao tác">⋯</button>`);   // v150: ẩn "Đã lấy hàng" trong ⋯
     return parts.join('');   // đã đủ nút → không cần menu ⋯
@@ -5344,6 +5345,7 @@ function openCardMenu(id){
   if(currentRole==='dung' && p.kind!=='kh') items.push(mk('🔍', p.review ? 'Rà soát lại (KT đã rà)' : 'Rà soát thuế / hợp đồng / hóa đơn', `openReviewModal('${sid(id)}')`));   // v41
   if(_payDueCan(p)) items.push(mk('⏰', p.payDue ? 'Đổi / bỏ hẹn chuyển nốt' : 'Hẹn chuyển nốt phần còn lại', `openPayDueModal('${sid(id)}')`));   // v99
   if(_partCan(p) && (currentRole==='dung' || currentRole==='hien')) items.push(mk('➕','Xin thêm (thêm một lần duyệt)',`partAdd('${sid(id)}')`));   // v150
+  if(_balMine(p) && (currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy')) items.push(mk('⚖️','Cân đối (còn lại cộng / trừ số chênh)',`openSettle('${sid(id)}')`));   // v172
   if(_recvCanMark(p)) items.push(mk('📦','Đã lấy hàng — treo công nợ ('+fmtVND(_recvBase(p)-getTotalTransferred(p))+')',`recvMark('${sid(id)}')`));   // v150
   if(_recvCanUnmark(p)) items.push(mk('↩','Bỏ "đã lấy hàng" (gỡ công nợ treo)',`recvUnmark('${sid(id)}')`,true));
   if(_canEditDelete(p)) items.push(mk('🗑','Xoá đề xuất',`del('${sid(id)}')`,true));
@@ -5530,6 +5532,65 @@ function renderBtnShare(p){
 //  (âm hoặc dương, settle:true) vào approvedHHistory → số duyệt chính thức = số chốt; settled {amt, from, reason, …}; chuyển đủ thì
 //  thành "đã chuyển". Số chốt không được nhỏ hơn số đã chuyển. Mục gốc (thiết bị / BL) cập nhật theo như sửa phiếu (_srcEditUp).
 function _sfixCan(p){ if(!p || p.status==='rejected' || p.status==='transferred' || p.kind==='kh') return false; const off=getOfficialApprovedAmount(p)||0, tr=getTotalTransferred(p)||0; return approvedAmtOf(p,'H')>0 && tr>0 && tr < off-0.0001; }
+// ══ v172 (D 16/12 "phiếu không duyệt cả … thêm nút cân đối … kt đề xuất thêm 1 số tiền, lý do … gđ duyệt thì số được duyệt sẽ là số còn lại và đề xuất thêm"):
+//  CÂN ĐỐI dùng lại đúng đường settleReq / settled của v144 (không thêm trường, không thêm luật), mở cho phiếu GĐ MỚI DUYỆT MỘT PHẦN
+//  mà phần còn lại chưa bị từ chối = các phiếu ở ô "Chờ duyệt thêm". Người lập nhập số TĂNG / GIẢM + lý do → settleReq.amt = tổng phiếu
+//  sau cân đối; GĐ duyệt (approveSettle) → lần duyệt đó = còn lại ± chênh, phiếu đóng đúng số thực tế. Phiếu GĐ duyệt cả: ⚖️ Chốt số như cũ.
+function _balState(p){ return !!p && p.status!=='rejected' && p.kind!=='kh' && p.kind!=='salary' && approvedAmtOf(p,'H')>0 && _remainOpen(p); }
+function _balCan(p){ return _balState(p) && !p.settled && !p.settleReq; }
+function _balMine(p){ return _balCan(p) && _isMyProposal(p) && !!p.createdByUid; }
+function _balParts(p, a){ const tot=_pTotal(p), off=getOfficialApprovedAmount(p)||0, tr=getTotalTransferred(p)||0; return {tot, off, tr, rem:Math.max(0,tot-off), adj:a-tot, more:a-off, left:Math.max(0,a-tr)}; }
+function _balAdjTxt(b){ return Math.abs(b.adj)>0.5 ? (b.adj>0?' + thêm ':' − bớt ')+fmtVND(Math.abs(b.adj)) : ''; }
+function _balReqText(p, q){ const a=+q.amt||0, b=_balParts(p,a);
+  return `⏳ <b>Đề nghị cân đối</b> — còn lại ${fmtVND(b.rem)}${_balAdjTxt(b)} → ${b.more>0.5 ? 'GĐ duyệt thêm <b>'+fmtVND(b.more)+'</b>' : 'số duyệt GIẢM <b>'+fmtVND(-b.more)+'</b>'} · tổng phiếu ${fmtVND(a)} · đã chuyển ${fmtVND(b.tr)} → còn phải chuyển <b>${fmtVND(b.left)}</b>`; }
+function _balOpen(p){
+  const b=_balParts(p, _pTotal(p));
+  const old=document.getElementById('settle-ov'); if(old) old.remove();
+  const ov=document.createElement('div'); ov.id='settle-ov'; ov.className='modal-overlay open'; ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;display:flex;align-items:flex-end;justify-content:center';
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  const TB='flex:1;padding:9px 6px;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer;border:1.5px solid #d1d5db;background:#fff;color:#374151';
+  ov.innerHTML=`<div style="background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px;max-height:90vh;overflow:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:15px">⚖️ Cân đối phiếu</b><button onclick="document.getElementById('settle-ov').remove()" style="border:none;background:none;font-size:20px;cursor:pointer">✕</button></div>
+    <div style="font-size:12.5px;line-height:1.55;margin-bottom:10px"><b>${esc(p.desc||'')}</b><br>Dự kiến ${fmtVND(b.tot)} · GĐ đã duyệt <b>${fmtVND(b.off)}</b> · đã chuyển <b>${fmtVND(b.tr)}</b><br>Còn lại chưa duyệt: <b style="color:#c2410c">${fmtVND(b.rem)}</b></div>
+    <div class="form-group"><label class="form-label">So với phần còn lại, số thực tế</label>
+      <div style="display:flex;gap:8px"><button type="button" id="bal-up" onclick="_balSign(1)" style="${TB}">➕ Tăng thêm</button><button type="button" id="bal-down" onclick="_balSign(-1)" style="${TB}">➖ Giảm bớt</button></div></div>
+    <div class="form-group"><label class="form-label" id="bal-lbl">Số tiền tăng thêm (đồng)</label><input id="bal-amt" class="form-input" type="text" inputmode="numeric" placeholder="Để trống = đúng bằng phần còn lại" oninput="fmtAmountInput(this);_balHint()" data-sign="1" data-tot="${Math.round(b.tot)}" data-off="${Math.round(b.off)}" data-tr="${Math.round(b.tr)}"></div>
+    <div id="bal-hint" style="font-size:12.5px;margin:-4px 0 8px;line-height:1.5"></div>
+    <div class="form-group"><label class="form-label">Lý do</label><input id="bal-reason" class="form-input" type="text" maxlength="300" placeholder="VD: phiếu cân ngày 16/12 — 41,3 tấn"></div>
+    <div style="font-size:11.5px;color:var(--text-sub);margin-bottom:10px">Gửi GĐ duyệt. GĐ duyệt một lần = phần còn lại cộng / trừ số chênh; thủ quỹ chuyển nốt và phiếu đóng đúng số thực tế. Ảnh phiếu cân đính vào phiếu như thường.</div>
+    <button type="button" onclick="saveBal('${sid(p.id)}')" style="width:100%;padding:11px;border:none;border-radius:10px;background:#7c3aed;color:#fff;font-weight:800;cursor:pointer">📨 Gửi GĐ duyệt</button></div>`;
+  document.body.appendChild(ov); _balSign(1); setTimeout(()=>{ const i=document.getElementById('bal-amt'); if(i) try{ i.focus(); }catch(e){} },50);
+}
+function _balSign(s){ const i=document.getElementById('bal-amt'); if(!i) return; i.dataset.sign = s<0 ? '-1' : '1';
+  const on=(el,yes,c)=>{ if(!el) return; el.style.background=yes?c:'#fff'; el.style.color=yes?'#fff':'#374151'; el.style.borderColor=yes?c:'#d1d5db'; };
+  on(document.getElementById('bal-up'), s>=0, '#047857'); on(document.getElementById('bal-down'), s<0, '#b91c1c');
+  const l=document.getElementById('bal-lbl'); if(l) l.textContent = s<0 ? 'Số tiền giảm bớt (đồng)' : 'Số tiền tăng thêm (đồng)'; _balHint(); }
+function _balErr(a, off, tr){   /* lý do KHÔNG gửi được đề nghị cân đối (chuỗi rỗng = gửi được) */
+  if(!(a>0)) return 'Giảm quá số dự kiến của phiếu';
+  if(a < tr-0.0001) return 'Tổng phiếu sau cân đối '+fmtVND(a)+' nhỏ hơn số đã chuyển '+fmtVND(tr)+' — không cân đối được (bên bán trả lại tiền thừa thì ghi khoản thu)';
+  if(Math.abs(a-off)<0.5) return 'Giảm hết phần còn lại thì không cần cân đối — nhờ GĐ bấm "Không duyệt phần còn lại" để đóng phiếu';
+  return ''; }
+function _balHint(){ const i=document.getElementById('bal-amt'), h=document.getElementById('bal-hint'); if(!i || !h) return;
+  const sign=(+i.dataset.sign<0)?-1:1, adj=parseAmountInput(i)||0, tot=+i.dataset.tot||0, off=+i.dataset.off||0, tr=+i.dataset.tr||0, a=tot+sign*adj, rem=Math.max(0,tot-off);
+  const er=_balErr(a, off, tr); if(er){ h.innerHTML='<b style="color:#b91c1c">'+esc(er)+'</b>'; return; }
+  h.innerHTML = (a>off ? 'GĐ sẽ duyệt: còn lại '+fmtVND(rem)+(adj>0.5?(sign>0?' + thêm ':' − bớt ')+fmtVND(adj):'')+' = <b style="color:#047857">'+fmtVND(a-off)+'</b>' : 'Số duyệt của phiếu GIẢM <b style="color:#b91c1c">'+fmtVND(off-a)+'</b>')+'<br>Tổng phiếu sau cân đối <b>'+fmtVND(a)+'</b> · thủ quỹ còn chuyển <b>'+fmtVND(Math.max(0,a-tr))+'</b>'; }
+function saveBal(id){
+  if(_chuaTaiXong()) return; const p=proposals.find(x=>x.id===id); if(!p) return;
+  if(!_balMine(p)){ showToast('🔒 Phiếu này không còn cân đối được — tải lại trang xem trạng thái mới'); const o=document.getElementById('settle-ov'); if(o) o.remove(); return; }
+  const i=document.getElementById('bal-amt'); if(!i) return;
+  const sign=(+i.dataset.sign<0)?-1:1, adj=parseAmountInput(i)||0, reason=((document.getElementById('bal-reason')||{}).value||'').trim().replace(/\s+/g,' ');
+  if(adj<0 || adj>1e11){ showToast('⚠️ Số tiền không hợp lệ'); return; }
+  const tot=_pTotal(p), off=getOfficialApprovedAmount(p)||0, tr=getTotalTransferred(p)||0, a=tot+sign*adj;
+  const er=_balErr(a, off, tr); if(er){ showToast('⚠️ '+er); return; }
+  if(adj>0.5 && !reason){ showToast('⚠️ Ghi lý do tăng / giảm (VD: theo phiếu cân)'); try{ document.getElementById('bal-reason').focus(); }catch(e){} return; }
+  const chk=_srcEditUp(p, a); if(chk.err){ showToast('🔒 '+chk.err); return; }
+  const b=_balParts(p, a), now=Date.now(), nm=(getCurrentUserName()||'').slice(0,200);
+  p.settleReq={ amt:a, reason:reason.slice(0,300), by:(currentUser&&currentUser.uid)||'', byName:nm, ts:now };
+  p.lastRemindAt=now;   /* nổi lên đầu danh sách như ➕ Xin thêm */
+  save(); _cardCache.delete(id); renderAll(); const ov=document.getElementById('settle-ov'); if(ov) ov.remove();
+  showToast('📨 Đã gửi GĐ duyệt cân đối '+fmtVND(Math.abs(b.more)));
+  try{ sendPushNotif('⚖️ Đề nghị cân đối', (p.desc||'')+': còn lại '+fmtVND(b.rem)+_balAdjTxt(b)+' → '+(b.more>0?'duyệt '+fmtVND(b.more):'giảm '+fmtVND(-b.more))+(reason?' — '+reason.slice(0,80):''), ['hien']); }catch(e){}
+}
 function _sfixHtml(p){
   if(!p || p.kind==='kh') return '';
   const st=p.settled, q=p.settleReq, mine=_isMyProposal(p) && !!p.createdByUid;
@@ -5537,13 +5598,15 @@ function _sfixHtml(p){
   let h='';
   if(st) h+=`<div style="margin:4px 10px 0;padding:6px 8px;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:12px">⚖️ <b>Đã chốt số thực tế ${fmtVND(+st.amt||0)}</b> (duyệt trước ${fmtVND(+st.from||0)}, ${(+st.amt||0)>=(+st.from||0)?'+':'−'}${fmtVND(Math.abs((+st.amt||0)-(+st.from||0)))})${st.reason?' · '+esc(st.reason):''}<br><span style="color:var(--text-sub)">${esc(st.byName||'')} đề nghị · ${esc(st.okBy||'GĐ')} duyệt ${st.ts?fmtFull(st.ts):''}</span></div>`;
   if(q){ const tr=getTotalTransferred(p)||0;
-    h+=`<div style="margin:4px 10px 0;padding:6px 8px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;font-size:12px">⏳ <b>Đề nghị chốt số thực tế ${fmtVND(+q.amt||0)}</b> — đang duyệt ${fmtVND(getOfficialApprovedAmount(p)||0)}, đã chuyển ${fmtVND(tr)} → duyệt thì còn phải chuyển <b>${fmtVND(Math.max(0,(+q.amt||0)-tr))}</b>${q.reason?'<br>Lý do: '+esc(q.reason):''}<br><span style="color:var(--text-sub)">${esc(q.byName||'')} · ${q.ts?fmtFull(q.ts):''}</span>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px">${currentRole==='hien'?`<button onclick="approveSettle('${sid(p.id)}')" style="${B};background:#047857;color:#fff;border:none">✅ Duyệt số chốt</button><button onclick="rejectSettle('${sid(p.id)}')" style="${B};color:#b91c1c">✖ Từ chối</button>`:''}${mine && currentRole!=='hien'?`<button onclick="rejectSettle('${sid(p.id)}')" style="${B};color:#b91c1c">Huỷ đề nghị</button>`:''}</div></div>`; }
-  else if(mine && _sfixCan(p)) h+=`<div style="margin:4px 10px 0"><button onclick="openSettle('${sid(p.id)}')" style="${B};color:#7c3aed;border-color:#c4b5fd">⚖️ Chốt số thực tế</button> <span style="font-size:11px;color:var(--text-sub)">hàng cân / đo thực tế khác số duyệt</span></div>`;
+    h+=`<div style="margin:4px 10px 0;padding:6px 8px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;font-size:12px">${_balState(p) ? _balReqText(p,q) : `⏳ <b>Đề nghị chốt số thực tế ${fmtVND(+q.amt||0)}</b> — đang duyệt ${fmtVND(getOfficialApprovedAmount(p)||0)}, đã chuyển ${fmtVND(tr)} → duyệt thì còn phải chuyển <b>${fmtVND(Math.max(0,(+q.amt||0)-tr))}</b>`}${q.reason?'<br>Lý do: '+esc(q.reason):''}<br><span style="color:var(--text-sub)">${esc(q.byName||'')} · ${q.ts?fmtFull(q.ts):''}</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px">${currentRole==='hien'?`<button onclick="approveSettle('${sid(p.id)}')" style="${B};background:#047857;color:#fff;border:none">${_balState(p) ? ((+q.amt||0)-(getOfficialApprovedAmount(p)||0)>0.5 ? '✅ Duyệt '+fmtVND((+q.amt||0)-(getOfficialApprovedAmount(p)||0)) : '✅ Duyệt cân đối') : '✅ Duyệt số chốt'}</button><button onclick="rejectSettle('${sid(p.id)}')" style="${B};color:#b91c1c">✖ Từ chối</button>`:''}${mine && currentRole!=='hien'?`<button onclick="rejectSettle('${sid(p.id)}')" style="${B};color:#b91c1c">Huỷ đề nghị</button>`:''}</div></div>`; }
+  else if(mine && !_balState(p) && _sfixCan(p)) h+=`<div style="margin:4px 10px 0"><button onclick="openSettle('${sid(p.id)}')" style="${B};color:#7c3aed;border-color:#c4b5fd">⚖️ Chốt số thực tế</button> <span style="font-size:11px;color:var(--text-sub)">hàng cân / đo thực tế khác số duyệt</span></div>`;
   return h;
 }
 function openSettle(id){
-  const p=proposals.find(x=>x.id===id); if(!p || !_sfixCan(p) || !(_isMyProposal(p) && p.createdByUid)) return;
+  const p=proposals.find(x=>x.id===id); if(!p || !(_isMyProposal(p) && p.createdByUid)) return;
+  if(_balCan(p)){ _balOpen(p); return; }   /* v172: GĐ mới duyệt một phần → cân đối */
+  if(!_sfixCan(p) || _balState(p)) return;
   const off=getOfficialApprovedAmount(p)||0, tr=getTotalTransferred(p)||0;
   const old=document.getElementById('settle-ov'); if(old) old.remove();
   const ov=document.createElement('div'); ov.id='settle-ov'; ov.className='modal-overlay open'; ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;display:flex;align-items:flex-end;justify-content:center';
@@ -5563,7 +5626,7 @@ function _settleHint(){ const i=document.getElementById('settle-amt'), h=documen
   if(a < tr-0.0001){ h.innerHTML='<b style="color:#b91c1c">Nhỏ hơn số đã chuyển '+fmtVND(tr)+' — không chốt được (bên bán phải trả lại tiền thừa: ghi khoản thu)</b>'; return; }
   h.innerHTML=(a>=off?'Tăng ':'Giảm ')+'<b>'+fmtVND(Math.abs(a-off))+'</b> so với số duyệt · còn phải chuyển <b>'+fmtVND(a-tr)+'</b>'+(a-tr<0.5?' → phiếu đóng luôn':''); }
 function saveSettle(id){
-  if(_chuaTaiXong()) return; const p=proposals.find(x=>x.id===id); if(!p || !_sfixCan(p) || !(_isMyProposal(p) && p.createdByUid)) return;
+  if(_chuaTaiXong()) return; const p=proposals.find(x=>x.id===id); if(!p || !_sfixCan(p) || _balState(p) || !(_isMyProposal(p) && p.createdByUid)) return;
   const a=parseAmountInput(document.getElementById('settle-amt'))||0, reason=((document.getElementById('settle-reason')||{}).value||'').trim();
   const off=getOfficialApprovedAmount(p)||0, tr=getTotalTransferred(p)||0;
   if(!(a>0)){ showToast('⚠️ Nhập số tiền thực tế'); return; }
@@ -5582,7 +5645,8 @@ async function approveSettle(id){
   if(!(h>0)){ showToast('⚠️ Phiếu chưa có GĐ duyệt'); return; }
   if(a < tr-0.0001){ showToast('⚠️ Số chốt '+fmtVND(a)+' nhỏ hơn số đã chuyển '+fmtVND(tr)+' — từ chối đề nghị này'); return; }
   const src=_srcEditUp(p, a);
-  if(!confirm('Duyệt chốt số thực tế '+fmtVND(a)+'?\n\n• Số duyệt phiếu: '+fmtVND(off)+' → '+fmtVND(a)+'\n• Đã chuyển '+fmtVND(tr)+' → còn phải chuyển '+fmtVND(Math.max(0,a-tr))+(a-tr<0.5?' (phiếu đóng luôn)':'')+(src.err?'\n\n⚠️ '+src.err+' — mục gốc KHÔNG cập nhật, sửa tay.':(Object.keys(src.up).length?'\n• Số trên thiết bị / bảo lãnh cập nhật theo.':'')))) return;
+  const _bal=_balState(p), _bp=_balParts(p,a);   /* v172: tính TRƯỚC khi đổi phiếu */
+  if(!confirm((_bal ? 'Duyệt cân đối?\n\n• Còn lại '+fmtVND(_bp.rem)+_balAdjTxt(_bp)+(a>off ? ' → duyệt lần này '+fmtVND(a-off) : ' → số duyệt giảm '+fmtVND(off-a))+(q.reason?'\n• Lý do: '+q.reason:'')+'\n• Tổng duyệt của phiếu: ' : 'Duyệt chốt số thực tế '+fmtVND(a)+'?\n\n• Số duyệt phiếu: ')+fmtVND(off)+' → '+fmtVND(a)+'\n• Đã chuyển '+fmtVND(tr)+' → còn phải chuyển '+fmtVND(Math.max(0,a-tr))+(a-tr<0.5?' (phiếu đóng luôn)':'')+(src.err?'\n\n⚠️ '+src.err+' — mục gốc KHÔNG cập nhật, sửa tay.':(Object.keys(src.up).length?'\n• Số trên thiết bị / bảo lãnh cập nhật theo.':'')))) return;
   const ts=Date.now(), nm=getCurrentUserName()||'';
   if(!Array.isArray(p.approvedHHistory)) p.approvedHHistory=[];
   p.approvedHHistory.push({ amount:a-h, ts, by:nm, settle:true });
@@ -5594,15 +5658,16 @@ async function approveSettle(id){
   save(); _cardCache.delete(id);
   if(!src.err && Object.keys(src.up).length){ try{ await db.ref().update(src.up); }catch(e){ showToast('⚠️ Đã chốt nhưng chưa cập nhật được mục gốc: '+(e.code||e.message||'')); } }
   try{ syncStatusToSheet(id, p.status); syncApprovalAmountToSheet(p); }catch(e){}
-  renderAll(); showToast('✅ Đã chốt '+fmtVND(a)+(tr>=a-0.0001?' — phiếu đã đủ':' — chờ thủ quỹ chuyển '+fmtVND(a-tr)));
-  try{ sendPushNotif('⚖️ GĐ đã duyệt số chốt thực tế', (p.desc||'')+': '+fmtVND(a)+(tr<a-0.0001?' — còn chuyển '+fmtVND(a-tr):''), ['thuquy','dung'], _ownerNames(p)); }catch(e){}
+  renderAll(); showToast((_bal?'✅ Đã duyệt cân đối — tổng duyệt ':'✅ Đã chốt ')+fmtVND(a)+(tr>=a-0.0001?' — phiếu đã đủ':' — chờ thủ quỹ chuyển '+fmtVND(a-tr)));
+  try{ sendPushNotif(_bal?'⚖️ GĐ đã duyệt cân đối':'⚖️ GĐ đã duyệt số chốt thực tế', (p.desc||'')+': '+fmtVND(a)+(tr<a-0.0001?' — còn chuyển '+fmtVND(a-tr):''), ['thuquy','dung'], _ownerNames(p)); }catch(e){}
 }
 function rejectSettle(id){
   const p=proposals.find(x=>x.id===id); const q=p&&p.settleReq; if(!q) return;
   const mine=_isMyProposal(p) && !!p.createdByUid; if(currentRole!=='hien' && !mine) return;
-  if(!confirm(currentRole==='hien' ? 'Từ chối đề nghị chốt số '+fmtVND(+q.amt||0)+'?' : 'Huỷ đề nghị chốt số?')) return;
+  const _bal=_balState(p);   /* v172 */
+  if(!confirm(currentRole==='hien' ? (_bal ? 'Từ chối đề nghị cân đối (tổng phiếu '+fmtVND(+q.amt||0)+')?\nPhiếu giữ nguyên số đã duyệt, người lập gửi lại được.' : 'Từ chối đề nghị chốt số '+fmtVND(+q.amt||0)+'?') : (_bal ? 'Huỷ đề nghị cân đối?' : 'Huỷ đề nghị chốt số?'))) return;
   delete p.settleReq; save(); _cardCache.delete(id); renderAll();
-  if(currentRole==='hien'){ try{ sendPushNotif('✖ GĐ không duyệt số chốt', (p.desc||'')+': '+fmtVND(+q.amt||0), [], _ownerNames(p)); }catch(e){} }
+  if(currentRole==='hien'){ try{ sendPushNotif(_bal?'✖ GĐ không duyệt đề nghị cân đối':'✖ GĐ không duyệt số chốt', (p.desc||'')+': '+fmtVND(+q.amt||0), [], _ownerNames(p)); }catch(e){} }
 }
 // ══ v149 (D 11/12/2026 "khi GĐ bấm duyệt có lựa chọn duyệt GN — quỹ không chuyển được, tránh nhầm; kế toán NH giải ngân được thì chọn phiếu như cũ") ══
 //  Lần duyệt GĐ có tick "🏦 Duyệt GN" → mục trong approvedHHistory gắn gn:true. Phần GN = tổng các lần gn (kể cả lần huỷ số âm gnCancel)
@@ -5698,7 +5763,7 @@ function _partsHtml(p){
   return `<div class="proposal-note" style="background:#fff7ed;border-left:3px solid #ea580c;font-size:11.5px">
     <div style="font-weight:800;color:#9a3412">🧩 Xin từng lần · đã xin ${fmtVND(ask)} / dự kiến ${fmtVND(am)}${over>0.5?` · <span style="color:#b91c1c">vượt dự kiến ${fmtVND(over)}</span>`:''}</div>
     ${rows}
-    ${pend>0.5 && p.status!=='rejected' ? `<div style="color:#c2410c;font-weight:700">⏳ Đang chờ duyệt ${fmtVND(pend)}</div>` : left>0.5 && !remainClosed(p) && p.status!=='rejected' ? `<div style="color:#64748b">Còn ${fmtVND(left)} chưa xin — bấm ➕ Xin thêm khi cần</div>` : ''}
+    ${pend>0.5 && p.status!=='rejected' ? `<div style="color:#c2410c;font-weight:700">⏳ Đang chờ duyệt ${fmtVND(pend)}</div>` : left>0.5 && !remainClosed(p) && p.status!=='rejected' && !p.settled && !p.settleReq ? `<div style="color:#64748b">Còn ${fmtVND(left)} chưa xin — bấm ➕ Xin thêm lần tiếp, hoặc ⚖️ Cân đối khi đã có số thực tế</div>` : ''}
   </div>`;
 }
 // ── v150 (D 11/12): ĐÃ LẤY HÀNG – TREO CÔNG NỢ. Mặc định duyệt + chuyển = lấy hàng, không nợ. Người lập (CT / GĐ) bấm ⋯ → 📦 Đã lấy hàng
@@ -6022,7 +6087,7 @@ Không hoàn tác được — hãy kiểm tra lại bên Cân đối → Ký qu
 // v171 (đợt 5): HỘP DUYỆT hiện rõ ai đề xuất, tài khoản nào lập, tiền về đâu — và nhớ "dấu nội dung" lúc mở (_propFp).
 // Nội dung phiếu đổi trong lúc hộp đang mở (người lập còn sửa được phiếu chưa duyệt) → hộp tự vẽ lại kèm dòng đỏ, bấm Xác nhận ngay lúc đó
 // KHÔNG duyệt (_aaRecheck). Lớp máy chủ: luật contentSnapshot/$f chỉ nhận bản chụp TRÙNG nội dung phiếu đang có trên máy chủ.
-function _propFp(p){ return JSON.stringify([p.desc||'', p.note||'', p.amount||0, p.person||'', p.site||'', p.payee||'', p.payBank||'', p.payAcctNo||'', p.forWho||'', _pCap(p)]); }
+function _propFp(p){ return JSON.stringify([p.desc||'', p.note||'', p.amount||0, p.person||'', p.site||'', p.payee||'', p.payBank||'', p.payAcctNo||'', p.forWho||'', _pCap(p), (p.settleReq && +p.settleReq.amt)||0]); }
 function _aaInfoHtml(p){
   const row=(a,b)=>`<div style="display:flex;gap:6px;margin-top:4px"><span style="flex:0 0 74px;color:var(--text-sub)">${a}</span><span style="flex:1;min-width:0;word-break:break-word">${b}</span></div>`;
   const m=_makerOf(p);
@@ -6039,6 +6104,7 @@ function _aaRecheck(){
   const md=document.getElementById('approve-amount-modal'); if(!md || md.style.display==='none') return false;
   const p=proposals.find(x=>x.id===pa.id);
   if(!p){ closeApproveAmountModal(); showToast('⚠️ Phiếu đang duyệt không còn trong sổ'); return true; }
+  if(pa.field==='approvedH' && p.settleReq && _balState(p)){ closeApproveAmountModal(); showToast('⚖️ Phiếu vừa có đề nghị cân đối — CHƯA duyệt. Xem khung cân đối trên thẻ rồi bấm duyệt'); return true; }   /* v172 */
   if(pa.fp===_propFp(p)) return false;
   approveBy(pa.id, pa.field);   /* dựng lại cả hộp theo nội dung mới, đặt lại dấu nội dung */
   if(pendingApproveField) pendingApproveField.hold=Date.now()+2500;
@@ -6052,6 +6118,7 @@ let pendingApproveField = null;
 function approveBy(id, field){
   const p = proposals.find(x=>x.id===id);
   if(!p) return;
+  if(field==='approvedH' && currentRole==='hien' && p.settleReq && _balState(p)){ approveSettle(id); return; }   /* v172 */
   // Vẽ lại danh sách theo dữ liệu MỚI NHẤT trước khi mở khung — tránh thẻ bị "cũ" (đồng bộ trễ)
   // khiến mở ra thấy "chờ duyệt" nhưng thực ra đã duyệt đủ rồi.
   renderProposals();
@@ -6544,6 +6611,7 @@ function rejectRemain(id){
   const reason = String(r).trim().replace(/\s+/g,' ').slice(0, 500);
   if(!reason){ showToast('⚠️ Phải ghi lý do'); return; }
   p.remainRej = { ts: Date.now(), amount: rem, reason, by: (currentUser&&currentUser.uid)||'', name, role: currentRole };
+  if(p.settleReq) delete p.settleReq;   /* v172: từ chối phần còn lại thì đề nghị cân đối đang chờ cũng hết */
   if(_partsOn(p)){ const _gap=_pAsked(p)-(getOfficialApprovedAmount(p)||0); const _a=_partsArr(p).slice(); if(_gap>0.5) _a.push({amt:-_gap, ts:p.remainRej.ts, by:(currentUser&&currentUser.uid)||'', byName:name, cut:true}); p.parts=_a; p.partsEnd=p.remainRej.ts; }   // v150: phần đang xin bị gạch, dự kiến đóng → phiếu hoàn thành; ➕ sau này tính tiếp từ số đã duyệt
   if(askMorePending(p)) p.askMore = Object.assign({}, p.askMore, { rej: { ts: Date.now(), reason, by: (currentUser&&currentUser.uid)||'', name, role: currentRole } });
   logEdit(p, `${name} không duyệt ${fmtVND(rem)} còn lại: ${reason}`);
@@ -14007,7 +14075,7 @@ function _navPendingIds(kindSalary){
     if(p.status==='rejected') return;
     const total=_pCap(p);   // v150
     if(currentRole==='dung'){ if(approvedAmtOf(p,'D') < total-0.0001 && _askOpen(p)) ids.push(p.id); }   // v29; v150
-    else if(currentRole==='hien'){ const off=getOfficialApprovedAmount(p)||0; if((approvedAmtOf(p,'H') < total-0.0001 && _askOpen(p)) || (approvedAmtOf(p,'H') <= 0.0001 && approvedAmtOf(p,'D') > 0.0001) || (off>0 && approvedAmtOf(p,'H') > 0 && _quyLeft(p) > 0.0001 && !_payDueLater(p))) ids.push(p.id); }   // v17; v165: Hiền cũng thấy việc chuyển tiền
+    else if(currentRole==='hien'){ const off=getOfficialApprovedAmount(p)||0; if((want==='' && !!p.settleReq) || (approvedAmtOf(p,'H') < total-0.0001 && _askOpen(p)) || (approvedAmtOf(p,'H') <= 0.0001 && approvedAmtOf(p,'D') > 0.0001) || (off>0 && approvedAmtOf(p,'H') > 0 && _quyLeft(p) > 0.0001 && !_payDueLater(p))) ids.push(p.id); }   // v17; v165: Hiền cũng thấy việc chuyển tiền
     else if(currentRole==='thuquy'){ const off=getOfficialApprovedAmount(p)||0; if(off>0 && approvedAmtOf(p,'H') > 0 && _quyLeft(p) > 0.0001 && !_payDueLater(p)) ids.push(p.id); }   // v98
   });
   return ids;
@@ -14357,7 +14425,7 @@ function _navPendingKeys(kind){
   const M={}; (proposals||[]).forEach(p=>{ M[p.id]=p; });
   return _navPendingIds(kind).map(id=>{ const p=M[id]||{}; const off=getOfficialApprovedAmount(p)||0;
     if(currentRole==='dung') return id+':'+_pCap(p)+(_partsOn(p)?'n'+_partsArr(p).length:'');   // v150: ➕ xin thêm = món mới
-    if(currentRole==='hien') return id+':'+((approvedAmtOf(p,'H') < _pCap(p)-0.0001 && _askOpen(p)) ? 'a'+_pCap(p)+(_partsOn(p)?'n'+_partsArr(p).length:'') : 't'+off);
+    if(currentRole==='hien') return id+':'+(p.settleReq ? 'q'+(p.settleReq.ts||1) : (approvedAmtOf(p,'H') < _pCap(p)-0.0001 && _askOpen(p)) ? 'a'+_pCap(p)+(_partsOn(p)?'n'+_partsArr(p).length:'') : 't'+off);
     return id+':'+off; });
 }
 function _seenKey2(sec){ return 'pv_seen2_'+sec+'_'+((currentUser&&currentUser.uid)||''); }
