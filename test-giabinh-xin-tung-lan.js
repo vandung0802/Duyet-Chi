@@ -113,6 +113,11 @@ yes('Dũng từ chối phần xin thêm', add('d', P({ ...okD, parts: [L1, L2('a
 no('Người lập tự ghi dòng từ chối', add('an', P({ parts: [L1, L2('an')] }), [L1, L2('an'), CUT('an')]));
 yes('Người lập đóng phần chưa xin', can('an', DB(P({ ...okD, parts: [L1] })), { 'duyetchi/proposals/1/partsEnd': 9 }));
 no('Người khác đóng phần chưa xin', can('b', DB(P({ ...okD, parts: [L1] })), { 'duyetchi/proposals/1/partsEnd': 9 }));
+const B100 = { ...BASE }, CUT40 = by => ({ amt: -40e6, ts: 9, by, byName: by, cut: true, reason: 'đủ rồi' });
+const half = P({ ...okD, ...okH, approvedHHistory: [{ amount: 60e6, ts: 6, by: 'H' }], transfers: [{ amount: 60e6, ts: 7, acct: 'hd1' }], status: 'transferred' });
+yes('H&L từ chối duyệt thêm phiếu thường đã chuyển một phần', add('h', half, [B100, CUT40('h')], { 'duyetchi/proposals/1/partsEnd': 9 }));
+yes('Dũng từ chối duyệt thêm phiếu thường', add('d', half, [B100, CUT40('d')], { 'duyetchi/proposals/1/partsEnd': 9 }));
+no('Người lập tự từ chối duyệt thêm', add('an', half, [B100, CUT40('an')]));
 yes('Dũng khôi phục phiếu có nhiều lần xin từ thùng rác', can('d', DB(), { 'duyetchi/proposals/1': P({ ...okD, ...okH, partsEnd: 9, parts: [L1, L2('an'), CUT('h')] }) }));
 // Việc cũ vẫn chạy trên phiếu có parts
 yes('Dũng duyệt phần xin thêm', can('d', DB(P({ ...okD, parts: [BASE, L2('an')] })), { 'duyetchi/proposals/1/approvedDHistory/1': { amount: 90e6, ts: 10, by: 'D' }, 'duyetchi/proposals/1/approvedDAmount': 190e6, 'duyetchi/proposals/1/approvedD': 10 }));

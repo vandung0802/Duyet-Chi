@@ -1916,7 +1916,7 @@ const firebaseConfig = {
 // 379 nữa — cách đó không bao giờ chạy được (token project này không đăng nhập được project kia),
 // khiến thông báo đẩy + kho ảnh hỏng âm thầm từ v1 tới v18.
 const GB_RELAY_URL = 'https://us-central1-duyetchi-pva379.cloudfunctions.net/gbRelay';
-const APP_VERSION = '20261218-v122';
+const APP_VERSION = '20261218-v123';
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'Sổ Quỹ ' + VER_LABEL; })();
@@ -4662,7 +4662,8 @@ function openCardMenu(id){
   if(currentRole==='dung' && p.kind!=='kh') items.push(mk('🔍', p.review ? 'Rà soát lại (KT đã rà)' : 'Rà soát thuế / hợp đồng / hóa đơn', `openReviewModal('${sid(id)}')`));   // v41
   if(_payDueCan(p)) items.push(mk('⏰', p.payDue ? 'Đổi / bỏ hẹn chuyển nốt' : 'Hẹn chuyển nốt phần còn lại', `openPayDueModal('${sid(id)}')`));   // v99
   if(_partCan(p)) items.push(mk('➕','Xin thêm tiền cho phiếu này',`partAdd('${sid(id)}')`));   // v122
-  if(_partEndCan(p)) items.push(mk('🧩', _askLeft(p)>0 ? 'Từ chối phần xin thêm' : 'Đóng phần dự kiến chưa xin', `partEnd('${sid(id)}')`));   // v122
+  if(_partEndCan(p) && !_askLeft(p)) items.push(mk('🧩','Đóng phần dự kiến chưa xin',`partEnd('${sid(id)}')`));   // v122
+  if(_rejMoreCan(p) && p.status!=='transferred') items.push(mk('✕','Từ chối cả phiếu',`rejectBy('${sid(id)}','${currentRole==='dung'?'D':'H'}')`,true));   // v123: nút ngoài thẻ chỉ từ chối phần còn lại
   if(_canEditDelete(p) || _canDelete(p)) items.push(mk('🗑','Xoá đề xuất',`del('${sid(id)}')`,true));   // v122: H&L xoá được phiếu chưa chuyển tiền
   document.getElementById('card-menu-items').innerHTML=items.join('');
   document.getElementById('card-menu-title').textContent=(p.desc||'')+' · '+fmtVND(p.amount);
@@ -4686,7 +4687,7 @@ function renderBtnD(p){
     const boxClr = done ? 'var(--green)' : 'var(--yellow)';  // nền/viền xanh lá
     const bg  = done ? '#eafff0' : '#fffbeb';
     const lbl = done ? 'Duyệt thêm' : 'Bấm để duyệt';
-    const inner = `<div class="ab-row-top"><span class="ab-big-letter" style="color:${txtClr}">D</span><span class="ab-mid-label" style="color:${txtClr}">${lbl}</span></div>`;
+    const inner = `<div class="ab-row-top"><span class="ab-big-letter" style="color:${txtClr}">D</span><span class="ab-mid-label" style="color:${txtClr};white-space:normal;line-height:1.2">${lbl}</span></div>`;
     return `<div class="approve-box ab-done-box" style="border-color:${boxClr};background:${bg}"><button class="ab-done-btn" style="color:${txtClr};width:100%" onclick="approveBy('${sid(p.id)}','approvedD')">${inner}</button></div>`;
   }
   if(amt>0){
@@ -4712,7 +4713,7 @@ function renderBtnH(p){
     const boxClr = done ? 'var(--green)' : 'var(--yellow)';  // nền/viền xanh lá
     const bg  = done ? '#eafff0' : '#fffbeb';
     const lbl = done ? 'Duyệt thêm' : 'Bấm để duyệt';
-    const inner = `<div class="ab-row-top"><span class="ab-big-letter" style="color:${txtClr};font-size:13px">H&amp;L</span><span class="ab-mid-label" style="color:${txtClr}">${lbl}</span></div>`;
+    const inner = `<div class="ab-row-top"><span class="ab-big-letter" style="color:${txtClr};font-size:13px">H&amp;L</span><span class="ab-mid-label" style="color:${txtClr};white-space:normal;line-height:1.2">${lbl}</span></div>`;
     return `<div class="approve-box ab-done-box" style="border-color:${boxClr};background:${bg}"><button class="ab-done-btn" style="color:${txtClr};width:100%" onclick="approveBy('${sid(p.id)}','approvedH')">${inner}</button></div>`;
   }
   if(amt>0){
@@ -4733,13 +4734,9 @@ function renderBtnReject(p){
   const hHasRejected = !!(hRejected || legacyH);
   const canRejectD = currentRole==='dung' && p.status!=='transferred';
   const canRejectH = currentRole==='hien' && p.status!=='transferred';
-  // v97 (D 14/10): phiếu ĐÃ CHUYỂN ĐỦ nhưng có người XIN DUYỆT THÊM → D / H&L từ chối lời xin đó (kèm lý do),
-  // KHÔNG đổi trạng thái phiếu (tiền đã chuyển vẫn nguyên), chỉ đóng lời xin; người đề xuất giục lại được với lý do mới.
-  if(p.status==='transferred' && askMorePending(p) && (currentRole==='dung' || currentRole==='hien'))
-    return `<div class="approve-box ab-done-box" style="flex:0.6 1 0%;border-color:#d1d5db"><button class="ab-done-btn" onclick="rejectAskMore('${sid(p.id)}')" title="Từ chối lời xin duyệt thêm ${fmtVND(p.askMore.amount)}"><div class="ab-row-top"><span class="ab-mid-label" style="color:var(--red)">✕ Từ chối xin thêm</span></div></button></div>`;
-  // v122: phiếu xin từng lần đang xin thêm → chỉ từ chối PHẦN XIN THÊM, phần đã duyệt / đã chuyển giữ nguyên
-  if(_askLeft(p)>0 && _partEndCan(p) && (currentRole==='dung' || approvedAmtOf(p,'H')>0))
-    return `<div class="approve-box ab-done-box" style="flex:0.6 1 0%;border-color:#d1d5db"><button class="ab-done-btn" onclick="partEnd('${sid(p.id)}')" title="Từ chối phần xin thêm ${fmtVND(_askLeft(p))}"><div class="ab-row-top"><span class="ab-mid-label" style="color:var(--red)">✕ Từ chối xin thêm</span></div></button></div>`;
+  // v123 (D 18/12): duyệt một phần → chỉ từ chối PHẦN CÒN LẠI, phần đã duyệt / đã chuyển giữ nguyên; có ai giục xin thêm hay chưa cũng hiện. Từ chối cả phiếu: menu ⋯
+  if(_rejMoreCan(p))
+    return `<div class="approve-box ab-done-box" style="border-color:#d1d5db"><button class="ab-done-btn" onclick="partEnd('${sid(p.id)}')" title="Không duyệt thêm ${fmtVND(_askLeft(p))}"><div class="ab-row-top"><span class="ab-mid-label" style="color:var(--red);white-space:normal;line-height:1.2">✕ Từ chối duyệt thêm</span></div></button></div>`;
 
   if(isRejected){
     const officialAmt = getOfficialApprovedAmount(p);
@@ -4824,8 +4821,10 @@ function _pAsked(p){ if(!_partsOn(p)) return parseFloat(p&&p.amount)||0; return 
 function _pTotal(p){ const k=_pAsked(p); return (!_partsOn(p) || p.partsEnd) ? k : Math.max(parseFloat(p.amount)||0, k); }
 function _askLeft(p){ const v=_pAsked(p)-(getOfficialApprovedAmount(p)||0); return v>0.5 ? v : 0; }
 function _partCan(p){ return !!p && p.kind!=='salary' && p.kind!=='kh' && p.status!=='rejected' && ((!!p.createdByUid && _isMyProposal(p)) || currentRole==='dung' || currentRole==='hien'); }
-// Từ chối phần đang xin: D / H&L. Không có gì đang xin → người lập cũng đóng được phần dự kiến chưa xin.
-function _partEndCan(p){ return _partCan(p) && _partsOn(p) && getOfficialApprovedAmount(p)>0 && remainUnapproved(p)>0.5 && (currentRole==='dung' || currentRole==='hien' || !_askLeft(p)); }
+// Dừng phiếu ở số đã duyệt: D / H&L với MỌI phiếu duyệt một phần (v123); người lập chỉ đóng được phần dự kiến chưa xin.
+function _partEndCan(p){ return !!p && p.kind!=='kh' && p.status!=='rejected' && getOfficialApprovedAmount(p)>0 && remainUnapproved(p)>0.5 && (currentRole==='dung' || currentRole==='hien' || (_partCan(p) && !_askLeft(p))); }
+// v123 (D 18/12): nút "✕ Từ chối duyệt thêm" — H&L phải duyệt phần nào đó rồi mới có, chưa duyệt thì vẫn là Từ chối cả phiếu
+function _rejMoreCan(p){ return _askLeft(p)>0 && _partEndCan(p) && (currentRole==='dung' || (currentRole==='hien' && approvedAmtOf(p,'H')>0)); }
 function _partToggle(on){
   const w=document.getElementById('inp-part-wrap'), b=document.getElementById('inp-part-btn'), i=document.getElementById('inp-part1'); if(!w) return;
   const show = on===undefined ? w.style.display==='none' : !!on;
@@ -4841,13 +4840,14 @@ function _partHint(){
   const t=parseAmountInput(document.getElementById('inp-amount')), v=_partFormVal();
   h.innerHTML = (t>0 && v>0) ? (v<t ? `Lần 1 xin <b>${fmtVND(v)}</b> · còn <b>${fmtVND(t-v)}</b> chưa xin — lần sau bấm ➕ Xin thêm trên phiếu` : '<b style="color:#b91c1c">⚠️ Lần 1 phải nhỏ hơn tổng dự kiến</b>') : 'Số tiền ở trên là TỔNG dự kiến. Lần sau bấm ➕ Xin thêm trên phiếu.';
 }
+function _partBase(p, amt){ return {amt, ts:+p.ts||Date.now(), by:p.createdByUid||(currentUser&&currentUser.uid)||'', byName:p.person||'', base:true}; }   // dòng "đề xuất ban đầu" cho phiếu xin cả một lần
 function partAdd(id){
   const p=proposals.find(x=>x.id===id); if(!p) return;
   if(!_partCan(p)){ showToast('🔒 Chỉ người lập phiếu hoặc Hiền / Lan xin thêm được'); return; }
   const now=Date.now(), uid=(currentUser&&currentUser.uid)||'', nm=getCurrentUserName()||'';
   const am=parseFloat(p.amount)||0, off=getOfficialApprovedAmount(p)||0, out=_partsArr(p).slice();
   // Phiếu xin cả: lần đầu = đề xuất ban đầu; đã chuyển xong phần duyệt thì chỉ tính phần đã duyệt (phần chưa duyệt coi như xin lại bây giờ)
-  if(!out.length) out.push({amt: (p.status==='transferred' && off>0 && off<am) ? off : am, ts:+p.ts||now, by:p.createdByUid||uid, byName:p.person||'', base:true});
+  if(!out.length) out.push(_partBase(p, (p.status==='transferred' && off>0 && off<am) ? off : am));
   if(out.length>=19){ showToast('⚠️ Phiếu này đã xin quá nhiều lần — lập phiếu mới'); return; }   // luật máy chủ: tối đa 20 dòng, chừa 1 dòng để từ chối
   const ask=out.reduce((a,x)=>a+(+x.amt||0),0), left=Math.max(0, am-ask);
   const r=prompt(`➕ Xin thêm — "${p.desc||''}"\nSố ban đầu ${fmtVND(am)} · đã xin ${fmtVND(ask)}${left>0.5?' · còn '+fmtVND(left)+' chưa xin':''}\nSố tiền xin thêm (đồng):`, left>0.5 ? Number(left).toLocaleString('vi-VN',{maximumFractionDigits:0}) : '');
@@ -4874,18 +4874,19 @@ function partEnd(id){
   const gap=_askLeft(p), off=getOfficialApprovedAmount(p), now=Date.now(), nm=getCurrentUserName()||'';
   let reason='';
   if(gap>0){
-    const r=prompt(`Từ chối phần xin thêm ${fmtVND(gap)}.\nPhiếu dừng ở số đã duyệt ${fmtVND(off)}.\nLý do (bắt buộc):`);
+    const r=prompt(`Từ chối duyệt thêm ${fmtVND(gap)}.\nPhiếu dừng ở số đã duyệt ${fmtVND(off)}.\nLý do (bắt buộc):`);
     if(r===null) return;
     reason=r.trim().replace(/\s+/g,' ').slice(0,300);
     if(!reason){ showToast('⚠️ Phải ghi lý do từ chối'); return; }
-    p.parts=_partsArr(p).concat({amt:-gap, ts:now, by:(currentUser&&currentUser.uid)||'', byName:nm, cut:true, reason});
+    const uid=(currentUser&&currentUser.uid)||'', cu=_partsArr(p);
+    p.parts=(cu.length ? cu : [_partBase(p, parseFloat(p.amount)||0)]).concat({amt:-gap, ts:now, by:uid, byName:nm, cut:true, reason});
     if(getTotalTransferred(p) >= off-0.5) p.status='transferred';   // đã chuyển đủ phần được duyệt → phiếu xong
   } else if(!confirm(`Đóng phần dự kiến chưa xin ${fmtVND(remainUnapproved(p))}?\nPhiếu dừng ở số đã duyệt ${fmtVND(off)}. Sau này cần thêm vẫn bấm ➕ Xin thêm được.`)) return;
   p.partsEnd=now;
-  logEdit(p, gap>0 ? `Từ chối xin thêm ${fmtVND(gap)}: ${reason}` : 'Đóng phần dự kiến chưa xin');
+  logEdit(p, gap>0 ? `Từ chối duyệt thêm ${fmtVND(gap)}: ${reason}` : 'Đóng phần dự kiến chưa xin');
   save(); _cardCache.delete(id); syncMainFull(p); renderAll();
-  showToast(gap>0 ? '✕ Đã từ chối phần xin thêm' : '🧩 Đã đóng phần dự kiến chưa xin');
-  if(gap>0) sendPushNotif('✕ '+nm+' từ chối xin thêm '+fmtVND(gap), `${p.desc||''} — ${reason}`, ['dung','hien','toan','trang','ketoan','other'], [p.person||'']);
+  showToast(gap>0 ? '✕ Đã từ chối duyệt thêm '+fmtVND(gap) : '🧩 Đã đóng phần dự kiến chưa xin');
+  if(gap>0) sendPushNotif('✕ '+nm+' từ chối duyệt thêm '+fmtVND(gap), `${p.desc||''} — ${reason}`, ['dung','hien','toan','trang','ketoan','other'], [p.person||'', (p.askMore&&p.askMore.by)||'']);
 }
 function _partsHtml(p){
   const a=_partsArr(p); if(!a.length) return '';
@@ -4893,11 +4894,11 @@ function _partsHtml(p){
   let k=0;
   const rows=a.map(x=>{
     const why = x.reason ? ' — <i>'+esc(x.reason)+'</i>' : '';
-    if(x.cut) return `<div style="color:#b91c1c">✕ ${esc(x.byName||'')} từ chối phần xin thêm: −${fmtVND(-x.amt)} · ${fmtFull(x.ts)}${why}</div>`;
+    if(x.cut) return `<div style="color:#b91c1c">✕ ${esc(x.byName||'')} từ chối duyệt thêm: −${fmtVND(-x.amt)} · ${fmtFull(x.ts)}${why}</div>`;
     k++;
     return `<div>${x.base ? (x.amt<am-0.5 ? 'Phần đã duyệt trước' : 'Đề xuất ban đầu') : 'Lần '+k}: <b>${fmtVND(x.amt)}</b>${x.base ? '' : ' · '+esc(x.byName||'')+' · '+fmtFull(x.ts)}${why}</div>`; }).join('');
   return `<div class="proposal-note" style="background:#fff7ed;border-left:3px solid #ea580c;font-size:11.5px;white-space:normal">
-    <div style="font-weight:800;color:#9a3412">🧩 Xin từng lần · đã xin ${fmtVND(ask)} / ban đầu ${fmtVND(am)}${ask-am>0.5 ? ` · <span style="color:#b91c1c">vượt ${fmtVND(ask-am)}</span>` : ''}</div>
+    <div style="font-weight:800;color:#9a3412">${a.some(x=>!x.base && !x.cut) ? `🧩 Xin từng lần · đã xin ${fmtVND(ask)}` : `✕ Phiếu dừng ở ${fmtVND(ask)}`} / ban đầu ${fmtVND(am)}${ask-am>0.5 ? ` · <span style="color:#b91c1c">vượt ${fmtVND(ask-am)}</span>` : ''}</div>
     ${rows}
     ${p.status==='rejected' ? '' : pend ? `<div style="color:#c2410c;font-weight:700">⏳ Đang chờ duyệt ${fmtVND(pend)}</div>` : left>0.5 ? `<div style="color:#64748b">Còn ${fmtVND(left)} chưa xin — người lập bấm ➕ Xin thêm khi cần</div>` : ''}
   </div>`;
@@ -5535,27 +5536,6 @@ function rejectBy(id, who){
   syncRejectedByToSheet(id, who + (reason.trim() ? `: ${reason.trim()}` : ''));
   renderAll();
   showToast(`✕ ${name} đã từ chối`);
-}
-
-// v97 (D 14/10): TỪ CHỐI LỜI XIN DUYỆT THÊM (phiếu đã chuyển đủ số duyệt, còn phần chưa duyệt) — D hoặc H&L, bắt buộc lý do.
-// Chỉ ghi vào askMore.rej, KHÔNG đổi trạng thái phiếu, không đụng tiền đã chuyển. Người đề xuất giục lại được (lời xin mới thay lời cũ).
-function rejectAskMore(id){
-  const p = proposals.find(x=>x.id===id);
-  if(!p || !askMorePending(p)) return;
-  if(currentRole!=='dung' && currentRole!=='hien'){ showToast('🔒 Chỉ Dũng hoặc Hiền/Lan từ chối được'); return; }
-  const name = currentRole==='dung' ? 'Dũng' : hlMe();
-  const r = prompt(`${name} từ chối lời xin duyệt thêm ${fmtVND(p.askMore.amount)} của ${p.askMore.by||'người đề xuất'}.\nLý do (bắt buộc):`);
-  if(r === null) return;
-  const reason = String(r).trim().replace(/\s+/g,' ').slice(0, 500);
-  if(!reason){ showToast('⚠️ Phải ghi lý do từ chối'); return; }
-  p.askMore = Object.assign({}, p.askMore, { rej: { ts: Date.now(), reason, by: (currentUser&&currentUser.uid)||'', name: getCurrentUserName()||name, role: currentRole } });
-  logEdit(p, `${getCurrentUserName()||name} từ chối xin duyệt thêm ${fmtVND(p.askMore.amount)}: ${reason}`);
-  save();
-  _cardCache.delete(id);
-  renderAll();
-  showToast(`✕ ${getCurrentUserName()||name} đã từ chối xin duyệt thêm`);
-  // Báo cho người xin (đúng tên) + người duyệt còn lại biết đã có người từ chối
-  sendPushNotif(`✕ ${getCurrentUserName()||name} từ chối duyệt thêm ${fmtVND(p.askMore.amount)}`, `${p.desc} — ${reason}`, ['dung','hien','toan','trang','ketoan','other'], [p.askMore.by||p.person||'']);
 }
 
 // Bỏ từ chối (undo) — riêng cho D hoặc H
