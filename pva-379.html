@@ -2222,7 +2222,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261218-v173';
+const APP_VERSION = '20261218-v174';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -4773,6 +4773,7 @@ function getMyPendingItems(){
   });
   // v114 (D 31/10 "nó nổi lên ở đâu để H và L ấn duyệt"): trả nợ Thủ quỹ ghi, chờ GĐ duyệt → vào chuông của Hiền; bấm nhảy tới khoản vay
   if(currentRole==='hien' || currentRole==='dung'){
+    (cashLoanPend||[]).forEach(r=>items.push({desc:'💳 '+(r.old?'Nợ tồn đọng cũ':'Khoản vay')+': '+(r.lenderName?r.lenderName+' — ':'')+(r.desc||''), note:'Chờ GĐ duyệt '+fmtVND(r.amount), person:r.byName||'Thủ quỹ', id:'loanp_'+r.id}));   // v174
     (cashflow||[]).forEach(r=>{ if(!repayPending(r)) return; const l=(cashflow||[]).find(x=>x.id===r.loanId);
       items.push({desc:'💸 Trả nợ: '+((l&&l.desc)||r.desc||''), note:'Chờ GĐ duyệt '+fmtVND((+r.principal||0)+(+r.interest||0)), person:r.byName||'Thủ quỹ', id:'repay_'+r.id}); });
   }
@@ -4849,6 +4850,12 @@ function renderNotifPanel(){
 
 function closeNotifAndGo(id){
   document.getElementById('notif-panel').style.display='none';
+  if(String(id).indexOf('loanp_')===0){   // v174: khoản vay chờ duyệt → Cân đối › Vay, khung "⏳ Chờ duyệt" trên cùng
+    showPage('cash', document.getElementById('nav-cash'));
+    try{ setCashTab('loan', document.querySelector('#page-cash .report-subtab[data-tab="loan"]')); }catch(e){}
+    setTimeout(()=>{ const el=document.getElementById('cash-pin'); if(el){ el.scrollIntoView({behavior:'smooth',block:'start'}); el.style.outline='3px solid #f59e0b'; setTimeout(()=>{ el.style.outline=''; },2500); } }, 350);
+    return;
+  }
   if(String(id).indexOf('repay_')===0){   // v114: khoản trả nợ chờ duyệt → tab Cân đối › Vay, cuộn tới khoản vay
     const r=(cashflow||[]).find(x=>x.id===String(id).slice(6));
     showPage('cash', document.getElementById('nav-cash'));
@@ -14429,6 +14436,7 @@ function _navPayer(){ return currentRole==='thuquy' || currentRole==='hien'; }
 function _todoCashKeys(){
   if(!currentUser || typeof cashflow==='undefined') return [];
   const me=currentUser.uid, A=_isApprover(), P=_navPayer(), K=[];
+  if(A) (cashLoanPend||[]).forEach(r=>K.push('lp:'+r.id));   // v174: khoản vay chờ GĐ duyệt
   if(A) (cashflow||[]).forEach(r=>{ if(repayPending(r)) K.push('rp:'+r.id); const e=cashEditReq(r); if(e && e.by!==me) K.push('ed:'+r.id+':'+(e.ts||'')); const d=cashDelReq(r); if(d && d.by!==me) K.push('dl:'+r.id+':'+(d.ts||'')); });
   if(A || P){ try{ Object.values(advPersons()).forEach(o=>o.entries.forEach(x=>{ if(x.legacy || x.ok || x.rej) return; const k='adv:'+x.pid+':'+x.idx; if(A && x.kind==='chi') K.push(k); if(P && x.kind==='ret') K.push(k); })); }catch(e){} }
   return K;
@@ -14510,7 +14518,7 @@ function updateNavBadges(){
 //    số này hiện cả ngoài biểu tượng app") ══
 //  Dùng đúng bộ mã "chưa xem" của v114 (số đỏ trên từng mục). Cân đối tách Vay (trả nợ chờ duyệt, đề nghị NH, cần bù, sắp đến hạn)
 //  và phần còn lại. Số trên biểu tượng app = tổng các món trong dải.
-function _cashVayKey(k){ return /^(rp|bkq|bup|buo|bkr|due|gnw):/.test(k); }
+function _cashVayKey(k){ return /^(lp|rp|bkq|bup|buo|bkr|due|gnw):/.test(k); }
 function _todoSee(sec){ _seenSet2(sec, _navSecKeys(sec)); _navBadgeSoon(); }
 function _cashUnreadKeys(){ const seen=_seenGet2('cash'); return _navSecKeys('cash').filter(k=>!seen.has(k)); }
 const _TODO_SECS = [ ['home','📋 Đề xuất'], ['kh','📐 P.KH'], ['luong','💵 Lương, NC'], ['plan','📦 Vật tư'], ['vay','🏦 Vay'], ['cash','⚖️ Cân đối'], ['bl','🛡 Bảo lãnh'], ['tb','🚜 Thiết bị'] ];
@@ -16347,6 +16355,7 @@ function salMonthJump(month,name){ if(month && month!=='?') salaryMonth=month; s
 //   type 'in'  = tiền THU về    → src: 'cdt' | '134' | 'pva' | 'other'
 //   type 'dep' = KÝ QUỸ / CỌC   → holder: nơi đang giữ tiền; returned: các lần lấy về
 let cashflow = [];          // mảng bản ghi đã nạp
+let cashLoanPend = [];      // v174 (D 18/12): khoản vay thủ quỹ ghi, CHỜ GĐ duyệt — để RIÊNG, không nằm trong cashflow nên không phép tính nào cộng
 let bankBalance = null;     // {amount, at, by} — số dư ngân hàng thật do thủ quỹ nhập
 // Ngày YYYY-MM-DD theo GIỜ MÁY (Việt Nam). KHÔNG dùng toISOString(): nó trả ngày theo giờ UTC
 // nên khoản ghi lúc 0h–7h sáng bị lùi về HÔM TRƯỚC → sổ quỹ sai ngày.
@@ -16671,6 +16680,9 @@ function _admGuard(uid){ if(!_isAdm()) return false; if(_admLocked(uid)){ showTo
 function cashCanWriteIn(){ return _cashWriter(); }   // v15 (D 26/11 "mở"): Hiền cũng ghi được thu / ký quỹ   // D chốt 26/09: Cân đối chỉ THỦ QUỸ (Thủ quỹ) nhập; dung = quản trị ngầm, không nêu trên app
 // v113 (D 31/10): TRẢ NỢ do Thủ quỹ ghi phải được Hiền DUYỆT mới tính (pending=true cho tới khi okH ghi). Chưa duyệt: không trừ số dư, không giảm nợ.
 function repayPending(r){ return !!(r && r.type==='repay' && r.pending===true); }
+// v174 (D 18/12 "các khoản nhập vay cá nhân đang ko để Hiền duyệt, nhập là tự nhảy luôn — cũng cần Hiền duyệt"): khoản vay người không phải CT / GĐ ghi có pending=true;
+//   trình nghe tách ra cashLoanPend (không vào cashflow) → không cộng TK, không vào Còn nợ vay / sổ quỹ / báo cáo / Sheet cho tới khi GĐ / CT duyệt (gỡ pending + okH).
+function loanPending(r){ return !!(r && r.type==='loan' && r.pending===true); }
 function loanRepaid(l){ const pp=_propLoanPaid(l.id); return cashflow.filter(r=>r.type==='repay' && !r.pending && r.loanId===l.id).reduce((a,r)=>({g:a.g+(parseFloat(r.principal)||0), l:a.l+(parseFloat(r.interest)||0)}), {g:pp.g,l:pp.l}); }   // v120: + phiếu đề xuất gắn khế ước (đã chuyển)
 function loanLeft(l){ return Math.max(0, (parseFloat(l.amount)||0) - loanRepaid(l).g); }
 // v113 (D 03/12 "tồn nợ cũ và khoản vay mới có khoản phải trả lãi hàng tháng — nút cộng để đến kỳ vào khoản đó cộng thêm tiền lãi; tổng hợp chưa cộng lãi"):
@@ -16698,7 +16710,9 @@ function listenCashflow(){
   db.ref('pva379/cashflow').off('value');
   db.ref('pva379/cashflow').on('value', snap=>{
     const raw = snap.val() || {};
-    cashflow = Object.keys(raw).map(k=>({id:k, ...raw[k]}));
+    const _all = Object.keys(raw).map(k=>({id:k, ...raw[k]}));
+    cashLoanPend = _all.filter(loanPending);   // v174
+    cashflow = _all.filter(r=>!loanPending(r));
     _cashLoaded = true;
     try{ setTimeout(_acctStdRun, 1500); }catch(e){}   // v131
     if(document.getElementById('page-cash') && document.getElementById('page-cash').style.display!=='none') renderCashActive();
@@ -16864,6 +16878,13 @@ function _pinRow(title, amt, sub, body, btns){
     ${sub?`<div style="font-size:11.5px;color:var(--text-sub);margin-top:2px;word-break:break-word">${sub}</div>`:''}${body||''}
     ${btns?`<div class="pin-btns" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px">${btns}</div>`:''}</div>`;
 }
+// v174: một dòng khoản vay chờ GĐ duyệt — btn=true: nút Duyệt / Từ chối (CT / GĐ); false: chỉ hiện cho thủ quỹ biết đang chờ
+function _loanPendRow(r, btn){
+  const nh = r.lender!=='canhan';
+  const sub = [nh?'🏦 Ngân hàng':'👤 Cá nhân', r.date?esc(_dmy2(r.date)):'', r.old?'nợ tồn đọng cũ — không cộng TK':(r.direct?'giải ngân thẳng':(CASH_ACCT[r.acct]?'về '+esc(acctLabel(r.acct)):'')), r.rate?('lãi '+esc(String(r.rate))+'%'):'', r.due?('hạn '+esc(_dmy2(r.due))):'', r.byName?esc(r.byName)+' ghi':''].filter(Boolean).join(' · ');
+  const btns = btn ? `<button type="button" onclick="approveLoan('${sid(r.id)}')" style="${_CASH_BTN}background:#047857;color:#fff;border:none">✅ Duyệt</button><button type="button" onclick="rejectLoan('${sid(r.id)}')" style="${_CASH_BTN}background:#fff;color:#b91c1c;border:1px solid #fca5a5">✖ Từ chối</button>` : '<b style="color:#b45309;font-size:11.5px">⏳ Chờ GĐ duyệt — chưa vào sổ</b>';
+  return _pinRow((r.old?'📜 Nợ tồn đọng cũ':'💳 Vay mới')+(r.lenderName?' · '+esc(r.lenderName):''), fmtVND(r.amount), sub, r.desc?`<div style="font-size:12px;margin-top:3px;word-break:break-word">${esc(r.desc)}</div>`:'', btns);
+}
 function _cashPinRows(){
   const R=[]; if(!currentUser || typeof cashflow==='undefined') return R;
   const me=_uidMe(), A=_isApprover(), P=_navPayer(), N=v=>parseFloat(v)||0, byTs=(a,b)=>(a.ts||0)-(b.ts||0);
@@ -16873,6 +16894,7 @@ function _cashPinRows(){
   const cfSub=r=>[r.date?esc(_dmy2(r.date)):'', (CASH_ACCT[acctOf(r)] && r.type!=='xfer')?esc(acctLabel(acctOf(r))):'', r.byName?esc(r.byName)+' ghi':''].filter(Boolean).join(' · ');
   const S=fn=>{ try{ fn(); }catch(e){ console.warn('khung cho duyet', e); } };   /* một loại lỗi không được làm mất các loại khác khỏi khung */
   if(A){
+    S(()=>(cashLoanPend||[]).slice().sort(byTs).forEach(r=>R.push(_loanPendRow(r, true))));   // v174
     S(()=>(cashflow||[]).filter(repayPending).sort(byTs).forEach(r=>{ const l=(cashflow||[]).find(x=>x.id===r.loanId), g=N(r.principal), i=N(r.interest);
       R.push(_pinRow((g>0?'💸 Trả nợ':'💸 Trả lãi')+' · '+esc(_loanShort(l)), fmtVND(g+i), ['gốc '+fmtVND(g)+' · lãi '+fmtVND(i), r.date?esc(_dmy2(r.date)):'', r.byName?esc(r.byName)+' ghi':'', r.desc?esc(r.desc):''].filter(Boolean).join(' · '), '',
         `<button type="button" onclick="approveRepay('${sid(r.id)}')" style="${_CASH_BTN}background:#047857;color:#fff;border:none">✅ Duyệt</button>`+see(r.id))); }));
@@ -18507,6 +18529,12 @@ function _loanAddBarHtml(){
   if(!_cashWriter()) return '';
   return `<div style="display:flex;gap:8px;flex-wrap:wrap">${btn('openCnAddMenu()','➕ Thêm khoản vay cá nhân','border:none;background:var(--blue);color:#fff')}</div>`;   // v122: 1 nút → chọn vay mới / nợ tồn đọng
 }
+// v174: thủ quỹ thấy các khoản vay mình đã ghi đang chờ GĐ duyệt (CT / GĐ đã có khung "⏳ Chờ duyệt" trên cùng nên không lặp)
+function _loanPendMineHtml(){
+  if(_isApprover() || !_cashWriter()) return '';
+  const L=(cashLoanPend||[]).slice().sort((a,b)=>(a.ts||0)-(b.ts||0)); if(!L.length) return '';
+  return `<div class="card" style="margin-top:10px;border:2px solid #f59e0b;background:#fffbeb"><div class="card-body" style="padding:10px 12px"><div style="font-weight:800;font-size:13.5px;color:#92400e">⏳ Khoản vay chờ GĐ duyệt (${L.length})</div><div style="font-size:11.5px;color:var(--text-sub);margin-top:2px">Chưa cộng tài khoản, chưa tính "Còn nợ vay" — GĐ duyệt xong mới vào sổ. Đừng ghi lại lần nữa.</div>${L.map(r=>_loanPendRow(r, false)).join('')}</div></div>`;
+}
 let _loanFixSide = '';
 function loanAdd(side, old){ _loanFixSide = side; openLoanModal(!!old); }
 function openCnAddMenu(){   // v122
@@ -18642,7 +18670,7 @@ function _kePStat(p, m){ return '📄 '+(m.paid>0 && m.wait<=0.5 ? 'phiếu đã
 function renderLoanList(){
   const el = document.getElementById('cash-loan-list'); if(!el) return;
   const side = _loanSideNow(), _sideOk = l => (side==='nh') === _loanIsNh(l);
-  { const sw=document.getElementById('loan-side-sw'); if(sw) sw.innerHTML=_loanSideSwHtml(); const ab=document.getElementById('loan-add-bar'); if(ab) ab.innerHTML=_loanAddBarHtml(); }
+  { const sw=document.getElementById('loan-side-sw'); if(sw) sw.innerHTML=_loanSideSwHtml(); const ab=document.getElementById('loan-add-bar'); if(ab) ab.innerHTML=_loanAddBarHtml()+_loanPendMineHtml(); }
   // v35 (D 27/11): khoản CHƯA trả xong lên trước (mới → cũ), khoản đã trả hết gốc xuống dưới — cho dễ tìm
   const _doneL = l => loanLeft(l) <= 0.0001 ? 1 : 0;
   const allLoansEvery = cashflow.filter(r=>r.type==='loan' && _sideOk(r)).sort((a,b)=>_doneL(a)-_doneL(b) || String(b.date||'').localeCompare(String(a.date||'')) || (b.ts||0)-(a.ts||0));
@@ -18996,6 +19024,7 @@ async function submitLoan(){
   const direct = _loanIsDirect(); let alloc=null, fee=0, feeAcct='';
   if(direct){
     if(!_isTreasurer()){ showToast('🔒 Giải ngân thẳng do thủ quỹ / GĐ ghi (ghi vào phiếu)'); return; }
+    if(!_isApprover()){ showToast('🔒 Vay giải ngân thẳng: nhờ GĐ ghi — khoản vay thủ quỹ ghi phải chờ GĐ duyệt nên không ghi thẳng vào phiếu được'); return; }   // v174
     if(!lenderName){ showToast('⚠️ Chọn ngân hàng cho vay'); return; }
     const rd=_loanAllocRead(); if(rd.errs.length){ showToast('⚠️ '+rd.errs[0]); return; }
     if(!rd.rows.length){ showToast('⚠️ Kê ít nhất một dòng phân bổ'); return; }
@@ -19012,8 +19041,15 @@ async function submitLoan(){
     lender: lenderNh?'nh':'canhan', lenderName, rate,
     ts:Date.now(), by:(currentUser&&currentUser.uid)||'', byName:getCurrentUserName()||'' };
   if(old) rec.old = true; else if(direct){ rec.direct = true; rec.alloc = alloc; } else rec.acct = CASH_ACCT[document.getElementById('loan-inp-acct').value]?document.getElementById('loan-inp-acct').value:_acctDefault();
+  const pend = !_isApprover();   // v174: thủ quỹ ghi → chờ GĐ duyệt mới vào sổ
+  if(pend) rec.pending = true;
   try{
     _cashBusySet(true); let ref; try{ ref = await db.ref('pva379/cashflow').push(rec); } finally { _cashBusySet(false); }
+    if(pend){
+      closeLoanModal(); showToast('✅ Đã ghi '+(old?'nợ tồn đọng cũ':'khoản vay')+' — chờ GĐ duyệt mới vào sổ');
+      try{ sendPushNotif('💳 '+(getCurrentUserName()||'Thủ quỹ')+' ghi '+(old?'nợ tồn đọng cũ ':'khoản vay ')+fmtVND(amount), (lenderName?lenderName+' — ':'')+desc+' · chờ GĐ duyệt', ['dung','hien']); }catch(e){}
+      return;
+    }
     try{ syncCashToSheet({id:ref.key, ...rec}); }catch(e){}
     if(direct){   // v32: ghi vào phiếu + phí giải ngân (chi phí, trừ TK ngay)
       try{ await _loanApplyDirect(ref.key, rec); }catch(e){ showToast('⚠️ Đã ghi khoản vay nhưng chưa ghi hết vào phiếu ('+(e.message||e.code||'')+') — bấm "Ghi lại vào phiếu" trên thẻ khoản vay'); }
@@ -19064,6 +19100,32 @@ async function approveRepay(id){
     showToast('✅ Đã duyệt trả nợ');
     sendPushNotif('✅ '+(getCurrentUserName()||'H')+' đã duyệt trả nợ '+fmtVND((+r.principal||0)+(+r.interest||0)), (l&&l.desc||r.desc||''), ['dung','hien','thuquy']);
   }catch(e){ showToast('❌ Không duyệt được: '+(e.message||e.code||'')); }
+}
+// v174 (D 18/12): GĐ / CT duyệt khoản vay thủ quỹ đã ghi → gỡ pending + okH {by,name,ts} (luật: chỉ hien / dung gỡ được pending). Duyệt xong mới cộng TK, vào Còn nợ vay.
+async function approveLoan(id){
+  if(!_isApprover()){ showToast('🔒 Chỉ GĐ duyệt được khoản vay'); return; }
+  const r = (cashLoanPend||[]).find(x=>x.id===id); if(!loanPending(r)) return;
+  if(!confirm('Duyệt '+(r.old?'nợ tồn đọng cũ':'khoản vay')+' '+fmtVND(r.amount)+(r.lenderName?' — '+r.lenderName:'')+'\n'+(r.desc||'')+'\n\n'+(r.old?'Duyệt xong mới tính vào "Còn nợ vay" (không cộng tài khoản).':'Duyệt xong mới cộng vào '+(CASH_ACCT[r.acct]?acctLabel(r.acct):'tài khoản')+' và tính vào "Còn nợ vay".'))) return;
+  try{
+    await db.ref('pva379/cashflow/'+id).update({ pending:null, okH:{ by:(currentUser&&currentUser.uid)||'', name:getCurrentUserName()||'', ts:Date.now() } });
+    const r2 = Object.assign({}, r); delete r2.pending;
+    try{ syncCashToSheet(r2); }catch(e){}
+    showToast('✅ Đã duyệt khoản vay');
+    sendPushNotif('✅ '+(getCurrentUserName()||'GĐ')+' đã duyệt khoản vay '+fmtVND(r.amount), (r.lenderName?r.lenderName+' — ':'')+(r.desc||''), ['dung','hien','thuquy']);
+  }catch(e){ showToast('❌ Không duyệt được: '+(e.message||e.code||'')); }
+}
+// v174: GĐ / CT từ chối → khoản vào Thùng rác (CT khôi phục được), không đụng tiền nào
+async function rejectLoan(id){
+  if(!_isApprover()){ showToast('🔒 Chỉ GĐ từ chối được khoản vay'); return; }
+  const r = (cashLoanPend||[]).find(x=>x.id===id); if(!loanPending(r)) return;
+  const why = prompt('Từ chối '+(r.old?'nợ tồn đọng cũ':'khoản vay')+' '+fmtVND(r.amount)+(r.lenderName?' — '+r.lenderName:'')+'?\nKhoản sẽ vào Thùng rác, không vào sổ.\n\nLý do (gửi thủ quỹ, có thể để trống):', '');
+  if(why===null) return;
+  try{
+    await moveToTrash('cashflow', id, r);
+    await db.ref('pva379/cashflow/'+id).remove();
+    showToast('✖ Đã từ chối khoản vay');
+    sendPushNotif('✖ '+(getCurrentUserName()||'GĐ')+' không duyệt khoản vay '+fmtVND(r.amount), (r.lenderName?r.lenderName+' — ':'')+(r.desc||'')+(String(why).trim()?' · Lý do: '+String(why).trim().slice(0,200):''), ['thuquy']);
+  }catch(e){ showToast('❌ Không từ chối được: '+(e.message||e.code||'')); }
 }
 // ── v11 (D 25/11): CHI RIÊNG của CT / GĐ — thủ quỹ ghi, không qua duyệt, trừ thẳng tài khoản (kê để cân quỹ), tổng hợp riêng ──
 const RIENG_WHO = { dung:'Dũng', hien:'Hiền', trang:'Trang' };   // v25 (D 26/11): thêm Trang
