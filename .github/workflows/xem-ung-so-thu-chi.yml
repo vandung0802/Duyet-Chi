@@ -1,0 +1,50 @@
+# XEM tiền ứng vào SỔ THU CHI của một người (D 18/12/2026: "tại sao có 1 khoản ứng 15 tr mà tiền không cộng vào sổ") — CHỈ ĐỌC, không ghi gì.
+# Kết quả MÃ HOÁ bằng khoá công khai (nhật ký repo công khai chỉ thấy số đếm + chuỗi mã hoá). Tên người dò chỉ ở dạng mã băm.
+# Tạm chạy khi đẩy file này lên nhánh làm việc; đọc xong gỡ file và xoá nhật ký lần chạy.
+name: Xem ung vao so thu chi (chi doc)
+
+on:
+  workflow_dispatch:
+    inputs:
+      khoa:
+        description: 'Khoá công khai (Claude tạo) để mã hoá kết quả'
+        required: true
+      ten_bam:
+        description: 'Mã băm tên người cần dò'
+        required: true
+  push:
+    branches: [claude/lucid-cori-fpo0dn]
+    paths: ['.github/workflows/xem-ung-so-thu-chi.yml']
+
+concurrency:
+  group: xem-ung-so-thu-chi
+  cancel-in-progress: false
+
+jobs:
+  xem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cai firebase-tools
+        run: npm install -g firebase-tools@13
+      - name: Doc va ma hoa
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          KHOA: ${{ github.event.inputs.khoa || 'MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAtT6Uhk9RHgPlaN1OxGx8pDxoNxj+6mQu4wqqPq63ZKzm0IxDf/8qM4zAGDLNsaa2QGqjvDgvCtdKXlLwMavIlpl968HHh+DBwWu5KL+hPSpm7608+KMRNQlA6ig5oZswIHZW6in+d5IUvgRQkGC3aKP47MrK1D2wH9zDuvh/SQiLkYdpdx9Xq1TFS97O74u6JmaOxfh2Gm2W8pD27i8a91en08V2Iqj356+CjI22PcHwvoDSdoP4tDhk8EA/JP6TGYKhpamUAQiAlCnsQjQZ5RkzuDlxzoUn0D47cQKYcR7Y0Y+9uMDC4iAyA7r7LRQ98qOn70sh03kBU+IxDbfJ7CNgtgopZBu9qBBIBYwJiq2gwYWeWnhV7UfNEKKPFcI1Foo57DbUuAwf3+rch4BEEzXqLBLcaeMqr6+StFHBScqp3yf7Unm60UYqKcPyveB7LTMQSAPOIzO0ypdAeNLjCsNZ+CIBcq+4ylpXRLfqS9R5kEwtbSWPaTUWJhwSjjbbAgMBAAE=' }}
+          TEN_BAM: ${{ github.event.inputs.ten_bam || '1a11a86d34cce920526a9d32ee57b19763d14e8384094d71e8af7b92478ffd8d' }}
+        run: |
+          if [ -z "$FIREBASE_TOKEN" ] && [ "$HAS_SA" != "true" ]; then echo "::error::Chua co chia khoa FIREBASE_TOKEN"; exit 1; fi
+          if [ "$HAS_SA" = "true" ]; then
+            printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+            unset FIREBASE_TOKEN
+          fi
+          node scripts/xem-ung-so-thu-chi.js
+          rm -f "$RUNNER_TEMP/sa.json"
