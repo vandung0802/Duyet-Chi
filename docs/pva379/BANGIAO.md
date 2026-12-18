@@ -55,6 +55,15 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## Sửa dữ liệu 18/12/2026 — gắn 2 phiếu tạm ứng gõ tên tay vào đúng sổ thu chi
+
+D (kèm ảnh Cân đối → Tạm ứng có 2 dòng "— CB CT"): "có 2 khoản này đang ko nhập vào sổ đúng tên, sửa cho mình khoản này".
+- 2 phiếu tạm ứng (10/12 và 16/12) do người đề xuất hộ gõ tên tay đúng tên 2 CB CT có sổ, không chọn ô "người có sổ" → không có `advUid` → nằm ở Sổ tạm ứng cá nhân.
+- Làm bằng tác vụ tạm `gan-so-thu-chi-pva379` (đã gỡ khỏi nhánh, nhật ký 2 lần chạy đã xoá): bước xem (chỉ đọc, kết quả mã hoá) → đúng 2 phiếu, chưa kê chi / nộp lại, sổ chưa chốt; bước ghi = y như app làm khi chọn người có sổ: `proposals/<pid>/advUid` + `kt/<uid>/ung/<pid>_1` (ts = lúc chuyển, `by` = "Gắn sổ bổ sung 18/12"). Đọc lại khớp 2/2.
+- Hệ quả: 2 phiếu ra khỏi Sổ tạm ứng cá nhân; Cân đối tính ĐÃ CHI cho công trình (như mọi phiếu ứng vào sổ thu chi); sổ thu chi 2 người có thêm dòng nhận ứng.
+- Muốn gỡ: xoá `advUid` trên 2 phiếu + 2 dòng `ung` có `by` "Gắn sổ bổ sung 18/12".
+- Tác vụ đã thử trên máy giả lập 7 trường hợp (đủ điều kiện, đã kê chi, sổ đã chốt, tên lạ, chuyển từ vay, không phải tạm ứng, đã gắn sẵn; chạy lại không ghi trùng).
+
 ## v175 (18/12/2026) — biểu tượng tên người nhận tạm ứng: chọn sổ hay gõ tay
 
 D hỏi (kèm ảnh thẻ phiếu "Quyết ứng cho phí tiền ăn và cp công trường", khoanh 🏢 trước tên Trần Trung Quyết): "đổi cho mình cái biểu tượng khác nhau ở chỗ tự gõ tên vào hay lấy tên người có sẵn sổ".
