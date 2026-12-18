@@ -55,6 +55,19 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v176 (18/12/2026) — chặn lỗi gõ tay tên người có sổ thu chi trên phiếu tạm ứng
+
+D đồng ý đề xuất: "tên gõ tay trùng đúng tên một người có sổ thì app tự chọn sổ người đó, hoặc hỏi lại trước khi gửi". Nguyên nhân 2 phiếu lọt (mục sửa dữ liệu bên dưới): người đề xuất hộ chọn tên từ gợi ý của ô gõ tay (danh sách tên đã dùng) thay vì ô "người có sổ".
+
+- `_ktNameUid(name, loose)`: mã người có sổ trùng tên, chỉ trả khi đúng 1 người. `loose=false` so có dấu (chữ thường, gộp dấu cách); `loose=true` so không dấu bằng `_advKey`.
+- Form lập phiếu, ô `inp-adv-person` `onchange` → `_ktAdvAutoMatch()`: chưa chọn sổ, ô chưa khoá, trùng đúng có dấu → `_ktSelAdv(u)` chọn sổ (điền tên chuẩn, khoá ô), gợi ý "app đã tự chọn sổ…". Dùng `onchange` (rời ô / chọn gợi ý), KHÔNG dùng `oninput` để không chọn nhầm khi đang gõ dở tên ngắn hơn.
+- Người lập chọn lại dòng "— Không phải người có sổ —" (`_ktAdvPick` không quiet, u rỗng) → `_ktAdvNoAuto=true`, không tự chọn lại; trả `false` sau khi gửi phiếu (khối dọn form).
+- `submitProposal`: trước khi đọc `_advName`, phiếu tạm ứng chưa chọn sổ mà `_ktNameUid(tên, true)` có → `_ktAdvAsk` (OK = `_ktSelAdv`, Huỷ = để Sổ tạm ứng cá nhân như cũ).
+- `saveEditProposal`: phiếu tạm ứng chưa gắn sổ, CHƯA duyệt (`_frozen`), không P.KH, người sửa là người lập hoặc CT (đúng điều kiện luật `advUid`) → hỏi; OK thì `p.advUid` + `advPerson` = tên chuẩn, ghi vào lịch sử sửa.
+- GĐ sửa phiếu người khác không hỏi (luật không cho GĐ ghi `advUid`). Phiếu đã duyệt không hỏi (luật khoá) → lọt thì phải gắn bằng tác vụ như 18/12.
+- Không đổi luật, không đổi dữ liệu cũ.
+- Thử (`v176.js` máy giả lập, 18/18 đạt): tự chọn khi gõ đúng; gõ không dấu → hỏi OK / Huỷ; bỏ chọn → không tự chọn lại, gửi vẫn hỏi, gửi xong lại tự chọn; tên trùng 2 người → không hỏi; người ngoài → như cũ; sửa phiếu của mình chưa duyệt → hỏi, máy chủ nhận; GĐ sửa phiếu người khác → không hỏi, lưu được; phiếu đã duyệt → không hỏi; phiếu không phải tạm ứng → không hỏi; thẻ hiện 📒 / ⌨️ đúng; không lỗi JS. `smoke50` / `smoke49b` cũ sai ở bước kế toán gửi phiếu trên CẢ v175 (thiếu ô "đề xuất hộ cho ai" bắt buộc từ v155) — không do v176; mục "gõ tay trùng tên → KHÔNG gắn sổ" của smoke50 là hành vi cũ, v176 đổi có chủ đích.
+
 ## Sửa dữ liệu 18/12/2026 — gắn 2 phiếu tạm ứng gõ tên tay vào đúng sổ thu chi
 
 D (kèm ảnh Cân đối → Tạm ứng có 2 dòng "— CB CT"): "có 2 khoản này đang ko nhập vào sổ đúng tên, sửa cho mình khoản này".

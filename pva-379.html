@@ -862,7 +862,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
           <div id="inp-adv-kt-hint" style="font-size:11px;color:#0369a1;margin-top:3px"></div>
         </div>
         <div style="display:flex;gap:6px">
-          <input class="form-input" id="inp-adv-person" list="adv-person-list" type="text" placeholder="Tên người cầm tiền" autocomplete="off" oninput="_advAutoPos('inp-adv-person','inp-adv-position')" style="flex:3;min-width:0">
+          <input class="form-input" id="inp-adv-person" list="adv-person-list" type="text" placeholder="Tên người cầm tiền" autocomplete="off" oninput="_advAutoPos('inp-adv-person','inp-adv-position')" onchange="_ktAdvAutoMatch()" style="flex:3;min-width:0">
           <input class="form-input" id="inp-adv-position" list="adv-position-list" type="text" placeholder="Chức vụ" autocomplete="off" style="flex:2;min-width:0">
         </div>
         <datalist id="adv-person-list"></datalist>
@@ -2222,7 +2222,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261218-v175';
+const APP_VERSION = '20261218-v176';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -7674,7 +7674,7 @@ function saveEditProposal(){
     if(forWho !== (p.forWho||'')) _chg.push('đề xuất hộ cho ai');
     if(_payChanged) _chg.push('tài khoản nhận '+(_payAcctText(p)||'(chưa có)')+' → '+(_pa.no ? _payBankName(_pa.bank)+' · '+_pa.no : '(bỏ)'));
     if(note !== (p.note||'')) _chg.push('ghi chú');
-    { const _ap=document.getElementById('edit-adv-person'); const _ct2=document.getElementById('edit-costtype'); const _ctv=(_ct2&&!_ct2.disabled)?(_ct2.value||p.costType):p.costType; if(_ap && _ctv==='tamung'){ const v=(_ap.value||'').trim(); if(!v){ showToast('Vui lòng ghi NGƯỜI NHẬN TẠM ỨNG'); return; } if(v!==(p.advPerson||'')){ if(p.advUid){ showToast('🔒 Phiếu này ứng vào sổ thu chi của '+(p.advPerson||'người đã chọn')+' — muốn đổi người nhận thì xoá phiếu và lập lại'); return; } _chg.push('người nhận tạm ứng → '+v); p.advPerson = v; } const _po=((document.getElementById('edit-adv-position')||{}).value||'').trim(); if(_po!==(p.advPosition||'')){ p.advPosition=_po; _chg.push('chức vụ → '+_po); } saveAdvPerson(v, _po); } }   // v51/v53
+    { const _ap=document.getElementById('edit-adv-person'); const _ct2=document.getElementById('edit-costtype'); const _ctv=(_ct2&&!_ct2.disabled)?(_ct2.value||p.costType):p.costType; if(_ap && _ctv==='tamung'){ const v=(_ap.value||'').trim(); if(!v){ showToast('Vui lòng ghi NGƯỜI NHẬN TẠM ỨNG'); return; } if(v!==(p.advPerson||'')){ if(p.advUid){ showToast('🔒 Phiếu này ứng vào sổ thu chi của '+(p.advPerson||'người đã chọn')+' — muốn đổi người nhận thì xoá phiếu và lập lại'); return; } _chg.push('người nhận tạm ứng → '+v); p.advPerson = v; } if(!p.advUid && !_frozen && p.kind!=='kh' && currentUser && (p.createdByUid===currentUser.uid || currentRole==='dung')){ const _u6=_ktNameUid(p.advPerson||v, true); if(_u6 && _ktAdvAsk(p.advPerson||v, _u6)){ p.advUid=_u6; p.advPerson=String(ktDir[_u6]).slice(0,200); _chg.push('ứng vào sổ thu chi của '+p.advPerson); } } const _po=((document.getElementById('edit-adv-position')||{}).value||'').trim(); if(_po!==(p.advPosition||'')){ p.advPosition=_po; _chg.push('chức vụ → '+_po); } saveAdvPerson(v, _po); } }   // v51/v53
     if(_imgCan(p,'imgImages') && editingImages.length !== ((Array.isArray(p.imgImages)&&p.imgImages.length) ? p.imgImages.length : (p.imgB64?1:0))) _chg.push('ảnh đính kèm');
     p.person = person;
     p.site = site;
@@ -8202,6 +8202,7 @@ function submitProposal(){
     if(!desc){ showToast('Vui lòng nhập nội dung'); document.getElementById('inp-desc').focus(); return; }
     if(_isKT() && !_payeeVal('inp-forwho')){ showToast('Vui lòng ghi ĐỀ XUẤT HỘ CHO AI (cho chính mình thì ghi tên mình)'); try{ document.getElementById('inp-forwho').focus(); }catch(e){} return; }   // v155 (D 12/12): kế toán bắt buộc
     { const _tx=document.getElementById('inp-tax'), _ct0=(document.getElementById('inp-costtype')||{}).value; if(_tx && !_tx.value && _ct0!=='tamung'){ showToast('Vui lòng chọn Chi phí thuế (Có thuế VAT / Không có thuế / Không HL)'); _tx.focus(); return; } } // v40: D bắt buộc (v41: tạm ứng ghi thuế lúc hoàn ứng)
+    { const _ap0=document.getElementById('inp-adv-person'); if((document.getElementById('inp-costtype')||{}).value==='tamung' && _ap0 && !_ktAdvUid()){ const _u0=_ktNameUid(_ap0.value, true); if(_u0 && _ktAdvAsk(_ap0.value, _u0)) _ktSelAdv(_u0); } }   // v176: gõ tay trùng tên người có sổ
     const _advName = ((document.getElementById('inp-costtype')||{}).value==='tamung') ? ((document.getElementById('inp-adv-person')||{}).value||'').trim() : '';   // v51
     if((document.getElementById('inp-costtype')||{}).value==='tamung' && !_advName){ showToast('Vui lòng ghi NGƯỜI NHẬN TẠM ỨNG (ai sẽ cầm tiền)'); try{ document.getElementById('inp-adv-person').focus(); }catch(e){} return; }
     if(!amountRaw){ showToast('Vui lòng nhập số tiền'); document.getElementById('inp-amount').focus(); return; }
@@ -8276,7 +8277,7 @@ function submitProposal(){
     taxWrapToggle();
     { const _cc=document.getElementById('inp-contract'); if(_cc) _cc.value=''; }
     _ctStage = null; _ctStageHint();   // v75
-    { const _ap=document.getElementById('inp-adv-person'); if(_ap){ _ap.value=''; _ap.readOnly=false; _ap.style.background=''; } const _apo=document.getElementById('inp-adv-position'); if(_apo) _apo.value=''; const _ak=document.getElementById('inp-adv-kt'); if(_ak) _ak.value=''; }
+    { const _ap=document.getElementById('inp-adv-person'); if(_ap){ _ap.value=''; _ap.readOnly=false; _ap.style.background=''; } const _apo=document.getElementById('inp-adv-position'); if(_apo) _apo.value=''; const _ak=document.getElementById('inp-adv-kt'); if(_ak) _ak.value=''; _ktAdvNoAuto=false; }
     document.getElementById('inp-amount').value='';
     _partToggle(false);   // v150
     document.getElementById('inp-note').value='';
@@ -12085,8 +12086,21 @@ function _ktFillAdvList(){ const sel=document.getElementById('inp-adv-kt'); if(!
 function _ktAdvPick(quiet){ const sel=document.getElementById('inp-adv-kt'), ap=document.getElementById('inp-adv-person'), po=document.getElementById('inp-adv-position'); if(!sel||!ap) return;
   const u=sel.value;
   if(u && ktDir[u]){ ap.value=ktDir[u]; ap.readOnly=true; ap.style.background='#f1f5f9'; if(po && !po.value) po.value='CB CT'; }
-  else { if(ap.readOnly){ ap.readOnly=false; ap.style.background=''; if(!quiet){ ap.value=''; if(po && po.value==='CB CT') po.value=''; } } } }
+  else { if(!quiet) _ktAdvNoAuto=true; if(ap.readOnly){ ap.readOnly=false; ap.style.background=''; if(!quiet){ ap.value=''; if(po && po.value==='CB CT') po.value=''; } } } }
 function _ktAdvUid(){ const sel=document.getElementById('inp-adv-kt'); const u=sel?sel.value:''; return (u && ktDir && ktDir[u]) ? u : ''; }
+// v176 (D 18/12 đồng ý chặn lỗi): phiếu tạm ứng GÕ TÊN TAY đúng tên người có sổ thu chi thì app không gắn sổ → tiền lọt vào Sổ tạm ứng cá nhân
+// (2 phiếu 10/12 + 16/12 đã phải gắn bổ sung). _ktNameUid: mã người có sổ trùng tên, ĐÚNG 1 người mới trả; loose = so không dấu ("Tran Trung Quyet").
+function _ktNameUid(name, loose){
+  const f = loose ? (x=>_advKey(x)) : (x=>String(x||'').normalize('NFC').toLowerCase().replace(/\s+/g,' ').trim());
+  const k=f(name); if(!k || k==='x') return '';
+  const us=Object.keys(ktDir||{}).filter(u=>f(ktDir[u])===k); return us.length===1 ? us[0] : ''; }
+let _ktAdvNoAuto = false;   // người lập đã tự chọn lại dòng "không phải người có sổ" → không tự chọn sổ nữa (lúc gửi vẫn hỏi)
+function _ktSelAdv(u){ const sel=document.getElementById('inp-adv-kt'); if(!sel || !u || !(ktDir||{})[u]) return false;
+  sel.value=u; if(sel.value!==u){ _ktFillAdvList(); sel.value=u; } if(sel.value!==u) return false; _ktAdvPick(true); return true; }
+function _ktAdvAutoMatch(){ if(_ktAdvNoAuto) return; const sel=document.getElementById('inp-adv-kt'), ap=document.getElementById('inp-adv-person'); if(!sel || !ap || sel.value || ap.readOnly) return;
+  const u=_ktNameUid(ap.value, false); if(!u || !_ktSelAdv(u)) return;
+  const h=document.getElementById('inp-adv-kt-hint'); if(h) h.innerHTML='📒 <b>'+esc(ktDir[u])+'</b> có sổ thu chi — app đã tự chọn sổ của người này (tiền chuyển tự vào sổ). Không muốn vào sổ thì chọn lại dòng đầu ở ô trên.'; }
+function _ktAdvAsk(typed, u){ return confirm('“'+String(typed||'').trim()+'” trùng tên người có SỔ THU CHI: '+ktDir[u]+'.\n\nOK = ứng vào sổ thu chi của '+ktDir[u]+' (thủ quỹ chuyển xong tiền tự vào sổ, tính đã chi cho công trình).\nHuỷ = vẫn để Sổ tạm ứng cá nhân.'); }
 function _ktBookListen(uid){ if(_ktBookOn.has(uid)) return; _ktBookOn.add(uid);
   db.ref('pva379/kt/'+uid).on('value', s=>{ ktBooks[uid] = s.val() || {}; try{ const pg=document.getElementById('page-ktso'); if(pg && pg.style.display!=='none') renderKtSo(); }catch(e){}
     try{ const pc=document.getElementById('page-cash'); if(pc && pc.style.display!=='none' && typeof _cashTab!=='undefined' && _cashTab==='adv') renderAdvLedger(); }catch(e){} }, ()=>{ _ktBookOn.delete(uid); }); }   // v97: Sổ tạm ứng cũng vẽ lại
