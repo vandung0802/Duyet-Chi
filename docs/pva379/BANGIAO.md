@@ -55,6 +55,21 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v175 (18/12/2026) — biểu tượng tên người nhận tạm ứng: chọn sổ hay gõ tay
+
+D hỏi (kèm ảnh thẻ phiếu "Quyết ứng cho phí tiền ăn và cp công trường", khoanh 🏢 trước tên Trần Trung Quyết): "đổi cho mình cái biểu tượng khác nhau ở chỗ tự gõ tên vào hay lấy tên người có sẵn sổ".
+
+Bối cảnh: phiếu tạm ứng 10/12 của Quyết gõ tên tay (không chọn ô "người có sổ"), nên không có `advUid` → tiền không vào sổ thu chi của Quyết mà vào Sổ tạm ứng cá nhân. Trên thẻ hai kiểu trông y hệt (🏢 + tên), không ai nhận ra.
+
+- `_payeeAdvHtml(p)` (đặt trước `_makerChip`) thay chỗ `🏢 payee` trong thẻ phiếu (`renderCard`, dòng meta).
+  - Phiếu `costType 'tamung'` (không phải lương) có `advPerson`: có `advUid` → `📒 <tên>`; không có → `⌨️ <tên>`. Có `title` giải thích khi rê chuột.
+  - Ô `payee` trùng tên người nhận ứng (so bằng `_advKey`) hoặc trống → chỉ hiện ô 📒 / ⌨️. Khác tên → giữ `🏢 payee` và hiện thêm 📒 / ⌨️.
+  - Phiếu khác loại: giữ nguyên `🏢 payee`.
+- Không dùng ✍️ vì đã dành cho "✍️ TK lập" (v171).
+- Gợi ý dưới ô chọn người có sổ (`_ktFillAdvList`) thêm câu nói thẻ phiếu sẽ hiện 📒 / ⌨️.
+- Không đổi dữ liệu, không đổi luật, không đổi P.KH (phiếu P.KH tạm ứng luôn có `advUid` → 📒).
+- Thử: cú pháp 2 script OK; thử hàm với 7 trường hợp (chọn sổ, gõ tay, gõ tay không có ô người nhận, người nhận khác tên, không phải tạm ứng, tạm ứng không tên, tên có ký tự HTML → được `esc`).
+
 ## v174 (18/12/2026) — khoản vay thủ quỹ ghi phải chờ GĐ duyệt
 D 18/12: "các khoản nhập vay cá nhân đang ko để Hiền duyệt, nhập là tự nhảy luôn. Các khoản này cũng cần Hiền duyệt nhé".
 - **Ai phải chờ**: mọi khoản vay (`cashflow` type `loan`) do người KHÔNG phải CT / GĐ ghi — thực tế là thủ quỹ ghi vay cá nhân / nợ tồn đọng cũ ở tab Vay › Cá nhân (từ v121 thủ quỹ không còn nút bên Ngân hàng; nếu ghi được vay NH thì cũng chờ). GĐ (Hiền) / CT (Dũng) tự ghi thì có hiệu lực ngay như cũ. Vay NH do kế toán NH khai vẫn đi qua `bankReq` (v120), không đổi.
