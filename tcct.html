@@ -114,7 +114,7 @@ const firebaseConfig = {
   messagingSenderId: "366275914302",
   appId: "1:366275914302:web:c9d7aefd880fa0985c7f6f"
 };
-const APP_VERSION = '20261214-tc15';
+const APP_VERSION = '20261218-tc16';
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const $ = id => document.getElementById(id);
@@ -295,6 +295,13 @@ const fq = n => { n=parseFloat(n)||0; return Number.isInteger(n) ? String(n) : S
 const tArr = v => Array.isArray(v) ? v.filter(Boolean) : (v ? Object.values(v).filter(Boolean) : []);
 let tbAct = {};
 function tbSolo(x){ return x.grp==='vp' || x.loc==='__vpct' || x.loc==='__vphn' || x.loc==='__chothue'; }
+// tc16 = PVA-379 v173 (D 18/12 "cho tất cả cán bộ có sổ thu chi, kế toán đều xem và điều chuyển tất cả các thiết bị được nhưng sau đó KT phải xác nhận
+//   và sau cùng phải được GĐ duyệt thì lệnh mới hoàn thành"): ĐIỀU CHUYỂN = lệnh 3 bước — mình gửi → kế toán xác nhận (app PVA-379) → GĐ duyệt thì máy mới chuyển.
+//   Mọi máy (cả khối văn phòng, đang cho thuê = thu hồi). Việc khác (thanh lý / hỏng / mất, tình trạng, sửa chữa, thêm máy) giữ bấm hai bên như cũ.
+function mvKt(a){ return !!a && a.kind==='move' && !a.rej && a.side!=='kt' && !a.ktOk; }   /* chờ kế toán xác nhận */
+function mvGd(a){ return !!a && a.kind==='move' && !a.rej && (a.side==='kt' || !!a.ktOk); }   /* chờ GĐ duyệt */
+function mvStat(a){ return mvKt(a) ? '⏳ Chờ kế toán xác nhận, rồi GĐ duyệt' : (a.side==='kt' ? '📒 Kế toán lập' : '✅ KT '+(a.ktOk&&a.ktOk.byName||'')+' đã xác nhận')+' — ⏳ chờ GĐ duyệt'; }
+function ymdL(){ const d=new Date(srvNow()); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function actOf(id){ const k=Object.keys(tbAct||{}).find(k=>tbAct[k] && tbAct[k].tbId===id); return k ? Object.assign({id:k}, tbAct[k]) : null; }
 function actTxt(a, x){ x=x||{}; const u=x.unit||'';
   if(a.kind==='move') return '🚚 Điều chuyển: '+tArr(a.lines).map(l=>(l.qty?fq(l.qty)+' '+u+' → ':'→ ')+tbLoc(l.to)).join(' · ');
@@ -321,13 +328,13 @@ function tbCard(x){ const a=actOf(x.id), closed=x.status==='closed';
     <div style="display:flex;justify-content:space-between;gap:8px"><div style="min-width:0;font-weight:700;font-size:14px;word-break:break-word">${x.code?'<span style="color:var(--text-sub)">'+esc(x.code)+'</span> ':''}${esc(x.name||'')}</div><div style="white-space:nowrap;font-weight:800">${x.qty!=null&&x.qty!==''?esc(fq(x.qty))+' '+esc(x.unit||''):''}</div></div>
     <div style="font-size:12px;color:var(--text-sub);margin-top:2px">${closed?'⚫ '+esc((TB_END[(x.end||{}).type]||'Đã kết thúc')):TB_COND[condOf(x)]}${tbTab!=='loc'||closed?' · '+esc(tbLoc(x.loc,x)):''}${x.grp==='vp'?' · '+(x.vpCat==='xe'?'🚗 xe văn phòng':'💻 TB văn phòng'):''}${x.kind==='thue'?' · 📥 thuê của '+esc(x.from||'?'):''}${x.keeper?' · 👤 '+esc(x.keeper):''}</div>
     ${repLine(x)}
-    ${a?`<div style="font-size:12px;font-weight:800;margin-top:4px;color:${a.rej?'#64748b':a.ok2?'var(--green)':'var(--red)'}">${a.rej?'✖ bị từ chối':a.ok2?'✅ đủ 2 bên — đang cập nhật':a.side==='kt'?'🔴 Kế toán đã bấm — chờ bạn xác nhận':'🔴 Đã bấm — chờ kế toán'}</div>`:''}</div>`; }
+    ${a?`<div style="font-size:12px;font-weight:800;margin-top:4px;color:${a.rej?'#64748b':mvGd(a)?'#ea580c':a.ok2?'var(--green)':'var(--red)'}">${a.rej?'✖ bị từ chối':a.kind==='move'?(mvKt(a)?'🔴 Điều chuyển — chờ kế toán xác nhận':'🟠 Điều chuyển — chờ GĐ duyệt'):a.ok2?'✅ đủ 2 bên — đang cập nhật':a.side==='kt'?'🔴 Kế toán đã bấm — chờ bạn xác nhận':'🔴 Đã bấm — chờ kế toán'}</div>`:''}</div>`; }
 // v112 PVA-379 (D 03/12 "thiết bị có thay đổi hiện số trên app kế toán và kỹ thuật"): số đỏ trên tab Thiết bị = việc kế toán đã bấm chờ mình
 //   xác nhận + việc mình bấm bị từ chối (đề nghị điều chuyển cũ bị từ chối cũng tính) — xử lý / gỡ xong thì số giảm.
 // tc14 (D 03/12): số chờ chỉ đếm món CHƯA XEM — mở tab Thiết bị là số về 0, món mới phát sinh mới hiện lại (nhớ theo tài khoản trên máy này)
 function _tbSeenKey(){ return 'tc_seen_tb_'+((me&&me.uid)||''); }
 function tbBadge(){ const b=$('tb-badge'); if(!b) return; const uid=me&&me.uid; const K=[];
-  Object.keys(tbAct||{}).forEach(k=>{ const a=tbAct[k]; if(!a) return; if(isField && a.side==='kt' && !a.ok2 && !a.rej) K.push('act:'+k); else if(uid && a.by===uid && a.rej) K.push('act:'+k+':rej'); });
+  Object.keys(tbAct||{}).forEach(k=>{ const a=tbAct[k]; if(!a) return; if(isField && a.side==='kt' && !a.ok2 && !a.rej && a.kind!=='move') K.push('act:'+k); else if(uid && a.by===uid && a.rej) K.push('act:'+k+':rej'); });
   Object.keys(tbReq||{}).forEach(k=>{ const r=tbReq[k]; if(r && uid && r.by===uid && r.rej) K.push('req:'+k+':rej'); });
   let seen; try{ seen=new Set(JSON.parse(localStorage.getItem(_tbSeenKey())||'[]')); }catch(e){ seen=new Set(); }
   let n=0;
@@ -337,12 +344,12 @@ function tbBadge(){ const b=$('tb-badge'); if(!b) return; const uid=me&&me.uid; 
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible'){ try{ tbBadge(); }catch(e){} } });
 function renderTb(){
   if($('app').hidden || tab!=='tb') return;
-  const wait=Object.keys(tbAct||{}).map(k=>Object.assign({id:k}, tbAct[k])).filter(a=>a.side==='kt' && !a.ok2 && !a.rej).sort((a,b)=>(a.ts||0)-(b.ts||0));
+  const wait=Object.keys(tbAct||{}).map(k=>Object.assign({id:k}, tbAct[k])).filter(a=>a.side==='kt' && !a.ok2 && !a.rej && a.kind!=='move').sort((a,b)=>(a.ts||0)-(b.ts||0));
   const mine=Object.keys(tbAct||{}).map(k=>Object.assign({id:k}, tbAct[k])).filter(a=>me && a.side==='cb' && a.by===me.uid).sort((a,b)=>(b.ts||0)-(a.ts||0));
   const oldReq=Object.keys(tbReq||{}).map(k=>Object.assign({id:k}, tbReq[k])).filter(r=>me && r.by===me.uid);
   $('myreq').innerHTML = (wait.length && isField ? `<div class="card" style="border-left:4px solid var(--red)"><div class="cb"><b>🔴 Kế toán đã bấm — chờ anh / chị xác nhận (${wait.length})</b>${wait.map(a=>`<div onclick="openTb('${sid(a.tbId)}')" style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;font-size:13px;cursor:pointer"><b>${esc(a.name||'')}</b> — ${esc(actTxt(a,(tbItems||{})[a.tbId]))}<div style="font-size:12px;color:var(--text-sub)">📒 ${esc(a.byName||'')} · ${fmtT(a.ts)}</div></div>`).join('')}</div></div>` : '')
     + ((mine.length||oldReq.length) ? `<div class="card"><div class="cb"><b>📨 Việc tôi đã bấm</b>${mine.map(a=>`<div ${a.kind==='add'?'':`onclick="openTb('${sid(a.tbId)}')"`} style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;font-size:13px;cursor:pointer"><b>${esc(a.name||'')}</b> — ${esc(actTxt(a,(tbItems||{})[a.tbId]))}
-      <div style="font-size:12px;color:${a.rej?'var(--red)':'var(--text-sub)'}">${fmtT(a.ts)} · ${a.rej?'✖ Bị từ chối'+(a.rej.reason?': '+esc(a.rej.reason):'')+' ('+esc(a.rej.by||'')+')':'⏳ Chờ kế toán bấm'}</div>${a.kind==='add'?`<button class="btn sm sec" style="margin-top:4px" onclick="event.stopPropagation();actDel('${sid(a.id)}')">${a.rej?'Gỡ':'Huỷ'}</button>`:''}</div>`).join('')}${oldReq.map(r=>`<div style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;font-size:13px"><b>${esc(r.name||'')}</b> → ${esc(tbLoc(r.to))}<div style="font-size:12px;color:${r.rej?'var(--red)':'var(--text-sub)'}">${r.rej?'✖ Bị từ chối':'⏳ Chờ kế toán'}</div><button class="btn sm sec" style="margin-top:4px" onclick="delReq('${sid(r.id)}')">Gỡ</button></div>`).join('')}</div></div>` : '');
+      <div style="font-size:12px;color:${a.rej?'var(--red)':'var(--text-sub)'}">${fmtT(a.ts)} · ${a.rej?'✖ Bị từ chối'+(a.rej.reason?': '+esc(a.rej.reason):'')+' ('+esc(a.rej.by||'')+')':a.kind==='move'?esc(mvStat(a)):'⏳ Chờ kế toán bấm'}</div>${a.kind==='add'?`<button class="btn sm sec" style="margin-top:4px" onclick="event.stopPropagation();actDel('${sid(a.id)}')">${a.rej?'Gỡ':'Huỷ'}</button>`:''}</div>`).join('')}${oldReq.map(r=>`<div style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;font-size:13px"><b>${esc(r.name||'')}</b> → ${esc(tbLoc(r.to))}<div style="font-size:12px;color:${r.rej?'var(--red)':'var(--text-sub)'}">${r.rej?'✖ Bị từ chối':'⏳ Chờ kế toán'}</div><button class="btn sm sec" style="margin-top:4px" onclick="delReq('${sid(r.id)}')">Gỡ</button></div>`).join('')}</div></div>` : '');
   { const ab=$('tb-add'); if(ab) ab.hidden = !isField; }
   const all=tbAll(), base=all.filter(x=> tbTab==='chothue' ? x.loc==='__chothue' : tbTab==='thue' ? x.kind==='thue' : (x.loc!=='__chothue' || x.status==='closed'));
   $('tb-tabs').innerHTML=[['loc','🏗 Máy, TB Công Ty'],['chothue','📤 Đang cho thuê'],['thue','📥 Đi thuê']].map(([k,t])=>`<button class="chip${tbTab===k?' on':''}" onclick="setTbTab('${k}')">${t} <span style="opacity:.7">${all.filter(x=>x.status!=='closed' && (k==='chothue'?x.loc==='__chothue':k==='thue'?x.kind==='thue':x.loc!=='__chothue')).length}</span></button>`).join('');
@@ -368,15 +375,16 @@ function openTb(id){
   const mv=tArr(x.moves);
   let act='';
   if(a){ const mineA = me && a.by===me.uid;
-    act=`<div style="margin-top:10px;padding:10px;border-radius:10px;background:${a.rej?'#f1f5f9':'#fef2f2'};font-size:13px"><b>${esc(actTxt(a,x))}</b><div style="font-size:12px;color:var(--text-sub)">${a.side==='kt'?'📒 Kế toán':'👷 Kỹ thuật'} ${esc(a.byName||'')} · ${fmtT(a.ts)}${a.note?' · '+esc(a.note):''}</div>
+    act=`<div style="margin-top:10px;padding:10px;border-radius:10px;background:${a.rej?'#f1f5f9':'#fef2f2'};font-size:13px"><b>${esc(actTxt(a,x))}</b><div style="font-size:12px;color:var(--text-sub)">${a.side==='kt'?'📒 Kế toán':'👷'} ${esc(a.byName||'')} · ${fmtT(a.ts)}${a.note?' · '+esc(a.note):''}${a.ktOk?' · ✅ KT '+esc(a.ktOk.byName||'')+' xác nhận':''}</div>
       ${a.rej?`<div style="color:var(--red);margin-top:4px">✖ Bị từ chối${a.rej.reason?': '+esc(a.rej.reason):''} (${esc(a.rej.by||'')})</div>${mineA?`<button class="btn sm sec" style="margin-top:6px" onclick="actDel('${sid(a.id)}')">Gỡ</button>`:''}`
+      : a.kind==='move' ? `<div style="color:${mvKt(a)?'var(--red)':'#c2410c'};margin-top:4px">${esc(mvStat(a))}.</div>${mineA?`<button class="btn sm sec" style="margin-top:6px" onclick="actDel('${sid(a.id)}')">Huỷ lệnh</button>`:''}`
       : a.ok2 ? `<div style="color:var(--green);margin-top:4px">✅ ${esc(a.ok2.byName||'')} đã đồng ý — đang chờ máy kế toán cập nhật.</div>`
       : a.side==='kt' ? `<div class="row" style="margin-top:8px"><button class="btn" style="flex:1;background:var(--green)" onclick="actOk('${sid(a.id)}')">✅ Đồng ý</button><button class="btn sec" style="flex:1" onclick="actRej('${sid(a.id)}')">✖ Từ chối</button></div>`
       : `<div style="color:var(--red);margin-top:4px">⏳ Chờ kế toán bấm trong app PVA-379.</div>${mineA?`<button class="btn sm sec" style="margin-top:6px" onclick="actDel('${sid(a.id)}')">Huỷ</button>`:''}`}</div>`; }
-  else if(!closed && !solo && isField) act=`<div class="row" style="margin-top:12px"><button class="btn sm" onclick="openMove('${sid(id)}')">🚚 Điều chuyển</button>${x.kind!=='thue'?`<button class="btn sm" style="background:#b91c1c" onclick="openEnd('${sid(id)}')">⛔ Thanh lý / hỏng / mất</button>`:''}<button class="btn sm sec" onclick="openCond('${sid(id)}')">🔄 Tình trạng</button><button class="btn sm sec" style="color:#be123c" onclick="openRepair('${sid(id)}')">🔧 Báo sửa chữa</button></div>
-      <div style="font-size:11.5px;color:var(--text-sub);margin-top:6px">Anh / chị bấm thì nút chuyển đỏ, kế toán bấm đồng ý mới thực hiện.</div>`;
+  else if(!closed) act=`<div class="row" style="margin-top:12px"><button class="btn sm" onclick="openMove('${sid(id)}')">${x.loc==='__chothue'?'🚚 Thu hồi':'🚚 Điều chuyển'}</button>${!solo && isField ? (x.kind!=='thue'?`<button class="btn sm" style="background:#b91c1c" onclick="openEnd('${sid(id)}')">⛔ Thanh lý / hỏng / mất</button>`:'')+`<button class="btn sm sec" onclick="openCond('${sid(id)}')">🔄 Tình trạng</button><button class="btn sm sec" style="color:#be123c" onclick="openRepair('${sid(id)}')">🔧 Báo sửa chữa</button>` : ''}</div>
+      <div style="font-size:11.5px;color:var(--text-sub);margin-top:6px">Điều chuyển: kế toán xác nhận → GĐ duyệt thì máy mới chuyển.${!solo && isField ? ' Việc khác: kế toán bấm đồng ý mới thực hiện.' : ''}</div>`;   // tc16
   if(TB_DEL_OPEN && isField && !closed) act+=`<div style="margin-top:10px;text-align:right"><button class="btn sm red" onclick="delTb('${sid(id)}')">🗑 Xoá (nhập sai)</button></div>`;   // v7 TẠM
-  if(solo && !closed && !a) act+='<div style="font-size:12px;color:var(--text-sub);margin-top:10px">'+(x.loc==='__chothue'?'Máy đang cho thuê — kế toán xử lý.':'Máy, TB khối văn phòng — kế toán xử lý.')+'</div>';
+  if(solo && !closed && !a && isField) act+='<div style="font-size:12px;color:var(--text-sub);margin-top:10px">'+(x.loc==='__chothue'?'Máy đang cho thuê':'Máy, TB khối văn phòng')+' — việc khác kế toán xử lý.</div>';
   openModal(X(esc(x.name||'Máy, thiết bị'))+`<div style="margin-top:8px">
     ${row('Mã / biển số', esc(x.code||''))}${row('Số lượng', x.qty!=null&&x.qty!==''?esc(fq(x.qty))+' '+esc(x.unit||''):'')}${row('Đang ở', esc(tbLoc(x.loc,x)))}${row('Tình trạng', closed?'⚫ Đã kết thúc':(TB_COND[x.cond]||TB_COND.run))}
     ${repLine(x)}
@@ -388,17 +396,21 @@ function openTb(id){
 const locOpts = (cur) => [['__kho',TB_SPECIAL.__kho]].concat(sites.map(n=>[n,'🏗 '+n])).concat([['__vpct',TB_SPECIAL.__vpct],['__vphn',TB_SPECIAL.__vphn]]).filter(([v])=>v!==cur).map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');
 function lineRow(x, q){ const hasQ=x.qty!=null&&x.qty!==''; return `<div class="mline row" style="flex-wrap:nowrap;margin-bottom:6px"><select class="m-to" style="flex:2"><option value="">— nơi đến —</option>${locOpts(x.loc)}</select>${hasQ?`<input class="m-q" type="number" inputmode="decimal" min="0" step="any" value="${esc(q==null?'':q)}" placeholder="SL" style="flex:1">`:''}<button class="btn sm sec" onclick="this.parentNode.remove()">✕</button></div>`; }
 function openMove(id){ const x=(tbItems||{})[id]; if(!x) return; const hasQ=x.qty!=null&&x.qty!=='';
-  openModal(X('🚚 Điều chuyển')+`<div style="font-size:13px;margin-top:6px"><b>${esc(x.name||'')}</b> · đang ở ${esc(tbLoc(x.loc,x))}${hasQ?' · có '+esc(fq(x.qty))+' '+esc(x.unit||''):''}</div>
+  openModal(X(x.loc==='__chothue'?'🚚 Thu hồi':'🚚 Điều chuyển')+`<div style="font-size:13px;margin-top:6px"><b>${esc(x.name||'')}</b> · đang ở ${esc(tbLoc(x.loc,x))}${hasQ?' · có '+esc(fq(x.qty))+' '+esc(x.unit||''):''}</div>
     <label>Chuyển đến${hasQ?' — số lượng từng nơi ('+esc(x.unit||'')+')':''}</label><div id="m-lines">${lineRow(x, hasQ?x.qty:'')}</div>
     ${hasQ?`<button class="btn sm sec" onclick="document.getElementById('m-lines').insertAdjacentHTML('beforeend', lineRow(tbItems['${sid(id)}'],''))">➕ Thêm nơi đến</button><div style="font-size:12px;color:var(--text-sub);margin-top:4px">VD có 5 cây: 3 cây sang công trình khác + 2 cây về Kho.</div>`:''}
+    <label>Ngày chuyển</label><input id="m-date" type="date" value="${ymdL()}">
+    <label>Người phụ trách ở nơi mới</label><input id="m-keeper" value="${esc(x.keeper||'')}">
     <label>Ghi chú</label><input id="m-note" placeholder="VD: xong trụ T2, chuyển sang đổ dầm">
-    <button class="btn" id="m-save" style="width:100%;margin-top:12px" onclick="saveMove('${sid(id)}')">📨 Gửi — chờ kế toán đồng ý</button>`); }
+    <button class="btn" id="m-save" style="width:100%;margin-top:12px" onclick="saveMove('${sid(id)}')">📨 Gửi — chờ kế toán xác nhận, GĐ duyệt</button>
+    <div style="font-size:12px;color:var(--text-sub);margin-top:6px">Kế toán xác nhận trong app PVA-379, sau đó GĐ duyệt thì máy mới chuyển.</div>`); }
 async function saveMove(id){ const x=(tbItems||{})[id]; if(!x || _busy) return; const hasQ=x.qty!=null&&x.qty!=='', all=hasQ?+x.qty:1, M={};
   for(const r of document.querySelectorAll('#m-lines .mline')){ const to=r.querySelector('.m-to').value; if(!to){ toast('⚠️ Chọn nơi đến'); return; } const q=hasQ?parseFloat(String((r.querySelector('.m-q')||{}).value||'').replace(',','.')):all; if(!(q>0)){ toast('⚠️ Nhập số lượng'); return; } M[to]=(M[to]||0)+q; }
   let lines=Object.keys(M).map(to=>({to, qty:Math.round(M[to]*1000)/1000})); if(!lines.length){ toast('⚠️ Thêm nơi đến'); return; }
   if(!hasQ){ if(lines.length>1){ toast('⚠️ Máy không có số lượng — chỉ một nơi đến'); return; } lines=[{to:lines[0].to}]; }
   else if(lines.reduce((s,l)=>s+l.qty,0) > all+1e-9){ toast('⚠️ Tổng nhiều hơn số đang có ('+fq(all)+')'); return; }
-  const n=$('m-note').value.trim(); await actCreate(x, id, 'move', Object.assign({lines}, n?{note:n.slice(0,500)}:{})); }
+  const n=$('m-note').value.trim(), dt=String(($('m-date')||{}).value||'').slice(0,10), kp=String(($('m-keeper')||{}).value||'').trim();
+  await actCreate(x, id, 'move', Object.assign({lines}, n?{note:n.slice(0,500)}:{}, /^\d{4}-\d{2}-\d{2}$/.test(dt)?{date:dt}:{}, (kp && kp!==(x.keeper||''))?{keeper:kp.slice(0,200)}:{})); }
 function openEnd(id){ const x=(tbItems||{})[id]; if(!x) return; const hasQ=x.qty!=null&&x.qty!=='';
   openModal(X('⛔ Thanh lý / hỏng / mất')+`<div style="font-size:13px;margin-top:6px"><b>${esc(x.name||'')}</b> · ${esc(tbLoc(x.loc,x))}${hasQ?' · có '+esc(fq(x.qty))+' '+esc(x.unit||''):''}</div>
     <label>Lý do</label><select id="e-type" onchange="$('e-respw').hidden=this.value!=='mat'"><option value="thanhly">💰 Thanh lý</option><option value="hong">🛠 Hỏng — bỏ</option><option value="mat">❓ Mất</option></select>
@@ -450,7 +462,7 @@ async function delTb(id){ const x=(tbItems||{})[id]; if(!x || !isField || _busy)
   _busy=true; try{ await db.ref().update(up); closeModal(); toast('🗑 Đã xoá'); }catch(e){ toast('❌ Không xoá được: '+(e.code||e.message||'')); } _busy=false; }
 async function actCreate(x, id, kind, body){ if(_busy) return; if(actOf(id)){ toast('⚠️ Máy đang có việc chờ xử lý'); return; }
   const a=Object.assign({tbId:id, name:String(x.name||'').slice(0,300), kind, side:'cb', by:me.uid, byName:String(myName).slice(0,200), ts:srvNow()}, body);
-  _busy=true; try{ await db.ref('pva379/tb/act').push(a); closeModal(); toast('📨 Đã gửi — chờ kế toán bấm đồng ý'); }catch(e){ toast('❌ Không gửi được: '+(e.code||e.message||'')); } _busy=false; }
+  _busy=true; try{ await db.ref('pva379/tb/act').push(a); closeModal(); toast(kind==='move'?'📨 Đã gửi lệnh — chờ kế toán xác nhận, rồi GĐ duyệt':'📨 Đã gửi — chờ kế toán bấm đồng ý'); }catch(e){ toast('❌ Không gửi được: '+(e.code||e.message||'')); } _busy=false; }
 async function actOk(id){ const a=tbAct[id]; if(!a || _busy) return; if(!confirm('Đồng ý: '+actTxt(a,(tbItems||{})[a.tbId])+'?')) return;
   _busy=true; try{ await db.ref('pva379/tb/act/'+id+'/ok2').set({by:me.uid, byName:String(myName).slice(0,200), ts:srvNow()}); closeModal(); toast('✅ Đã đồng ý — máy kế toán sẽ tự cập nhật'); }catch(e){ toast('❌ '+(e.code||e.message||'')); } _busy=false; }
 async function actRej(id){ const why=prompt('Lý do từ chối:'); if(why===null) return;
