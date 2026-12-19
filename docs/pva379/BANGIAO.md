@@ -55,6 +55,16 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v177 (19/12/2026) — thông báo khi từ chối phiếu
+
+D hỏi ai nhận thông báo phiếu; rà mã thấy từ chối phiếu không gửi thông báo cho ai. D: "Thêm báo từ chối".
+
+- `rejectBy`: sau khi lưu, gửi "✕ CT từ chối phiếu" / "✕ GĐ từ chối phiếu", nội dung = mô tả — số tiền · Lý do (nếu có, gộp khoảng trắng, tối đa 150 ký tự). Người nhận: kênh `dung`, `hien`, `thuquy` (tự bỏ kênh người bấm) + người lập theo tên (`_ownerNames`: `person`, phiếu lương lấy `createdBy`).
+- `undoRejectBy`: gửi "↩ … bỏ từ chối phiếu — phiếu được xử lý lại", cùng người nhận.
+- Áp dụng phiếu chi, P.KH, Lương và NC (cùng hàm). Bấm Huỷ ở hộp lý do thì không gửi.
+- Không đổi dữ liệu, không đổi luật. Kiểm: chạy riêng 2 hàm với dữ liệu giả, 11/11 đúng.
+- Còn hở (chưa sửa): hàm máy chủ `push379.js` tìm tên người nhận trong hồ sơ `duyetchi/userRoles` trước, không có mới đến `pva379/userRoles` — ai đổi tên trong PVA-379 mà hồ sơ Duyệt Chi cũ còn tên cũ có thể không nhận thông báo theo tên.
+
 ## v176 (18/12/2026) — chặn lỗi gõ tay tên người có sổ thu chi trên phiếu tạm ứng
 
 D đồng ý đề xuất: "tên gõ tay trùng đúng tên một người có sổ thì app tự chọn sổ người đó, hoặc hỏi lại trước khi gửi". Nguyên nhân 2 phiếu lọt (mục sửa dữ liệu bên dưới): người đề xuất hộ chọn tên từ gợi ý của ô gõ tay (danh sách tên đã dùng) thay vì ô "người có sổ".
