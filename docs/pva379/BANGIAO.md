@@ -55,6 +55,17 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v178 (19/12/2026) — chặn trình duyệt tự điền chữ vào ô tìm kiếm
+
+D gửi ảnh máy tính (app cài từ Chrome, v177): trang Đề xuất "Chưa có đề xuất nào" dù ô Tất cả = 362 phiếu; ô tìm kiếm nền xanh nhạt chứa "cái này làm rồi, trả 1 phần rồi sao làm lại"; cửa sổ app có biểu tượng 🔑 của trình quản lý mật khẩu. D: "hay bị lỗi dừng ở đây. không load được".
+
+- Nguyên nhân: không phải lỗi tải. Chrome tự điền một "tên đăng nhập" đã lưu (chữ trên) vào ô tìm kiếm dù có `autocomplete="off"` → `renderProposals` lọc theo chữ đó → rỗng. v100 chỉ xoá khi chữ trùng email đăng nhập nên không bắt được.
+- Sửa: mọi ô `input` có placeholder bắt đầu "🔍" (13 ô) chỉ giữ chữ người dùng thật sự nhập — `_typed` bật khi keydown / paste / drop / cut / compositionstart, hoặc InputEvent loại gõ (insertText, insertComposition…, delete…, insertFromPaste…); chữ trùng một mục datalist hoặc trùng `defaultValue` (ô do app vẽ lại kèm chữ cũ) cũng giữ. Còn lại là chữ trình duyệt điền → xoá, gọi lại `oninput` của ô để vẽ lại. Chạy ở: đầu `renderProposals`, bộ nghe `input` (bắt trước hàm của ô), và `_srchSweep` sau mỗi lần bấm (Chrome chỉ lộ chữ tự điền sau thao tác đầu tiên của người dùng).
+- Tìm không ra phiếu: hiện "Không có phiếu nào khớp ô tìm kiếm “…”" + nút "✕ Xoá tìm kiếm" (`_srchClear`).
+- `tb-q`, `apv-q` thêm `autocomplete="off"` (bỏ gợi ý lịch sử của trình duyệt — chọn mục lịch sử không qua bàn phím sẽ bị coi là tự điền). `salNameStatsJump` đặt chữ vào `sal-sn-search` thì đánh dấu `_typed`.
+- Kiểm trên Chromium thật: đoạn chặn 13/13 (tự điền có / không sự kiện, gõ tay, dán, bộ gõ, datalist, chữ vẽ sẵn, ô không phải tìm kiếm không bị đụng); danh sách phiếu 8/8 (tự điền rồi vẽ lại vẫn đủ phiếu, chữ tìm hiện an toàn, nút xoá tìm kiếm).
+- Gốc ở máy D: trong trình quản lý mật khẩu của Chrome có một mục cho trang này với tên đăng nhập là câu trên — xoá mục đó thì Chrome thôi điền. Chưa xác minh trên máy D.
+
 ## v177 (19/12/2026) — thông báo khi từ chối phiếu
 
 D hỏi ai nhận thông báo phiếu; rà mã thấy từ chối phiếu không gửi thông báo cho ai. D: "Thêm báo từ chối".

@@ -1037,7 +1037,7 @@ code{background:var(--gray-light);padding:2px 5px;border-radius:4px;font-size:10
       <button class="report-subtab" data-tab="thue" onclick="setTbTab('thue',this)">📥 Máy, TB đi thuê</button>
     </div>
     <div class="card-body" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-      <input id="tb-q" class="form-input" placeholder="🔍 Gõ công trình (vd 14e), kho, tên máy, mã, người…" oninput="renderTb()" style="flex:1 1 160px;margin:0;font-size:13px">
+      <input id="tb-q" class="form-input" autocomplete="off" placeholder="🔍 Gõ công trình (vd 14e), kho, tên máy, mã, người…" oninput="renderTb()" style="flex:1 1 160px;margin:0;font-size:13px">
       <select id="tb-person" class="form-input form-select" onchange="renderTb()" style="flex:1 1 160px;width:auto;margin:0;font-size:13px"><option value="">👤 Mọi người phụ trách / chịu trách nhiệm</option></select>
       <span id="tb-cond-chips" style="flex:1 1 160px;display:flex"></span>   <!-- v91: tình trạng gom vào 1 ô chọn -->
       <input type="hidden" id="tb-filter" value="all">
@@ -2222,7 +2222,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261219-v177';
+const APP_VERSION = '20261219-v178';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -2251,6 +2251,26 @@ function renderErrLog(){
     +'<button type="button" onclick="_errLog=[];try{localStorage.removeItem(\'pv_errlog\')}catch(e){};renderErrLog()" style="margin-top:8px;padding:7px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer">🧹 Xoá danh sách lỗi</button>';
   el.innerHTML=h;
 }
+// v178 (D 19/12 "hay bị lỗi dừng ở đây, không load được"): Chrome / Edge trên máy tính (trình quản lý mật khẩu) TỰ ĐIỀN chữ vào ô tìm kiếm 🔍
+// → danh sách lọc theo chữ đó ra rỗng "Chưa có đề xuất nào" (ô tìm có nền xanh nhạt). Ô 🔍 chỉ giữ chữ do người GÕ / dán / mã app đặt (_typed);
+// chữ trình duyệt tự điền thì xoá rồi vẽ lại. Chỉ áp ô có placeholder bắt đầu bằng 🔍; mã đặt chữ vào ô 🔍 phải đặt el._typed=true.
+var _srchToastDone=false;
+function _isSrch(el){ return !!(el && el.tagName==='INPUT' && String(el.placeholder||'').indexOf('🔍')===0); }
+function _srchClean(el){
+  if(!_isSrch(el)) return false;
+  if(!el.value){ el._typed=false; return false; }
+  if(el._typed) return false;
+  if(el.defaultValue && el.value===el.defaultValue){ el._typed=true; return false; }   // app vẽ lại ô kèm chữ cũ (value="…", vd ô tìm tài khoản)
+  try{ var v=el.value; if(el.list && Array.prototype.some.call(el.list.options||[], function(o){ return o.value===v; })){ el._typed=true; return false; } }catch(e){}   // chọn từ danh sách gợi ý (datalist) = hợp lệ
+  el.value=''; el._typed=false;
+  if(!_srchToastDone){ _srchToastDone=true; setTimeout(function(){ try{ showToast('🧹 Trình duyệt tự điền chữ vào ô tìm kiếm — app đã xoá'); }catch(e){} }, 300); }
+  return true;
+}
+function _srchSweep(){ try{ document.querySelectorAll('input[placeholder^="🔍"]').forEach(function(el){ if(_srchClean(el) && typeof el.oninput==='function'){ try{ el.oninput(); }catch(e){} } }); }catch(e){} }
+['keydown','paste','drop','cut','compositionstart'].forEach(function(t){ document.addEventListener(t, function(e){ if(_isSrch(e.target)) e.target._typed=true; }, true); });
+document.addEventListener('input', function(e){ var el=e.target; if(!_isSrch(el)) return; if(typeof InputEvent!=='undefined' && e instanceof InputEvent && /^(insertText|insertComposition|insertFrom(Paste|Drop|Dictation|Yank)|delete|history|insertLineBreak)/.test(e.inputType||'')) el._typed=true; _srchClean(el); }, true);
+document.addEventListener('click', function(){ setTimeout(_srchSweep, 0); }, true);
+function _srchClear(id){ var el=document.getElementById(id); if(!el) return; el.value=''; el._typed=false; if(typeof el.oninput==='function'){ try{ el.oninput(); }catch(e){} } }
 // Nhãn ngắn hiện trên tiêu đề = phần "vNN" của APP_VERSION (để nhìn là biết máy đang chạy bản nào)
 const VER_LABEL = (APP_VERSION.split('-').pop() || APP_VERSION);
 (function(){ var s=document.getElementById('ver-label'); if(s) s.textContent = VER_LABEL; document.title = 'PVA-379 ' + VER_LABEL; })();
@@ -5000,6 +5020,7 @@ function renderProposals(){
   if(_si && _si.value && currentUser && _si.value.trim().toLowerCase() === (currentUser.email||'').toLowerCase()){
     _si.value = '';
   }
+  _srchClean(_si);   // v178
   const q = (_si?.value||'').trim().toLowerCase();
   let items = proposals.filter(p=>matchFilter(p,filter));
   if(filter==='norecv' && _norecvMine) items = items.filter(_recvMineStrict);   // v164
@@ -5007,7 +5028,9 @@ function renderProposals(){
   // Phiếu vừa được giục duyệt (lastRemindAt mới) nổi lên đầu cho mọi người thấy
   items.sort((a,b)=> Math.max(b.ts||0, b.lastRemindAt||0) - Math.max(a.ts||0, a.lastRemindAt||0));
   if(!items.length){
-    list.innerHTML='<div style="text-align:center;padding:40px 20px;color:var(--text-sub);font-size:13px">Chưa có đề xuất nào<br><small>Nhấn ➕ để thêm mới</small></div>';
+    list.innerHTML = q
+      ? '<div style="text-align:center;padding:32px 20px;color:var(--text-sub);font-size:13px">Không có phiếu nào khớp ô tìm kiếm<br><b style="color:var(--text)">“'+esc((_si.value||'').trim().slice(0,80))+'”</b><br><button type="button" onclick="_srchClear(\'search-input\')" style="margin-top:12px;background:var(--blue);color:#fff;border:none;border-radius:10px;padding:9px 18px;font-weight:700;font-size:13.5px;cursor:pointer">✕ Xoá tìm kiếm</button></div>'
+      : '<div style="text-align:center;padding:40px 20px;color:var(--text-sub);font-size:13px">Chưa có đề xuất nào<br><small>Nhấn ➕ để thêm mới</small></div>';   // v178
     return;
   }
   const hidden = items.length - _renderLimit;
@@ -9415,7 +9438,7 @@ async function renderApproveList(){
         <span>${open?'▾':'▸'} ${lb}</span><span style="font-size:11.5px;font-weight:600;color:var(--text-sub)">${list.length} người</span></div>
       ${open?`<div style="padding:0 12px 4px">${list.map(row).join('')}</div>`:''}</div>`; }).join('');
   el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
-      <input id="apv-q" class="form-input" style="margin:0;flex:1;min-width:180px;padding:7px 10px;font-size:13px" placeholder="🔍 Gõ tên hoặc email…" value="${esc(window._apvQ||'')}" oninput="_apvSearch(this.value)">
+      <input id="apv-q" autocomplete="off" class="form-input" style="margin:0;flex:1;min-width:180px;padding:7px 10px;font-size:13px" placeholder="🔍 Gõ tên hoặc email…" value="${esc(window._apvQ||'')}" oninput="_apvSearch(this.value)">
       <span style="font-size:11px;color:var(--text-sub)">Tổng: <b>${uids.length}</b> tài khoản${q?' · khớp '+shown.length:''}</span></div>`
     + (body || '<div style="font-size:12px;color:var(--text-sub);padding:8px 0">Không có tài khoản khớp.</div>');
 }
@@ -15572,7 +15595,7 @@ function _empAdvancedMap(year){
 }
 // Bấm "xem lịch sử" ở thẻ nhân viên → sang tab TK theo tên, điền sẵn tên + bung bảng theo tháng
 function salNameStatsJump(name){
-  const s=document.getElementById('sal-sn-search'); if(s) s.value=name||'';
+  const s=document.getElementById('sal-sn-search'); if(s){ s.value=name||''; s._typed=true; }   // v178
   _snExpandName=_normName(name||'');
   setLuongTab('statsName', document.querySelector('#page-luong .report-subtab[data-tab="statsName"]'));
 }
