@@ -55,6 +55,15 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v179 (21/12/2026) — chia nhỏ phiếu lập từ Thiết bị
+
+D hỏi: "các phiếu được đề xuất từ phần thiết bị sang ko có phần chia nhỏ như các phiếu đề xuất?". Rà mã: đúng — ô "✂️ Xin trước một phần" (v150) chỉ có ở form Đề xuất. Phiếu mua máy, TB lập bằng form riêng (`saveTbBuyReq`); phiếu cọc / tiền thuê kỳ máy đi thuê do app tự lập (`_tbProposal`) — cả hai không có chỗ chia. Phiếu sửa chữa máy mở form Đề xuất nên đã có.
+
+- Form "🛒 Đề xuất mua mới": thêm nút ✂️ dưới TỔNG PHIẾU → ô "Lần 1 xin trước" (`tbq-part-wrap` / `tbq-part1`, gợi ý `tbq-part-hint` cập nhật cùng `_tbqSum`). Lưu: lần 1 phải nhỏ hơn tổng; có lần 1 thì ghi `parts:[{amt, ts, by, byName}]`, `amount` vẫn = tổng (dự kiến); hộp xác nhận và thông báo ghi "lần 1 xin … / dự kiến …". Để trống / bấm lại nút = xin cả như cũ.
+- Thẻ phiếu: nút "✂️ Chia nhỏ" (`partSplit`) khi `_splitCan(p)`: `status pending`, chưa có `parts`, chưa CT / GĐ duyệt số nào, chưa chuyển đồng nào, số tiền > 1 và `_partCan(p)` (người lập đúng `createdByUid` hoặc CT / GĐ; trừ phiếu lương, P.KH, đã từ chối / chốt số). Hàng nút của kế toán / người lập có nút thẳng; CT / GĐ / thủ quỹ thấy trong ⋯. Bấm → hỏi lần 1 (nhận phép cộng, `amtVal`) → ghi `parts[0]`, nhật ký sửa, báo CT + GĐ. Sau đó đi đúng đường v150 (➕ Xin thêm, Không duyệt phần còn lại…).
+- Không đổi luật: `parts/$i` mới đã cho người lập hoặc CT / GĐ với `by` = mình, `amt > 0`.
+- Kiểm: khung vm 22/22 (ai thấy nút, đã duyệt / đã chuyển / đã chia / lương / P.KH / người ngoài không chia, lần 1 ≥ tổng / số sai / Huỷ không đổi gì, phép cộng); form mua máy trên Chromium 16/16 (ẩn mặc định, bấm hiện, chấm nghìn, gợi ý còn lại, tổng giảm dưới lần 1 báo đỏ + chặn lưu, lưu ra `parts[0]`, bỏ chia / để trống = xin cả).
+
 ## v178 (19/12/2026) — chặn trình duyệt tự điền chữ vào ô tìm kiếm
 
 D gửi ảnh máy tính (app cài từ Chrome, v177): trang Đề xuất "Chưa có đề xuất nào" dù ô Tất cả = 362 phiếu; ô tìm kiếm nền xanh nhạt chứa "cái này làm rồi, trả 1 phần rồi sao làm lại"; cửa sổ app có biểu tượng 🔑 của trình quản lý mật khẩu. D: "hay bị lỗi dừng ở đây. không load được".

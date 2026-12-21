@@ -2222,7 +2222,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261219-v178';
+const APP_VERSION = '20261221-v179';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -5358,6 +5358,7 @@ function renderApproveRow(p){
     parts.push(`<button class="approve-box ab-act-btn" onclick="openChatWithRef('${sid(p.id)}')" title="Gửi phiếu vào Chat nhóm">💬 Chat</button>`);
     if(_payDueCan(p)) parts.push(`<button class="approve-box ab-act-btn" style="color:#c2410c;border-color:#fed7aa;background:#fff7ed" onclick="openPayDueModal('${sid(p.id)}')" title="Hẹn ngày chuyển nốt phần còn lại">⏰ Hẹn</button>`);   // v99
     if(_partCan(p)) parts.push(`<button class="approve-box ab-act-btn" style="color:#c2410c;border-color:#fdba74;background:#fff7ed;font-weight:800" onclick="partAdd('${sid(p.id)}')" title="Xin duyệt thêm một lần nữa (chia nhiều lần)">➕ Xin thêm</button>`);   // v150
+    if(_splitCan(p)) parts.push(`<button class="approve-box ab-act-btn" style="color:#c2410c;border-color:#fdba74;background:#fff7ed;font-weight:800" onclick="partSplit('${sid(p.id)}')" title="Giữ tổng dự kiến, xin trước một phần (chia nhiều lần)">✂️ Chia nhỏ</button>`);   // v179
     if(_balMine(p)) parts.push(`<button class="approve-box ab-act-btn" style="color:#6d28d9;border-color:#c4b5fd;background:#f5f3ff;font-weight:800" onclick="openSettle('${sid(p.id)}')" title="Cân / đo xong số tăng giảm: đề xuất phần còn lại cộng / trừ số chênh, GĐ duyệt một lần">⚖️ Cân đối</button>`);   // v172
     const _rm2=renderBtnRemind(p); if(_rm2) parts.push(_rm2);
     if(_recvCanMark(p) || _recvCanUnmark(p)) parts.push(`<button class="approve-box ab-menu-btn" onclick="openCardMenu('${sid(p.id)}')" title="Thêm thao tác">⋯</button>`);   // v150: ẩn "Đã lấy hàng" trong ⋯
@@ -5387,6 +5388,7 @@ function openCardMenu(id){
   if(currentRole==='dung' && p.kind!=='kh') items.push(mk('🔍', p.review ? 'Rà soát lại (KT đã rà)' : 'Rà soát thuế / hợp đồng / hóa đơn', `openReviewModal('${sid(id)}')`));   // v41
   if(_payDueCan(p)) items.push(mk('⏰', p.payDue ? 'Đổi / bỏ hẹn chuyển nốt' : 'Hẹn chuyển nốt phần còn lại', `openPayDueModal('${sid(id)}')`));   // v99
   if(_partCan(p) && (currentRole==='dung' || currentRole==='hien')) items.push(mk('➕','Xin thêm (thêm một lần duyệt)',`partAdd('${sid(id)}')`));   // v150
+  if(_splitCan(p) && (currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy')) items.push(mk('✂️','Chia nhỏ (giữ tổng dự kiến, xin trước một phần)',`partSplit('${sid(id)}')`));   // v179
   if(_balMine(p) && (currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy')) items.push(mk('⚖️','Cân đối (còn lại cộng / trừ số chênh)',`openSettle('${sid(id)}')`));   // v172
   if(_recvCanMark(p)) items.push(mk('📦','Đã lấy hàng — treo công nợ ('+fmtVND(_recvBase(p)-getTotalTransferred(p))+')',`recvMark('${sid(id)}')`));   // v150
   if(_recvCanUnmark(p)) items.push(mk('↩','Bỏ "đã lấy hàng" (gỡ công nợ treo)',`recvUnmark('${sid(id)}')`,true));
@@ -5794,6 +5796,26 @@ function partAdd(id){
   save(); _cardCache.delete(id); renderAll();
   showToast('➕ Đã xin thêm '+fmtVND(v)+' — đã báo CT và GĐ');
   sendPushNotif('➕ Xin duyệt thêm '+fmtVND(v), `${p.desc||''} — ${nm}${reason?': '+reason:''}`, ['dung','hien'], _ownerNames(p));
+}
+// v179 (D 21/12 "các phiếu được đề xuất từ phần thiết bị sang không có phần chia nhỏ như các phiếu đề xuất"): phiếu tự lập (cọc / tiền thuê kỳ máy đi thuê…)
+//   không qua form có ô ✂️ → nút ✂️ Chia nhỏ trên thẻ: phiếu CHƯA ai duyệt, chưa chuyển, chưa chia → giữ tổng dự kiến (p.amount), ghi lần 1 xin trước = parts[0] (như form v150).
+function _splitCan(p){ return !!p && p.status==='pending' && !_partsOn(p) && !(approvedAmtOf(p,'D')>0) && !(approvedAmtOf(p,'H')>0) && !(getTotalTransferred(p)>0) && (parseFloat(p.amount)||0)>1 && _partCan(p); }
+function partSplit(id){
+  if(_chuaTaiXong()) return;
+  const p=proposals.find(x=>x.id===id);
+  if(!_splitCan(p)){ showToast('🔒 Chỉ chia nhỏ được phiếu chưa ai duyệt, chưa chuyển tiền, chưa chia lần nào'); return; }
+  const am=parseFloat(p.amount)||0;
+  const r=prompt(`✂️ Chia nhỏ — "${p.desc||''}"\nTổng dự kiến ${fmtVND(am)} (giữ nguyên).\nLần 1 xin trước (đồng):`, '');
+  if(r===null) return;
+  const v=Math.round(amtVal(r));
+  if(!(v>0)){ showToast('⚠️ Số tiền không hợp lệ'); return; }
+  if(v>=am-0.5){ showToast('⚠️ Lần 1 phải nhỏ hơn tổng dự kiến '+fmtVND(am)); return; }
+  const now=Date.now(), uid=(currentUser&&currentUser.uid)||'', nm=getCurrentUserName()||'';
+  p.parts=[{amt:v, ts:now, by:uid, byName:nm}];
+  logEdit(p, `${nm} chia nhỏ phiếu: lần 1 xin ${fmtVND(v)} / dự kiến ${fmtVND(am)}`);
+  save(); _cardCache.delete(id); renderAll();
+  showToast('✂️ Đã chia: lần 1 xin '+fmtVND(v)+' — lần sau bấm ➕ Xin thêm trên phiếu');
+  sendPushNotif('✂️ Chia nhỏ phiếu: lần 1 xin '+fmtVND(v), `${p.desc||''} — dự kiến ${fmtVND(am)}`, ['dung','hien'], _ownerNames(p));
 }
 function _partsHtml(p){
   const a=_partsArr(p); if(!a.length) return '';
@@ -10865,6 +10887,8 @@ function openTbBuyReq(pre){
     <div id="tbq-ext"></div>
     <button type="button" id="tbq-addext" onclick="_tbqAddExt()" style="margin:0 0 8px;padding:6px 11px;border:1px dashed #94a3b8;background:#f8fafc;color:#334155;border-radius:9px;font-weight:700;font-size:12.5px;cursor:pointer">➕ Chi phí kèm (vận chuyển, bốc xếp…) / giảm giá, làm tròn</button>
     <div id="tbq-total" style="margin:2px 0 10px;padding:8px 10px;border-radius:9px;background:#f5f3ff;font-size:12.5px;line-height:1.5"></div>
+    <button type="button" id="tbq-part-btn" onclick="_tbqPart()" style="margin:-4px 0 8px;padding:4px 10px;font-size:11.5px;font-weight:700;background:#fff7ed;color:#c2410c;border:1px dashed #fdba74;border-radius:14px;cursor:pointer">✂️ Xin trước một phần (chia nhiều lần)</button>
+    <div id="tbq-part-wrap" style="display:none;margin:0 0 10px;padding:8px 10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px"><label class="form-label" style="font-size:12px">Lần 1 xin trước (đồng)</label><input class="form-input" id="tbq-part1" type="text" inputmode="numeric" placeholder="30.000.000" oninput="fmtAmountInput(this);_tbqPartHint()" style="margin:0"><div id="tbq-part-hint" style="font-size:11.5px;color:#9a3412;margin-top:4px"></div></div>
     <datalist id="tb-units">${TB_UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>
     <div class="form-group"><label class="form-label">Mua về để ở *</label><select id="tb-loc" class="form-input form-select">${_tbLocOpts('__kho')}</select></div>
     <div class="form-group"><label class="form-label">Mua của (đơn vị / người bán)</label><input id="tbq-payee" class="form-input" list="tbq-payees"><datalist id="tbq-payees">${[...new Set((proposals||[]).map(q=>q&&q.payee).filter(Boolean))].slice(0,300).map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
@@ -10891,6 +10915,9 @@ function _tbqAddExt(){
   box.appendChild(d); _tbqSum();
 }
 function _tbqRow(i){ _mulCalc('tbq-q-'+i, 'tbq-p-'+i, 'tbq-a-'+i); _tbqSum(); }
+function _tbqPart(on){ const w=document.getElementById('tbq-part-wrap'), b=document.getElementById('tbq-part-btn'), i=document.getElementById('tbq-part1'); if(!w) return; const show = on===undefined ? w.style.display==='none' : !!on; w.style.display=show?'':'none'; if(b) b.textContent = show ? '✕ Xin cả một lần (bỏ chia lần)' : '✂️ Xin trước một phần (chia nhiều lần)'; if(!show && i) i.value=''; _tbqPartHint(); if(show && i) try{ i.focus(); }catch(e){} }   // v179
+function _tbqPartVal(){ const w=document.getElementById('tbq-part-wrap'), i=document.getElementById('tbq-part1'); if(!w || w.style.display==='none' || !i) return 0; const v=Math.round(parseAmountInput(i)||0); return v>0 ? v : 0; }
+function _tbqPartHint(){ const h=document.getElementById('tbq-part-hint'); if(!h) return; const t=_tbqRead().T, v=_tbqPartVal(); h.innerHTML = (t>0 && v>0) ? (v<t ? `Lần 1 xin <b>${fmtVND(v)}</b> · còn <b>${fmtVND(t-v)}</b> chưa xin — lần sau bấm ➕ Xin thêm trên phiếu` : '<b style="color:#b91c1c">⚠️ Lần 1 phải nhỏ hơn TỔNG PHIẾU</b>') : 'TỔNG PHIẾU ở trên là số dự kiến. Lần sau bấm ➕ Xin thêm trên phiếu.'; }
 function _tbqRead(){
   const g=x=>document.getElementById(x), items=[], ext=[];
   [...document.querySelectorAll('#tbq-rows .tbq-row')].forEach(r=>{ const i=r.dataset.i; items.push({ name:String((g('tbq-n-'+i)||{}).value||'').trim().slice(0,200), qtyRaw:String((g('tbq-q-'+i)||{}).value||'').trim(),
@@ -10901,6 +10928,7 @@ function _tbqRead(){
   return {items, ext, A, E, T:A+E};
 }
 function _tbqSum(){
+  try{ _tbqPartHint(); }catch(e){}   // v179
   document.querySelectorAll('#tbq-rows .tbq-row .tbq-no').forEach((b,k)=>{ b.textContent=(k+1)+'.'; });
   const el=document.getElementById('tbq-total'); if(!el) return; const r=_tbqRead(), plus=r.ext.filter(x=>x.amt>0).reduce((a,x)=>a+x.amt,0), minus=-r.ext.filter(x=>x.amt<0).reduce((a,x)=>a+x.amt,0);
   el.innerHTML=`Tiền hàng (${r.items.length} món): <b>${fmtVND(r.A)}</b>${plus?` · chi phí kèm <b>+${fmtVND(plus)}</b>`:''}${minus?` · giảm <b>−${fmtVND(minus)}</b>`:''}<br><span style="font-size:14px">TỔNG PHIẾU: <b id="tbq-tot" style="color:#6d28d9">${fmtVND(r.T)}</b></span>${r.ext.length?'<br><span style="font-size:11px;color:var(--text-sub)">Chi phí kèm / giảm giá chia vào giá trị từng món theo tỷ lệ tiền.</span>':''}`;
@@ -10938,6 +10966,8 @@ async function saveTbBuyReq(){
   if(!r.items.length){ showToast('⚠️ Thêm ít nhất 1 món'); return; }
   for(const [k,x] of r.items.entries()){ if(!x.name){ showToast('⚠️ Món '+(k+1)+': nhập tên'); return; } if(!(x.qty>0)){ showToast('⚠️ Món '+(k+1)+': số lượng phải lớn hơn 0'); return; } if(!(x.amt>0)){ showToast('⚠️ Món '+(k+1)+': nhập đơn giá hoặc thành tiền'); return; } }
   if(!(r.T>0)){ showToast('⚠️ Tổng phiếu phải lớn hơn 0'); return; }
+  const _part1=_tbqPartVal();   // v179: xin trước 1 phần
+  if(_part1 && _part1>=r.T){ showToast('⚠️ Lần 1 phải NHỎ hơn tổng phiếu — xin cả thì bỏ ô "Lần 1"'); try{ document.getElementById('tbq-part1').focus(); }catch(e){} return; }
   const amt=r.T, loc=g('tb-loc').value||'__kho', payee=(g('tbq-payee').value||'').trim().slice(0,200), note=(g('tb-note').value||'').trim();
   const nm=getCurrentUserName()||'', uid=(currentUser&&currentUser.uid)||'';
   const items=r.items.map(x=>{ const o={name:x.name, qty:Math.round(x.qty*1000)/1000, amt:x.amt}; if(x.unit) o.unit=x.unit; if(x.price>0) o.price=x.price; return o; });
@@ -10952,12 +10982,13 @@ async function saveTbBuyReq(){
     tbBuy, priority:'normal', urgentReason:null, status:'pending', ts: Date.now(), createdByUid: uid, createdByRole: currentRole||'', imgB64:null, imgImages:[], proofImages:[],
     approvedD:null, approvedH:null, approvedDAmount:null, approvedHAmount:null, approvedDHistory:[], approvedHHistory:[], transfers:[] };
   if(!pr.payee) delete pr.payee;
-  if(!confirm('Lập 1 phiếu đề xuất mua '+items.length+' món, tổng '+fmtVND(amt)+'?')) return;
+  if(_part1) pr.parts=[{amt:_part1, ts:pr.ts, by:uid, byName:nm}];   // v179: tổng = dự kiến, lần 1 xin trước (như form v150)
+  if(!confirm('Lập 1 phiếu đề xuất mua '+items.length+' món, tổng '+fmtVND(amt)+(_part1?' — lần 1 xin trước '+fmtVND(_part1):'')+'?')) return;
   _cashBusySet(true);
   try{
     proposals.unshift(pr); save();
     try{ syncToSheet(pr); }catch(e){}
-    try{ sendPushNotif('🛒 Đề xuất mua máy, TB', (pr.desc+' — '+fmtVND(amt)).slice(0,140), ['hien','dung']); }catch(e){}
+    try{ sendPushNotif('🛒 Đề xuất mua máy, TB', (pr.desc+' — '+(_part1?'lần 1 xin '+fmtVND(_part1)+' / dự kiến ':'')+fmtVND(amt)).slice(0,140), ['hien','dung']); }catch(e){}
     const ov=g('tb-ov'); if(ov) ov.remove();
     showToast('📨 Đã lập phiếu đề xuất mua '+fmtVND(amt)+' — chờ GĐ / CT duyệt (xem ở mục Đề xuất)');
     try{ renderProposals(); renderStats(); }catch(e){} try{ renderTb(); }catch(e){}
