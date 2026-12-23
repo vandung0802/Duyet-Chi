@@ -55,6 +55,39 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v180 (23/12/2026) — lập phiếu tương tự
+
+D hỏi: "nếu có 1 phiếu giống với phiếu cũ mà các bạn muốn đề xuất lại và chỉnh sửa nội dung ít trong phiếu đó thì làm thế nào?". Rà mã: app không có nút chép phiếu — phiếu cũ chưa duyệt thì người lập sửa thẳng (v100), cùng việc cần thêm tiền thì ➕ Xin thêm / ⚖️ Cân đối, còn việc mới giống phiếu cũ thì phải gõ lại hết. Gửi D 3 ảnh mẫu (dữ liệu giả); D chọn để nút trong ⋯.
+
+- ⋯ trên thẻ phiếu có "📄 Lập phiếu tương tự" (`_dupCan`): mọi phiếu Đề xuất và P.KH, trừ phiếu Lương và phiếu tự lập từ mục gốc (`tbPay`, `tbBuy`, `blFee`, `blDep`, `tbLot` — lập ở Thiết bị / Bảo lãnh), trừ chế độ xem như người khác (`_viewAs`), P.KH thuần không chép phiếu kế toán, phiếu P.KH chỉ người lập được P.KH (`_khCanSee`). Hàng nút của kế toán / người khác (nhánh `else` của `renderApproveRow`) giờ có ⋯ khi `_dupCan`.
+- `dupProposal`: form đang có nội dung chưa gửi thì hỏi trước; `_addFormClear` (xoá như sau khi gửi, bỏ mọi liên kết đang chờ: bảo lãnh, máy, kế hoạch vật tư, chi bù chốt sổ, báo sửa) rồi điền: hộ cho ai, công trình (còn trong danh sách mới chọn), người nhận, TK nhận (`_paySet`), loại chi phí + thuế, khế ước (tranovay / nhlaiphi, còn trong danh sách), tạm ứng (sổ `advUid` còn trong `ktDir` → `_ktSelAdv`, không thì chép tên + chức vụ gõ tay — lúc gửi v176 vẫn hỏi nếu trùng tên người có sổ), máy sửa chữa (`tbId` còn trong sổ → `_pendingTbLink`), nội dung, số tiền (`p.amount` = số đề xuất / dự kiến), ghi chú = "📄 Lập lại từ phiếu ngày dd/mm/yyyy (số tiền)" + ghi chú cũ. Người đề xuất = người đang lập (form tự đặt). Không chép: ảnh, duyệt, chuyển tiền, hỏi đáp, chia lần, hợp đồng / đợt, mức gấp.
+- Ô đã chép có lớp `dup-copied` (nền vàng). Bộ nghe `input` / `change` toàn trang gỡ lớp khi người dùng gõ / chọn lại (gồm ô chọn có hộp tìm `_cbxOpen` bắn `change`).
+- Khung xanh (`_dupBanner`): ngày, nội dung, số tiền, tình trạng phiếu cũ; phiếu cũ CHƯA DUYỆT thì dòng đỏ nhắc sửa thẳng phiếu cũ; nút "✕ Bỏ chép, lập phiếu trống" (`dupCancel`).
+- Chống chi trùng (`_dupSameOk`): lúc gửi, nội dung (so không phân biệt hoa / khoảng trắng) + số tiền + số TK nhận y hệt phiếu cũ → hỏi "GIỐNG HỆT… Vẫn gửi?". Gửi xong / đóng hộp P.KH / mở ➕ P.KH mới thì hết chế độ chép (`_dupReset`).
+- P.KH (`_dupKh`): mở hộp P.KH (`openKhModal`) rồi điền tương tự (loại Tạm ứng chỉ khi sổ còn).
+- Không thêm trường, không đổi luật: dòng "Lập lại từ phiếu…" nằm trong ô ghi chú, người lập xoá được. Muốn khoá cứng phải thêm trường + luật (file luật đang sát trần 254,9 KB).
+- Kiểm: form thật + mã thật trên Chromium 38/38 (chép đủ ô, ghi chú, không chép ảnh / gấp / chia lần, nền vàng và hết vàng khi sửa, hỏi khi y hệt, bỏ chép, form đang gõ dở hỏi trước, phiếu cũ chưa duyệt, tạm ứng có sổ / gõ tay, khế ước, máy sửa chữa, phiếu không được chép, P.KH mở / đóng); hàng nút + menu ⋯ theo 5 vai 12/12.
+
+## v179 (21/12/2026) — chia nhỏ phiếu lập từ Thiết bị
+
+D hỏi: "các phiếu được đề xuất từ phần thiết bị sang ko có phần chia nhỏ như các phiếu đề xuất?". Rà mã: đúng — ô "✂️ Xin trước một phần" (v150) chỉ có ở form Đề xuất. Phiếu mua máy, TB lập bằng form riêng (`saveTbBuyReq`); phiếu cọc / tiền thuê kỳ máy đi thuê do app tự lập (`_tbProposal`) — cả hai không có chỗ chia. Phiếu sửa chữa máy mở form Đề xuất nên đã có.
+
+- Form "🛒 Đề xuất mua mới": thêm nút ✂️ dưới TỔNG PHIẾU → ô "Lần 1 xin trước" (`tbq-part-wrap` / `tbq-part1`, gợi ý `tbq-part-hint` cập nhật cùng `_tbqSum`). Lưu: lần 1 phải nhỏ hơn tổng; có lần 1 thì ghi `parts:[{amt, ts, by, byName}]`, `amount` vẫn = tổng (dự kiến); hộp xác nhận và thông báo ghi "lần 1 xin … / dự kiến …". Để trống / bấm lại nút = xin cả như cũ.
+- Thẻ phiếu: nút "✂️ Chia nhỏ" (`partSplit`) khi `_splitCan(p)`: `status pending`, chưa có `parts`, chưa CT / GĐ duyệt số nào, chưa chuyển đồng nào, số tiền > 1 và `_partCan(p)` (người lập đúng `createdByUid` hoặc CT / GĐ; trừ phiếu lương, P.KH, đã từ chối / chốt số). Hàng nút của kế toán / người lập có nút thẳng; CT / GĐ / thủ quỹ thấy trong ⋯. Bấm → hỏi lần 1 (nhận phép cộng, `amtVal`) → ghi `parts[0]`, nhật ký sửa, báo CT + GĐ. Sau đó đi đúng đường v150 (➕ Xin thêm, Không duyệt phần còn lại…).
+- Không đổi luật: `parts/$i` mới đã cho người lập hoặc CT / GĐ với `by` = mình, `amt > 0`.
+- Kiểm: khung vm 22/22 (ai thấy nút, đã duyệt / đã chuyển / đã chia / lương / P.KH / người ngoài không chia, lần 1 ≥ tổng / số sai / Huỷ không đổi gì, phép cộng); form mua máy trên Chromium 16/16 (ẩn mặc định, bấm hiện, chấm nghìn, gợi ý còn lại, tổng giảm dưới lần 1 báo đỏ + chặn lưu, lưu ra `parts[0]`, bỏ chia / để trống = xin cả).
+
+## v178 (19/12/2026) — chặn trình duyệt tự điền chữ vào ô tìm kiếm
+
+D gửi ảnh máy tính (app cài từ Chrome, v177): trang Đề xuất "Chưa có đề xuất nào" dù ô Tất cả = 362 phiếu; ô tìm kiếm nền xanh nhạt chứa "cái này làm rồi, trả 1 phần rồi sao làm lại"; cửa sổ app có biểu tượng 🔑 của trình quản lý mật khẩu. D: "hay bị lỗi dừng ở đây. không load được".
+
+- Nguyên nhân: không phải lỗi tải. Chrome tự điền một "tên đăng nhập" đã lưu (chữ trên) vào ô tìm kiếm dù có `autocomplete="off"` → `renderProposals` lọc theo chữ đó → rỗng. v100 chỉ xoá khi chữ trùng email đăng nhập nên không bắt được.
+- Sửa: mọi ô `input` có placeholder bắt đầu "🔍" (13 ô) chỉ giữ chữ người dùng thật sự nhập — `_typed` bật khi keydown / paste / drop / cut / compositionstart, hoặc InputEvent loại gõ (insertText, insertComposition…, delete…, insertFromPaste…); chữ trùng một mục datalist hoặc trùng `defaultValue` (ô do app vẽ lại kèm chữ cũ) cũng giữ. Còn lại là chữ trình duyệt điền → xoá, gọi lại `oninput` của ô để vẽ lại. Chạy ở: đầu `renderProposals`, bộ nghe `input` (bắt trước hàm của ô), và `_srchSweep` sau mỗi lần bấm (Chrome chỉ lộ chữ tự điền sau thao tác đầu tiên của người dùng).
+- Tìm không ra phiếu: hiện "Không có phiếu nào khớp ô tìm kiếm “…”" + nút "✕ Xoá tìm kiếm" (`_srchClear`).
+- `tb-q`, `apv-q` thêm `autocomplete="off"` (bỏ gợi ý lịch sử của trình duyệt — chọn mục lịch sử không qua bàn phím sẽ bị coi là tự điền). `salNameStatsJump` đặt chữ vào `sal-sn-search` thì đánh dấu `_typed`.
+- Kiểm trên Chromium thật: đoạn chặn 13/13 (tự điền có / không sự kiện, gõ tay, dán, bộ gõ, datalist, chữ vẽ sẵn, ô không phải tìm kiếm không bị đụng); danh sách phiếu 8/8 (tự điền rồi vẽ lại vẫn đủ phiếu, chữ tìm hiện an toàn, nút xoá tìm kiếm).
+- Gốc ở máy D: trong trình quản lý mật khẩu của Chrome có một mục cho trang này với tên đăng nhập là câu trên — xoá mục đó thì Chrome thôi điền. Chưa xác minh trên máy D.
+
 ## v177 (19/12/2026) — thông báo khi từ chối phiếu
 
 D hỏi ai nhận thông báo phiếu; rà mã thấy từ chối phiếu không gửi thông báo cho ai. D: "Thêm báo từ chối".
