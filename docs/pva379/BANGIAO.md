@@ -55,6 +55,19 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v180 (23/12/2026) — lập phiếu tương tự
+
+D hỏi: "nếu có 1 phiếu giống với phiếu cũ mà các bạn muốn đề xuất lại và chỉnh sửa nội dung ít trong phiếu đó thì làm thế nào?". Rà mã: app không có nút chép phiếu — phiếu cũ chưa duyệt thì người lập sửa thẳng (v100), cùng việc cần thêm tiền thì ➕ Xin thêm / ⚖️ Cân đối, còn việc mới giống phiếu cũ thì phải gõ lại hết. Gửi D 3 ảnh mẫu (dữ liệu giả); D chọn để nút trong ⋯.
+
+- ⋯ trên thẻ phiếu có "📄 Lập phiếu tương tự" (`_dupCan`): mọi phiếu Đề xuất và P.KH, trừ phiếu Lương và phiếu tự lập từ mục gốc (`tbPay`, `tbBuy`, `blFee`, `blDep`, `tbLot` — lập ở Thiết bị / Bảo lãnh), trừ chế độ xem như người khác (`_viewAs`), P.KH thuần không chép phiếu kế toán, phiếu P.KH chỉ người lập được P.KH (`_khCanSee`). Hàng nút của kế toán / người khác (nhánh `else` của `renderApproveRow`) giờ có ⋯ khi `_dupCan`.
+- `dupProposal`: form đang có nội dung chưa gửi thì hỏi trước; `_addFormClear` (xoá như sau khi gửi, bỏ mọi liên kết đang chờ: bảo lãnh, máy, kế hoạch vật tư, chi bù chốt sổ, báo sửa) rồi điền: hộ cho ai, công trình (còn trong danh sách mới chọn), người nhận, TK nhận (`_paySet`), loại chi phí + thuế, khế ước (tranovay / nhlaiphi, còn trong danh sách), tạm ứng (sổ `advUid` còn trong `ktDir` → `_ktSelAdv`, không thì chép tên + chức vụ gõ tay — lúc gửi v176 vẫn hỏi nếu trùng tên người có sổ), máy sửa chữa (`tbId` còn trong sổ → `_pendingTbLink`), nội dung, số tiền (`p.amount` = số đề xuất / dự kiến), ghi chú = "📄 Lập lại từ phiếu ngày dd/mm/yyyy (số tiền)" + ghi chú cũ. Người đề xuất = người đang lập (form tự đặt). Không chép: ảnh, duyệt, chuyển tiền, hỏi đáp, chia lần, hợp đồng / đợt, mức gấp.
+- Ô đã chép có lớp `dup-copied` (nền vàng). Bộ nghe `input` / `change` toàn trang gỡ lớp khi người dùng gõ / chọn lại (gồm ô chọn có hộp tìm `_cbxOpen` bắn `change`).
+- Khung xanh (`_dupBanner`): ngày, nội dung, số tiền, tình trạng phiếu cũ; phiếu cũ CHƯA DUYỆT thì dòng đỏ nhắc sửa thẳng phiếu cũ; nút "✕ Bỏ chép, lập phiếu trống" (`dupCancel`).
+- Chống chi trùng (`_dupSameOk`): lúc gửi, nội dung (so không phân biệt hoa / khoảng trắng) + số tiền + số TK nhận y hệt phiếu cũ → hỏi "GIỐNG HỆT… Vẫn gửi?". Gửi xong / đóng hộp P.KH / mở ➕ P.KH mới thì hết chế độ chép (`_dupReset`).
+- P.KH (`_dupKh`): mở hộp P.KH (`openKhModal`) rồi điền tương tự (loại Tạm ứng chỉ khi sổ còn).
+- Không thêm trường, không đổi luật: dòng "Lập lại từ phiếu…" nằm trong ô ghi chú, người lập xoá được. Muốn khoá cứng phải thêm trường + luật (file luật đang sát trần 254,9 KB).
+- Kiểm: form thật + mã thật trên Chromium 38/38 (chép đủ ô, ghi chú, không chép ảnh / gấp / chia lần, nền vàng và hết vàng khi sửa, hỏi khi y hệt, bỏ chép, form đang gõ dở hỏi trước, phiếu cũ chưa duyệt, tạm ứng có sổ / gõ tay, khế ước, máy sửa chữa, phiếu không được chép, P.KH mở / đóng); hàng nút + menu ⋯ theo 5 vai 12/12.
+
 ## v179 (21/12/2026) — chia nhỏ phiếu lập từ Thiết bị
 
 D hỏi: "các phiếu được đề xuất từ phần thiết bị sang ko có phần chia nhỏ như các phiếu đề xuất?". Rà mã: đúng — ô "✂️ Xin trước một phần" (v150) chỉ có ở form Đề xuất. Phiếu mua máy, TB lập bằng form riêng (`saveTbBuyReq`); phiếu cọc / tiền thuê kỳ máy đi thuê do app tự lập (`_tbProposal`) — cả hai không có chỗ chia. Phiếu sửa chữa máy mở form Đề xuất nên đã có.
