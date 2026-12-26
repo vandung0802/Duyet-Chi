@@ -51,7 +51,7 @@ async function emuRest(method, p, body) {
   return r.json();
 }
 function kiem(p) { if (!/^\/pva379\/(cashflow|proposals|userRoles|meta\/accounts|meta\/congNoSeeded$|trash\/(cashflow|transfer|proposals))(\/|$)/.test(p) || /duyetchi|giabinh|gb-|push-/.test(p)) throw new Error('Đường dẫn bị chặn: ' + p); }
-function kiemDoc(p) { if (/^\/pva379\/(khProposals|meta)(\/|$)/.test(p) && !/duyetchi|giabinh|gb-|push-/.test(p)) return; kiem(p); }   // chỉ ĐỌC thêm khProposals / meta (ghi vẫn theo kiem)
+function kiemDoc(p) { if (/^\/pva379\/(khProposals|meta|tb\/items)(\/|$)/.test(p) && !/duyetchi|giabinh|gb-|push-/.test(p)) return; kiem(p); }   // chỉ ĐỌC thêm khProposals / meta (ghi vẫn theo kiem)
 function tmp(t) { return path.join(os.tmpdir(), 'ratrung-' + process.pid + '-' + t.replace(/[^a-zA-Z0-9]/g, '_') + '.json'); }
 async function doc(p) {
   kiemDoc(p); if (EMU) return emuRest('GET', p);
@@ -116,9 +116,11 @@ function xuat() {
     if (!KHOA) { console.error('LỖI: xuat-so-quy bắt buộc có KHOA (kho công khai — không xuất số liệu không mã hoá)'); process.exit(1); }
     const meta = (await doc('/pva379/meta')) || {}, kh = (await doc('/pva379/khProposals')) || {};
     const tcf = (await doc('/pva379/trash/cashflow')) || {}, ttr = (await doc('/pva379/trash/transfer')) || {}, tpr = (await doc('/pva379/trash/proposals')) || {};
+    const tbi = (await doc('/pva379/tb/items')) || {}, tbRecv = {};   // D 26/12 "phiếu từ thiết bị không có chia nhỏ / xin thêm": chỉ đếm máy đã nhận hàng theo mã phiếu mua (không lấy tên, giá)
+    Object.values(tbi).forEach(x => { if (!x) return; const m = /^p_(.+)_\d+$/.exec(x.srcId || ''), pid = (x.buy && x.buy.pid) ? String(x.buy.pid) : (m ? m[1] : ''); if (pid) tbRecv[pid] = (tbRecv[pid] || 0) + 1; });
     const gon = o => JSON.parse(JSON.stringify(o || {}, (k, v) => (k === 'chat' || k === 'chatSeen' || k === 'contentSnapshot') ? undefined : (typeof v === 'string' && v.length > 600 && /^(data:|https?:)/.test(v)) ? '[anh]' : v));
     const goi = { t: Date.now(), meta: { accounts: meta.accounts || {}, cashStart: meta.cashStart || '', sites: meta.sites || [], persons: meta.persons || [] },
-      cashflow: gon(cf), proposals: gon(pr), khProposals: gon(kh), trash: { cashflow: gon(tcf), transfer: gon(ttr), proposals: gon(tpr) } };
+      cashflow: gon(cf), proposals: gon(pr), khProposals: gon(kh), trash: { cashflow: gon(tcf), transfer: gon(ttr), proposals: gon(tpr) }, tbRecv };
     const raw = zlib.gzipSync(Buffer.from(JSON.stringify(goi), 'utf8'));
     const aes = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', aes, iv);
     const ct = Buffer.concat([c.update(raw), c.final()]), tag = c.getAuthTag();
