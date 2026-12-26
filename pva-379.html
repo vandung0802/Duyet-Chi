@@ -2225,7 +2225,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261226-v183';
+const APP_VERSION = '20261226-v184';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -5391,7 +5391,7 @@ function openCardMenu(id){
   if(currentRole==='dung' && p.kind!=='kh') items.push(mk('🔍', p.review ? 'Rà soát lại (KT đã rà)' : 'Rà soát thuế / hợp đồng / hóa đơn', `openReviewModal('${sid(id)}')`));   // v41
   if(_payDueCan(p)) items.push(mk('⏰', p.payDue ? 'Đổi / bỏ hẹn chuyển nốt' : 'Hẹn chuyển nốt phần còn lại', `openPayDueModal('${sid(id)}')`));   // v99
   if(_partCan(p)) items.push(mk('➕','Xin thêm (thêm một lần duyệt)',`partAdd('${sid(id)}')`));   // v150; v182 (D 26/12 "tk của người đề xuất đang thiếu phần xin thêm… tk tôi bấm vào dấu 3 chấm có mục xin thêm"): mọi người được xin thêm (người lập, kể cả thủ quỹ) đều có mục này trong ⋯
-  if(_splitCan(p) && (currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy')) items.push(mk('✂️','Chia nhỏ (giữ tổng dự kiến, xin trước một phần)',`partSplit('${sid(id)}')`));   // v179
+  if(_splitCan(p) && (currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy')) items.push(mk('✂️', _splitNew(p) ? 'Chia nhỏ (giữ tổng dự kiến, xin trước một phần)' : 'Chia nhỏ phần còn lại (xin tiếp từng lần)',`partSplit('${sid(id)}')`));   // v179
   if(_balMine(p) && (currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy')) items.push(mk('⚖️','Cân đối (còn lại cộng / trừ số chênh)',`openSettle('${sid(id)}')`));   // v172
   if(_recvCanMark(p)) items.push(mk('📦','Đã lấy hàng — treo công nợ ('+fmtVND(_recvBase(p)-getTotalTransferred(p))+')',`recvMark('${sid(id)}')`));   // v150
   if(_recvCanUnmark(p)) items.push(mk('↩','Bỏ "đã lấy hàng" (gỡ công nợ treo)',`recvUnmark('${sid(id)}')`,true));
@@ -5769,7 +5769,7 @@ function _pAsked(p){ if(!p) return 0; if(!_partsOn(p)) return parseFloat(p.amoun
 function _pTotal(p){ if(!p) return 0; const a=parseFloat(p.amount)||0; if(!_partsOn(p)) return a; const k=_pAsked(p); return p.partsEnd ? k : Math.max(a,k); }
 function _pCap(p){ return (p && p.settled && +p.settled.amt>0) ? +p.settled.amt : _pAsked(p); }
 function _askOpen(p){ return _remainOpen(p) && (!_partsOn(p) || _pCap(p)-(getOfficialApprovedAmount(p)||0) > 0.5); }   // có phần ĐANG xin chờ duyệt (phiếu xin từng lần chưa ➕ thì không nhắc người duyệt)
-function _partCan(p){ if(!p || p.kind==='salary' || p.kind==='kh' || p.status==='rejected' || p.settled || p.settleReq) return false; if(_tbBuyIsP(p) && _tbBuyRecv(p.id).length) return false; return (!!p.createdByUid && _isMyProposal(p)) || currentRole==='dung' || currentRole==='hien'; }
+function _partCan(p){ if(!p || p.kind==='salary' || p.kind==='kh' || p.status==='rejected' || p.settled || p.settleReq) return false; return (!!p.createdByUid && _isMyProposal(p)) || currentRole==='dung' || currentRole==='hien'; }   // v184 (D 26/12 "phiếu từ thiết bị không có chia nhỏ / xin thêm… y như nhau"): bỏ khoá phiếu mua máy đã nhận hàng — giá trị máy theo số GĐ duyệt (_tbBuyVal), giá mua theo _pTotal (_tbBuyT)
 function _partToggle(on){ const w=document.getElementById('inp-part-wrap'), b=document.getElementById('inp-part-btn'), i=document.getElementById('inp-part1'); if(!w) return; const show = on===undefined ? w.style.display==='none' : !!on; w.style.display=show?'':'none'; if(b) b.textContent = show ? '✕ Xin cả một lần (bỏ chia lần)' : '✂️ Xin trước một phần (chia nhiều lần)'; if(!show && i) i.value=''; _partHint(); if(show && i) try{ i.focus(); }catch(e){} }
 function _partFormVal(){ const w=document.getElementById('inp-part-wrap'), i=document.getElementById('inp-part1'); if(!w || w.style.display==='none' || !i) return 0; const v=parseAmountInput(i); return v>0 ? v : 0; }
 function _partHint(){ const h=document.getElementById('inp-part-hint'); if(!h) return; const t=parseAmountInput(document.getElementById('inp-amount'))||0, v=_partFormVal(); h.innerHTML = (t>0 && v>0) ? (v<t ? `Lần 1 xin <b>${fmtVND(v)}</b> · còn <b>${fmtVND(t-v)}</b> chưa xin — lần sau bấm ➕ Xin thêm trên phiếu` : '<b style="color:#b91c1c">⚠️ Lần 1 phải nhỏ hơn tổng dự kiến</b>') : 'Số tiền ở trên là TỔNG dự kiến. Lần sau bấm ➕ Xin thêm trên phiếu.'; }
@@ -5803,12 +5803,31 @@ function partAdd(id){
 }
 // v179 (D 21/12 "các phiếu được đề xuất từ phần thiết bị sang không có phần chia nhỏ như các phiếu đề xuất"): phiếu tự lập (cọc / tiền thuê kỳ máy đi thuê…)
 //   không qua form có ô ✂️ → nút ✂️ Chia nhỏ trên thẻ: phiếu CHƯA ai duyệt, chưa chuyển, chưa chia → giữ tổng dự kiến (p.amount), ghi lần 1 xin trước = parts[0] (như form v150).
-function _splitCan(p){ return !!p && p.status==='pending' && !_partsOn(p) && !(approvedAmtOf(p,'D')>0) && !(approvedAmtOf(p,'H')>0) && !(getTotalTransferred(p)>0) && (parseFloat(p.amount)||0)>1 && _partCan(p); }
+function _splitNew(p){ return !!p && p.status==='pending' && !_partsOn(p) && !(approvedAmtOf(p,'D')>0) && !(approvedAmtOf(p,'H')>0) && !(getTotalTransferred(p)>0) && (parseFloat(p.amount)||0)>1 && _partCan(p); }
+// v184 (D 26/12): phiếu xin cả mà GĐ mới duyệt MỘT PHẦN cũng chia nhỏ được — phần đã duyệt thành lần 1, phần còn lại thành "chưa xin", lần sau ➕ Xin thêm
+function _splitRest(p){ const off=getOfficialApprovedAmount(p)||0, am=parseFloat(p.amount)||0; return !!p && p.status!=='rejected' && !_partsOn(p) && off>0.5 && off<am-0.5 && _remainOpen(p) && !askMorePending(p) && _partCan(p); }
+function _splitCan(p){ return _splitNew(p) || _splitRest(p); }
 function partSplit(id){
   if(_chuaTaiXong()) return;
   const p=proposals.find(x=>x.id===id);
-  if(!_splitCan(p)){ showToast('🔒 Chỉ chia nhỏ được phiếu chưa ai duyệt, chưa chuyển tiền, chưa chia lần nào'); return; }
+  if(!_splitCan(p)){ showToast('🔒 Chỉ chia nhỏ được phiếu chưa chia lần nào: chưa ai duyệt, hoặc GĐ mới duyệt một phần'); return; }
   const am=parseFloat(p.amount)||0;
+  if(!_splitNew(p)){   // v184: GĐ đã duyệt một phần → lần 1 = phần đã duyệt
+    const off=Math.round(getOfficialApprovedAmount(p)||0), rest=am-off;
+    const r0=prompt(`✂️ Chia nhỏ phần còn lại — "${p.desc||''}"\nTổng dự kiến ${fmtVND(am)} (giữ nguyên) · đã duyệt ${fmtVND(off)} = lần 1.\nCòn ${fmtVND(rest)} chưa xin.\n\nXin tiếp lần 2 bao nhiêu (đồng)? Để trống = chưa xin, lúc cần bấm ➕ Xin thêm:`, '');
+    if(r0===null) return;
+    const v2=String(r0).trim() ? Math.round(amtVal(r0)) : 0;
+    if(String(r0).trim() && !(v2>0)){ showToast('⚠️ Số tiền không hợp lệ'); return; }
+    if(v2>=rest-0.5){ showToast('⚠️ Lần 2 phải nhỏ hơn phần còn lại '+fmtVND(rest)+' — xin hết thì để nguyên phiếu, không cần chia'); return; }
+    const now=Date.now(), uid=(currentUser&&currentUser.uid)||'', nm=getCurrentUserName()||'';
+    p.parts=[{amt:off, ts:now, by:uid, byName:nm}]; if(v2>0) p.parts.push({amt:v2, ts:now+1, by:uid, byName:nm});
+    if(v2>0) p.lastRemindAt=now;
+    logEdit(p, `${nm} chia nhỏ phiếu: lần 1 = đã duyệt ${fmtVND(off)}${v2>0?', lần 2 xin '+fmtVND(v2):''} / dự kiến ${fmtVND(am)}`);
+    save(); _cardCache.delete(id); renderAll();
+    showToast('✂️ Đã chia: lần 1 = '+fmtVND(off)+' đã duyệt'+(v2>0?' · lần 2 xin '+fmtVND(v2)+' — chờ GĐ duyệt':' — lúc cần bấm ➕ Xin thêm'));
+    if(v2>0) sendPushNotif('➕ Xin duyệt thêm '+fmtVND(v2), `${p.desc||''} — ${nm} (chia nhỏ: đã duyệt ${fmtVND(off)} / dự kiến ${fmtVND(am)})`, ['dung','hien'], _ownerNames(p));
+    return;
+  }
   const r=prompt(`✂️ Chia nhỏ — "${p.desc||''}"\nTổng dự kiến ${fmtVND(am)} (giữ nguyên).\nLần 1 xin trước (đồng):`, '');
   if(r===null) return;
   const v=Math.round(amtVal(r));
@@ -11337,7 +11356,7 @@ let tbSkip = {};
 // ══ v145 (D 09/12): NHẬN HÀNG — GĐ / CT bấm "📦 Đã nhận hàng" ngay khi hàng về (phiếu duyệt / chuyển đến đâu cũng được; đã nhận thì không từ chối / xoá phiếu được nữa)
 //  → máy vào thiết bị, giữ buy {pid, ub = giá mua / 1 đơn vị, t0 = giá mua cả phiếu lúc nhận}. Giá trị máy = phần của nó trong SỐ GĐ ĐÃ DUYỆT (ub·SL·duyệt/t0),
 //  duyệt thêm đến đâu giá trị tăng đến đó (máy kế toán / GĐ / CT tự ghi lại value — _tbBuySync). Còn nợ người bán = giá mua − đã chuyển → cột Nợ treo, tính vào Tổng chi phí công trình.
-function _tbBuyT(p){ if(!p) return 0; if(p.settled && +p.settled.amt>0) return +p.settled.amt; if(remainClosed(p)) return getOfficialApprovedAmount(p)||0; return typeof p.amount==='number' ? p.amount : amtVal(p.amount); }
+function _tbBuyT(p){ if(!p) return 0; if(p.settled && +p.settled.amt>0) return +p.settled.amt; if(remainClosed(p)) return getOfficialApprovedAmount(p)||0; if(_partsOn(p)) return _pTotal(p); return typeof p.amount==='number' ? p.amount : amtVal(p.amount); }   /* v184: xin thêm vượt dự kiến thì giá mua tăng theo */
 function _tbBuyIsP(p){ return !!(p && p.costType==='thietbi' && p.kind!=='kh' && p.kind!=='salary' && (+p.ts||0) >= TB_BUY_SINCE); }
 function _tbBuyLinked(){ const S=new Set(); _tbList().forEach(x=>{ const m=/^p_(.+)_\d+$/.exec(x.srcId||''); if(m) S.add(m[1]); if(x.buy && x.buy.pid) S.add(String(x.buy.pid)); }); return S; }
 function _tbBuyRecv(pid){ return _tbList().filter(x=>(x.buy && x.buy.pid===pid) || (x.srcId||'').indexOf('p_'+pid+'_')===0); }
@@ -11496,6 +11515,13 @@ function _tbDeps(x){ if(!x) return []; const cf=cashflow||[]; if(x.depId){ const
 function _tbDep(x){ return _tbDeps(x)[0]||null; }
 function _tbDepLeft(x){ return _tbDeps(x).reduce((a,r)=>a+cashDepOutstanding(r),0); }
 function _tbRetUp(x, amt, date, by, acct, up){ let rest=+amt||0; _tbDeps(x).forEach(d=>{ const l=cashDepOutstanding(d); if(rest<=0.5 || l<=0.5) return; const a=Math.min(rest,l); up['pva379/cashflow/'+d.id+'/returned']=_tbArr(d.returned).concat([{amount:a, date, ts:Date.now(), by, acct:CASH_ACCT[acct]?acct:d.acct}]); rest-=a; }); return (+amt||0)-rest; }
+// v184 (D 26/12 "phiếu từ thiết bị… thiết kế sao cho các phiếu y như nhau"): ô "✂️ Xin trước một phần" trong hộp lập phiếu ở Thiết bị (tiền thuê kỳ, cả lô) — như form Đề xuất (v150) / mua máy (v179)
+function _tbPartBox(pre){ return `<div id="${pre}-part-box"><button type="button" id="${pre}-part-btn" onclick="_tbPartTog('${pre}')" style="margin:-4px 0 8px;padding:4px 10px;font-size:11.5px;font-weight:700;background:#fff7ed;color:#c2410c;border:1px dashed #fdba74;border-radius:14px;cursor:pointer">✂️ Xin trước một phần (chia nhiều lần)</button>
+    <div id="${pre}-part-wrap" style="display:none;margin:0 0 10px;padding:8px 10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px"><label class="form-label" style="font-size:12px">Lần 1 xin trước (đồng)</label><input class="form-input" id="${pre}-part1" type="text" inputmode="numeric" placeholder="30.000.000" oninput="fmtAmountInput(this);_tbPartHint('${pre}')" style="margin:0"><div id="${pre}-part-hint" style="font-size:11.5px;color:#9a3412;margin-top:4px"></div></div></div>`; }
+function _tbPartTot(pre){ if(pre==='tbla'){ try{ return _tblaRead().T; }catch(e){ return 0; } } return Math.round(amtVal((document.getElementById(pre+'-amt')||{}).value||'')); }
+function _tbPartTog(pre, on){ const w=document.getElementById(pre+'-part-wrap'), b=document.getElementById(pre+'-part-btn'), i=document.getElementById(pre+'-part1'); if(!w) return; const show = on===undefined ? w.style.display==='none' : !!on; w.style.display=show?'':'none'; if(b) b.textContent = show ? '✕ Xin cả một lần (bỏ chia lần)' : '✂️ Xin trước một phần (chia nhiều lần)'; if(!show && i) i.value=''; _tbPartHint(pre); if(show && i) try{ i.focus(); }catch(e){} }
+function _tbPartVal(pre){ const w=document.getElementById(pre+'-part-wrap'), bx=document.getElementById(pre+'-part-box'), i=document.getElementById(pre+'-part1'); if(!w || w.style.display==='none' || (bx && bx.style.display==='none') || !i) return 0; const v=Math.round(parseAmountInput(i)||0); return v>0 ? v : 0; }
+function _tbPartHint(pre){ const h=document.getElementById(pre+'-part-hint'); if(!h) return; const t=_tbPartTot(pre), v=_tbPartVal(pre); h.innerHTML = (t>0 && v>0) ? (v<t ? `Lần 1 xin <b>${fmtVND(v)}</b> · còn <b>${fmtVND(t-v)}</b> chưa xin — lần sau bấm ➕ Xin thêm trên phiếu` : '<b style="color:#b91c1c">⚠️ Lần 1 phải nhỏ hơn số tiền cả phiếu</b>') : 'Số tiền ở trên là tổng dự kiến. Lần sau bấm ➕ Xin thêm trên phiếu.'; }
 // phiếu đề xuất tự lập từ máy đi thuê: 'datcoc' (cọc, costType kyquy) / 'thue' (tiền thuê kỳ, costType thuemay)
 function _tbProposal(x, id, o){
   const nm=getCurrentUserName()||'', uid=(currentUser&&currentUser.uid)||'', site=_tbIsSite(x.loc)?x.loc:'';
@@ -11505,6 +11531,7 @@ function _tbProposal(x, id, o){
     note: (o.kind==='datcoc' ? 'Tự lập từ máy đi thuê — thủ quỹ chuyển xong tự vào Cân đối → Ký quỹ, trả máy thì cọc về' : 'Tự lập từ máy đi thuê (tiền thuê theo kỳ)').slice(0,500),
     priority:'normal', urgentReason:null, status:'pending', ts: Date.now(), createdByUid: uid, createdByRole: currentRole||'', imgB64:null, imgImages:[], proofImages:[],
     approvedD:null, approvedH:null, approvedDAmount:null, approvedHAmount:null, approvedDHistory:[], approvedHHistory:[], transfers:[] };
+  if(+o.part1>0 && +o.part1 < p.amount-0.5) p.parts=[{amt:Math.round(+o.part1), ts:p.ts, by:uid, byName:nm}];   // v184: lần 1 xin trước, tổng = dự kiến
   proposals.unshift(p); return p;
 }
 function _tbPropFlush(ps){ if(!ps.length) return; try{ save(); }catch(e){} ps.forEach(p=>{ try{ syncToSheet(p); }catch(e){} }); try{ sendPushNotif('🚜 Máy thuê — phiếu chờ duyệt', ps.map(p=>p.desc+' — '+fmtVND(amtVal(p.amount))).join('; ').slice(0,140), ['hien','dung']); }catch(e){} try{ renderTb(); }catch(e){} }
@@ -11566,7 +11593,8 @@ function openTbAccr(id, r){
     <div id="tba-calc" class="form-group"${rate?'':' style="display:none"'}><label class="form-label">Số ${esc(TB_RATE_U[u]||'')} × đơn giá</label><input id="tba-n" class="form-input" type="number" inputmode="decimal" step="any" min="0" oninput="_tbAccrCalc(${+rate||0})" placeholder="VD: 30"></div>
     <div id="tba-rep" class="form-group" style="display:none"><label class="form-label">Lấy theo phiếu sửa chữa</label><select id="tba-repsel" class="form-input form-select" onchange="const v=this.value; if(v){ const a=document.getElementById('tba-amt'); a.value=Number(v).toLocaleString('vi-VN'); a.dataset.auto=''; _mulHint('tba-amt'); }"><option value="">— chọn —</option>${rep.map(p=>`<option value="${getTotalTransferred(p)}">${esc(p.desc||'')} · ${fmtVND(getTotalTransferred(p))}</option>`).join('')}</select></div>
     <div class="form-group"><label class="form-label">Kỳ (tháng) *</label><input id="tba-ky" type="month" class="form-input" value="${esc(_tbNextKy(x, r))}"></div>
-    <div class="form-group"><label class="form-label">Số tiền *</label><input id="tba-amt" class="form-input" type="text" inputmode="numeric" oninput="fmtAmountInput(this);_mulHint('tba-amt')" value="${rate && u==='thang' ? Number(Math.round(+rate)).toLocaleString('vi-VN') : ''}"><div id="tba-amt-mh" class="mul-hint"></div></div>
+    <div class="form-group"><label class="form-label">Số tiền *</label><input id="tba-amt" class="form-input" type="text" inputmode="numeric" oninput="fmtAmountInput(this);_mulHint('tba-amt');_tbPartHint('tba')" value="${rate && u==='thang' ? Number(Math.round(+rate)).toLocaleString('vi-VN') : ''}"><div id="tba-amt-mh" class="mul-hint"></div></div>
+    ${(!r && !(typeof _isKehoachOnly==='function' && _isKehoachOnly())) ? _tbPartBox('tba') : ''}
     <div class="form-group"><label class="form-label">Ngày</label><input id="tba-date" type="date" class="form-input" value="${ymdLocal()}"></div>
     <div class="form-group"><label class="form-label">Ghi chú</label><input id="tba-note" class="form-input" placeholder="VD: tháng 11 — 30 ngày; 12 ca; phát sinh vận chuyển…"></div>
     <button type="button" onclick="saveTbAccr('${sid(id)}',${r?1:0})" style="width:100%;padding:11px;border:none;border-radius:10px;background:#0e7490;color:#fff;font-weight:800;cursor:pointer">Lưu</button>`);
@@ -11575,19 +11603,21 @@ function openTbAccr(id, r){
 function _tbNextKy(x, r){ const L=_tbArr(r ? x.raccr : x.accr).filter(e=>e && /^\d{4}-\d{2}$/.test(e.ky||'') && +e.amount>0).map(e=>e.ky).sort(); if(!L.length) return ymdLocal().slice(0,7);
   const [y,m]=L[L.length-1].split('-').map(Number); const d=new Date(y, m, 1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
 function _tbKyTxt(k){ return /^\d{4}-\d{2}$/.test(k||'') ? 'kỳ '+k.slice(5)+'/'+k.slice(0,4) : ''; }
-function _tbAccrUi(){ const k=(document.getElementById('tba-kind')||{}).value; const rp=document.getElementById('tba-rep'), c=document.getElementById('tba-calc'); if(rp) rp.style.display = k==='kt'?'':'none'; if(c && k==='kt'){ c.style.display='none'; const a=document.getElementById('tba-amt'); if(a){ a.dataset.auto=''; _mulHint('tba-amt'); } } }
+function _tbAccrUi(){ const k=(document.getElementById('tba-kind')||{}).value; const rp=document.getElementById('tba-rep'), c=document.getElementById('tba-calc'); if(rp) rp.style.display = k==='kt'?'':'none'; { const pb=document.getElementById('tba-part-box'); if(pb) pb.style.display = k==='kt'?'none':''; }   /* v184 */ if(c && k==='kt'){ c.style.display='none'; const a=document.getElementById('tba-amt'); if(a){ a.dataset.auto=''; _mulHint('tba-amt'); } } }
 function _tbAccrCalc(rate){ const n=_qtyNum((document.getElementById('tba-n')||{}).value); _mulCalc('tba-n', null, 'tba-amt', rate);   /* v140 */ const no=document.getElementById('tba-note'); if(no && n && !no.value) no.value=n+' '+((document.querySelector('#tba-calc label')||{}).textContent||'').replace(/^Số\s+/,'').replace(/\s×.*$/,''); }
 async function saveTbAccr(id, r){
   const x=(tbItems||{})[id]; if(!x || !_tbWriter()) return; if(_cashBusy()) return;
   let amt=amtVal((document.getElementById('tba-amt')||{}).value||''); if(!(amt>0)){ showToast('⚠️ Nhập số tiền'); return; }
   if(!r && (document.getElementById('tba-kind')||{}).value==='kt') amt=-amt;
+  const _p1=(!r && amt>0) ? _tbPartVal('tba') : 0;   // v184: xin trước 1 phần
+  if(_p1 && _p1>=amt){ showToast('⚠️ Lần 1 phải NHỎ hơn số tiền — xin cả thì bỏ ô "Lần 1"'); try{ document.getElementById('tba-part1').focus(); }catch(e){} return; }
   const ky=(document.getElementById('tba-ky')||{}).value||''; if(!/^\d{4}-\d{2}$/.test(ky)){ showToast('⚠️ Chọn kỳ (tháng)'); return; }
   const e={ky, date:(document.getElementById('tba-date')||{}).value||ymdLocal(), amount:amt, ts:Date.now(), by:getCurrentUserName()||''}; const n=((document.getElementById('tba-note')||{}).value||'').trim(); if(n) e.note=n.slice(0,300);
   // v116 (D 03/12 "phí thuê cũng thế, bấm vào sẽ nhảy ra đề xuất để chờ duyệt và chuyển"): tiền thuê kỳ (đi thuê, số dương) → tự lập phiếu đề xuất trả tiền thuê
-  let pp=null; if(!r && amt>0 && !(typeof _isKehoachOnly==='function' && _isKehoachOnly())){ pp=_tbProposal(Object.assign({id},x), id, {kind:'thue', amount:amt, ky}); e.pid=pp.id; }
+  let pp=null; if(!r && amt>0 && !(typeof _isKehoachOnly==='function' && _isKehoachOnly())){ pp=_tbProposal(Object.assign({id},x), id, {kind:'thue', amount:amt, ky, part1:_p1}); e.pid=pp.id; }
   const key=r?'raccr':'accr', arr=_tbArr(x[key]).concat([e]);
   _cashBusySet(true);
-  try{ await db.ref('pva379/tb/items/'+id+'/'+key).set(arr); if(pp) _tbPropFlush([pp]); const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); showToast('✅ Đã ghi '+(amt<0?'khấu trừ ':'')+fmtVND(Math.abs(amt))+(pp?' · đã lập phiếu đề xuất trả tiền thuê — chờ GĐ duyệt':'')); }catch(err){ if(pp){ const i=proposals.indexOf(pp); if(i>=0) proposals.splice(i,1); } showToast('❌ '+(err.code||err.message||'')); }
+  try{ await db.ref('pva379/tb/items/'+id+'/'+key).set(arr); if(pp) _tbPropFlush([pp]); const ov=document.getElementById('tb-ov'); if(ov) ov.remove(); showToast('✅ Đã ghi '+(amt<0?'khấu trừ ':'')+fmtVND(Math.abs(amt))+(pp?' · đã lập phiếu đề xuất trả tiền thuê'+(_p1?' (lần 1 xin '+fmtVND(_p1)+')':'')+' — chờ GĐ duyệt':'')); }catch(err){ if(pp){ const i=proposals.indexOf(pp); if(i>=0) proposals.splice(i,1); } showToast('❌ '+(err.code||err.message||'')); }
   _cashBusySet(false);
 }
 // v142: TIỀN THUÊ KỲ CẢ LÔ — 1 lần nhập cho mọi món đang thuê → 1 phiếu
@@ -11601,6 +11631,7 @@ function openTbLotAccr(lot){
     <div style="display:flex;gap:6px"><div class="form-group" style="flex:1"><label class="form-label">＋ Chi phí kèm</label><input id="tbla-ext" class="form-input" type="text" inputmode="numeric" placeholder="vận chuyển…" oninput="fmtAmountInput(this);_tblaSum()"></div>
       <div class="form-group" style="flex:1"><label class="form-label">− Giảm giá, làm tròn</label><input id="tbla-dis" class="form-input" type="text" inputmode="numeric" placeholder="0" oninput="fmtAmountInput(this);_tblaSum()"></div></div>
     <div id="tbla-total" style="margin:-2px 0 10px;padding:8px 10px;border-radius:9px;background:#ecfeff;font-size:12.5px;line-height:1.5"></div>
+    ${(typeof _isKehoachOnly==='function' && _isKehoachOnly()) ? '' : _tbPartBox('tbla')}
     <div class="form-group"><label class="form-label">Kỳ (tháng) *</label><input id="tbla-ky" type="month" class="form-input" value="${esc(_tbNextKy(lead, 0))}"></div>
     <div class="form-group"><label class="form-label">Ngày</label><input id="tbla-date" type="date" class="form-input" value="${ymdLocal()}"></div>
     <div class="form-group"><label class="form-label">Ghi chú</label><input id="tbla-note" class="form-input" placeholder="VD: tháng 12 — 31 ngày"></div>
@@ -11620,9 +11651,11 @@ async function saveTbLotAccr(lot){
   const ky=(document.getElementById('tbla-ky')||{}).value||''; if(!/^\d{4}-\d{2}$/.test(ky)){ showToast('⚠️ Chọn kỳ (tháng)'); return; }
   const date=(document.getElementById('tbla-date')||{}).value||ymdLocal(), note=((document.getElementById('tbla-note')||{}).value||'').trim().slice(0,300), by=getCurrentUserName()||'';
   const kh = typeof _isKehoachOnly==='function' && _isKehoachOnly();
-  if(!confirm('Ghi tiền thuê '+_tbKyTxt(ky)+' cho '+r.items.length+' món, tổng '+fmtVND(r.T)+(kh?'':' → lập 1 phiếu đề xuất trả tiền thuê')+'?')) return;
+  const _p1 = kh ? 0 : _tbPartVal('tbla');   // v184: xin trước 1 phần
+  if(_p1 && _p1>=r.T){ showToast('⚠️ Lần 1 phải NHỎ hơn tổng phiếu — xin cả thì bỏ ô "Lần 1"'); try{ document.getElementById('tbla-part1').focus(); }catch(e){} return; }
+  if(!confirm('Ghi tiền thuê '+_tbKyTxt(ky)+' cho '+r.items.length+' món, tổng '+fmtVND(r.T)+(kh?'':' → lập 1 phiếu đề xuất trả tiền thuê'+(_p1?' — lần 1 xin trước '+fmtVND(_p1):''))+'?')) return;
   const byId={}; L.forEach(y=>{ byId[y.id]=y; }); const share={}; r.al.forEach(x=>{ if(x.val>0) share[x.id]=x.val; });
-  let pp=null; if(!kh){ pp=_tbProposal(Object.assign({}, lead, {name:'lô '+Object.keys(share).length+' món'}), lead.id, {kind:'thue', amount:r.T, ky}); pp.tbLot=share;
+  let pp=null; if(!kh){ pp=_tbProposal(Object.assign({}, lead, {name:'lô '+Object.keys(share).length+' món'}), lead.id, {kind:'thue', amount:r.T, ky, part1:_p1}); pp.tbLot=share;
     const S={}; Object.keys(share).forEach(id=>{ const y=byId[id]; const st=y && _tbIsSite(y.loc) ? y.loc : ''; S[st]=(S[st]||0)+share[id]; }); pp.site=Object.keys(S).sort((a,b)=>S[b]-S[a])[0]||'';
     pp.note=(Object.keys(share).map(id=>'• '+((byId[id]||{}).name||'')+': '+fmtVND(share[id])).join('\n')+(r.E?'\n('+(r.E>0?'gồm kèm +':'đã giảm −')+fmtVND(Math.abs(r.E))+', chia theo tỷ lệ)':'')+(note?'\n'+note:'')).slice(0,500); }
   const up={}; Object.keys(share).forEach(id=>{ const y=byId[id]; const e={ky, date, amount:share[id], ts:Date.now(), by}; if(note) e.note=note; if(pp) e.pid=pp.id; up['pva379/tb/items/'+id+'/accr']=_tbArr(y.accr).concat([e]); });

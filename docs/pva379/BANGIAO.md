@@ -64,6 +64,14 @@ D: "Trên tk của người đề xuất đang thiếu phần xin thêm đề xu
 - Luật `parts/$i` đã cho `createdByUid === auth.uid` thêm lần xin → không đổi luật.
 - Kiểm: kế toán, thủ quỹ, thành viên thấy mục trên phiếu mình lập, không thấy trên phiếu người khác; thủ quỹ và kế toán bấm Xin thêm trong ⋯ → máy chủ nhận lần xin thêm (6/6).
 
+## v184 (26/12/2026) — phiếu từ Thiết bị có Chia nhỏ / Xin thêm như phiếu thường
+D: "Phiếu được xuất từ thiết bị sang lại ko có nút chia nhỏ lệnh duyệt từng phần và nút xin duyệt thêm như các phiếu đề xuất thông thường. Thiết kế sao cho các phiếu y như nhau. Cái này mình nói 1 lần rồi" (lần trước = v179).
+- Dò trên dữ liệu thật (gói mã hoá `xuat-so-quy`, nay kèm `tbRecv` = số máy đã nhận hàng theo mã phiếu, chỉ đếm): mấy phiếu mua máy, TB GĐ mới duyệt một phần (hoặc còn chờ duyệt) mà đã bấm 📦 Đã nhận hàng → `_partCan` = false (khoá sau nhận hàng) → không có ➕ Xin thêm, không có ✂️.
+- Sửa: bỏ khoá đó trong `_partCan`; `_tbBuyT` dùng `_pTotal` khi có `parts`. Từ chối / xoá phiếu đã nhận hàng vẫn chặn như v145.
+- ✂️ Chia nhỏ phần còn lại (`_splitRest`): phiếu xin cả, GĐ đã duyệt một phần, chưa chia, phần còn lại chưa đóng, không còn `askMore` đang chờ → `parts = [đã duyệt, (lần 2 nếu nhập)]`; `_splitNew` giữ đúng điều kiện v179.
+- Hộp ➕ Tiền thuê kỳ / Tiền thuê kỳ cả lô: ô "✂️ Xin trước một phần" (`_tbPartBox('tba'|'tbla')`).
+- Thử máy giả lập (dữ liệu thật + máy giả đã nhận hàng; vai TQ có vai thêm Kế toán, GĐ, KT): 20/20 — ➕ / ✂️ hiện đúng trên phiếu mua đã nhận hàng, chia nhỏ ghi đúng `parts` qua luật thật, GĐ mở duyệt điền sẵn đúng phần đang xin, tiền thuê kỳ (một máy, cả lô) lần 1 lên máy chủ đúng, kế toán không lập phiếu không thấy nút, không lỗi trang.
+
 ## v183 (26/12/2026) — đổi chữ "Công nợ" thành "TK treo"
 
 D: "đổi thanh tk treo đi" (sau khi đã tạo TK "Tiền mặt · TK treo" trên dữ liệu thật bằng tác vụ `them-tk-treo`).
