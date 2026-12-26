@@ -55,6 +55,15 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v182 (26/12/2026) — mục "Xin thêm" trong ⋯ cho người lập
+
+D: "Trên tk của người đề xuất đang thiếu phần xin thêm đề xuất. tk tôi khi bấm vào dấu 3 chấm có mục xin thêm".
+
+- Tái hiện trên máy chủ giả (luật thật, dữ liệu giả): người lập là kế toán / thành viên có nút "➕ Xin thêm" trên HÀNG NÚT của thẻ nhưng trong ⋯ không có (CT / GĐ thì chỉ có trong ⋯ → người lập mở ⋯ tìm như CT thì không thấy); người lập là THỦ QUỸ không có Xin thêm ở đâu cả (hàng nút thủ quỹ chỉ có chuyển tiền / ảnh, ⋯ chỉ cho CT / GĐ) — lỗi từ v150.
+- `openCardMenu`: mục "➕ Xin thêm (thêm một lần duyệt)" hiện khi `_partCan(p)`, bỏ điều kiện vai. Hàng nút người lập (nhánh vai khác) hiện ⋯ khi có `_partCan`. Nút trên hàng giữ nguyên (giống ⏰ Hẹn có cả hai chỗ).
+- Luật `parts/$i` đã cho `createdByUid === auth.uid` thêm lần xin → không đổi luật.
+- Kiểm: kế toán, thủ quỹ, thành viên thấy mục trên phiếu mình lập, không thấy trên phiếu người khác; thủ quỹ và kế toán bấm Xin thêm trong ⋯ → máy chủ nhận lần xin thêm (6/6).
+
 ## v181 (26/12/2026) — tài khoản treo công nợ
 
 D: "thêm cho mình trong các tk quỹ tiền mặt của Trang 1 tài khoản tên là công nợ. Mục đích là treo các khoản bên đối tác đã hạch toán nhưng cần đi đòi. Tk này không cộng vào số dư. Bg đòi được ở tk nào thủ quỹ sẽ chuyển giữa các tk như các tk khác".
