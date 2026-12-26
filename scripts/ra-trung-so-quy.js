@@ -28,6 +28,7 @@ if (argv.includes('--tu-actions')) {   // lệnh ở biến LENH, danh sách mã
   if (lenh === 'xoa-khoan') argv.push('--xoa-khoan', ids); else if (lenh === 'bo-lan-chuyen') argv.push('--bo-lan-chuyen', ids); else if (lenh === 'so-tien') argv.push('--so-tien', ids);
   else if (lenh === 'liet-ke-luong') argv.push('--liet-ke-luong'); else if (lenh === 'xoa-phieu') argv.push('--xoa-phieu', ids);
   else if (lenh === 'xuat-so-quy') argv.push('--xuat-so-quy');
+  else if (lenh === 'them-tk-treo') argv.push('--them-tk-treo');
 }
 const arg = k => { const i = argv.indexOf(k); return i >= 0 ? (argv[i + 1] || '') : ''; };
 const XOA_KHOAN = arg('--xoa-khoan').split(',').map(s => s.trim()).filter(Boolean);
@@ -36,7 +37,8 @@ const SO_TIEN = parseFloat(arg('--so-tien')) || 0;
 const LIET_KE_LUONG = argv.includes('--liet-ke-luong');   // liệt kê phiếu ứng lương (kind salary): ai lập (vai), lúc nào, đã duyệt chưa
 const XOA_PHIEU = arg('--xoa-phieu').split(',').map(s => s.trim()).filter(Boolean);   // xoá phiếu theo mã → thùng rác proposals   // rà theo số tiền: mọi khoản sổ quỹ + mọi lần chuyển trên phiếu đúng số tiền này
 const XUAT = argv.includes('--xuat-so-quy');   // D 26/12/2026 "sổ quỹ tiền mặt đang lệch 68tr, dò thử": xuất gói sổ quỹ (chỉ đọc) MÃ HOÁ để dò ở máy người giữ khoá riêng
-const GHI = XOA_KHOAN.length > 0 || BO_LAN.length > 0 || XOA_PHIEU.length > 0;
+const TK_TREO = argv.includes('--them-tk-treo');   // D 26/12/2026 "thêm 1 tài khoản vào loạt tk tiền mặt của Trang… đặt tên là tk treo, tiền trong tk này ko tính vào số dư": tạo TK nhóm Tiền mặt cờ nb (v181) + cờ meta/congNoSeeded (máy CT không tự tạo thêm "Công nợ")
+const GHI = XOA_KHOAN.length > 0 || BO_LAN.length > 0 || XOA_PHIEU.length > 0 || TK_TREO;
 
 function fb(args) {
   const a = args.concat(['--project', DU_AN]);
@@ -48,7 +50,7 @@ async function emuRest(method, p, body) {
   if (!r.ok) throw new Error('emulator ' + method + ' ' + p + ' → ' + r.status);
   return r.json();
 }
-function kiem(p) { if (!/^\/pva379\/(cashflow|proposals|userRoles|meta\/accounts|trash\/(cashflow|transfer|proposals))(\/|$)/.test(p) || /duyetchi|giabinh|gb-|push-/.test(p)) throw new Error('Đường dẫn bị chặn: ' + p); }
+function kiem(p) { if (!/^\/pva379\/(cashflow|proposals|userRoles|meta\/accounts|meta\/congNoSeeded$|trash\/(cashflow|transfer|proposals))(\/|$)/.test(p) || /duyetchi|giabinh|gb-|push-/.test(p)) throw new Error('Đường dẫn bị chặn: ' + p); }
 function kiemDoc(p) { if (/^\/pva379\/(khProposals|meta)(\/|$)/.test(p) && !/duyetchi|giabinh|gb-|push-/.test(p)) return; kiem(p); }   // chỉ ĐỌC thêm khProposals / meta (ghi vẫn theo kiem)
 function tmp(t) { return path.join(os.tmpdir(), 'ratrung-' + process.pid + '-' + t.replace(/[^a-zA-Z0-9]/g, '_') + '.json'); }
 async function doc(p) {
@@ -90,6 +92,26 @@ function xuat() {
   const cf = (await doc('/pva379/cashflow')) || {};
   const pr = (await doc('/pva379/proposals')) || {};
 
+  if (TK_TREO) {   // chỉ ghi 2 chỗ: meta/accounts/tktreo (hoặc bật cờ nb cho TK "TK treo" đã có trong nhóm Tiền mặt) + meta/congNoSeeded
+    const fold = x => String(x || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+    const nb = Object.keys(acc).filter(k => acc[k] && acc[k].nb);
+    if (nb.length) { noi('Đã có tài khoản treo: ' + nb.map(ten).join(', ') + ' — KHÔNG tạo thêm.'); return; }
+    const tm = Object.keys(acc).filter(k => acc[k] && fold(acc[k].group) === fold('Tiền mặt'));
+    if (!tm.length) { noi('LỖI: không thấy nhóm "Tiền mặt" — KHÔNG ghi gì.'); process.exitCode = 1; return; }
+    const grp = acc[tm[0]].group, same = tm.find(k => fold(acc[k].name) === fold('TK treo'));
+    noi('Nhóm Tiền mặt đang có ' + tm.length + ' tài khoản: ' + tm.map(ten).join(', '));
+    if (same) { await ghi('/pva379/meta/accounts/' + same + '/nb', true); noi('✅ Đã bật "treo — không cộng số dư" cho ' + ten(same)); }
+    else {
+      if (acc.tktreo) { noi('LỖI: mã tktreo đã dùng cho ' + ten('tktreo') + ' — KHÔNG ghi gì.'); process.exitCode = 1; return; }
+      const order = Math.max(...tm.map(k => +acc[k].order || 0)) + 1;
+      await ghi('/pva379/meta/accounts/tktreo', { name: 'TK treo', group: grp, order, nb: true });
+      noi('✅ Đã thêm tài khoản ' + grp + ' · TK treo (thứ tự ' + order + ', treo — không cộng số dư)');
+    }
+    if (!(await doc('/pva379/meta/congNoSeeded'))) await ghi('/pva379/meta/congNoSeeded', Date.now());
+    const sau = (await doc('/pva379/meta/accounts')) || {};
+    noi('Kiểm lại: nhóm Tiền mặt nay ' + Object.keys(sau).filter(k => sau[k] && fold(sau[k].group) === fold('Tiền mặt')).length + ' tài khoản · TK treo: ' + Object.keys(sau).filter(k => sau[k] && sau[k].nb).map(k => sau[k].group + '·' + sau[k].name).join(', '));
+    return;
+  }
   if (XUAT) {   // gói: danh sách TK, mốc đầu kỳ, khoản sổ quỹ, phiếu, phiếu P.KH, thùng rác (khoản / lần chuyển / phiếu) — bỏ ảnh, hỏi đáp, bản chụp
     if (!KHOA) { console.error('LỖI: xuat-so-quy bắt buộc có KHOA (kho công khai — không xuất số liệu không mã hoá)'); process.exit(1); }
     const meta = (await doc('/pva379/meta')) || {}, kh = (await doc('/pva379/khProposals')) || {};
