@@ -64,6 +64,16 @@ D: "Trên tk của người đề xuất đang thiếu phần xin thêm đề xu
 - Luật `parts/$i` đã cho `createdByUid === auth.uid` thêm lần xin → không đổi luật.
 - Kiểm: kế toán, thủ quỹ, thành viên thấy mục trên phiếu mình lập, không thấy trên phiếu người khác; thủ quỹ và kế toán bấm Xin thêm trong ⋯ → máy chủ nhận lần xin thêm (6/6).
 
+## v183 (26/12/2026) — đổi chữ "Công nợ" thành "TK treo"
+
+D: "đổi thanh tk treo đi" (sau khi đã tạo TK "Tiền mặt · TK treo" trên dữ liệu thật bằng tác vụ `them-tk-treo`).
+
+- Tổng quan: "📌 Công nợ treo phải đòi" → "📌 Tiền trong TK treo"; dòng "Đòi được công nợ (chuyển từ TK Công nợ)" → "Chuyển với TK treo (đòi được / treo thêm)".
+- Ô chọn tài khoản: "(treo công nợ — không cộng số dư)" → "(📌 treo — không cộng số dư)". Cài đặt → Tài khoản: nhãn "📌 treo — không cộng số dư", nút 📌, hộp xác nhận và thông báo dùng chữ "TK treo". Sổ quỹ: chú thích ô số dư "TK treo — không cộng số dư".
+- `_autoCongNo` tạo tên "TK treo" và nhận cả TK sẵn có tên "TK treo" hoặc "Công nợ" (dữ liệu thật đã có cờ `meta/congNoSeeded` nên không tự tạo nữa).
+- Chỉ đổi chữ. Không đổi phép tính, dữ liệu hay luật.
+- Kiểm tra: 2 khối script 0 lỗi, `node --check sw-pva379.js`, grep Gia Bình = 0. Máy giả với dữ liệu thật + TK treo, ghi thu 5tr vào TK treo rồi chuyển 2tr về TPBank (Trang): TK treo 3tr, Tiền mặt đang còn tăng đúng 2tr, nhóm Tiền mặt 4 TK, có nhãn mới, không còn chữ cũ, ô chọn và Cài đặt đúng, không tự tạo "Công nợ", không lỗi trang. Đạt 10/10.
+
 ## v181 (26/12/2026) — tài khoản treo công nợ
 
 D: "thêm cho mình trong các tk quỹ tiền mặt của Trang 1 tài khoản tên là công nợ. Mục đích là treo các khoản bên đối tác đã hạch toán nhưng cần đi đòi. Tk này không cộng vào số dư. Bg đòi được ở tk nào thủ quỹ sẽ chuyển giữa các tk như các tk khác".
