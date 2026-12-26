@@ -19,7 +19,7 @@ async function doc(p) {
   const khoa = String(process.env.KHOA || '').trim(); if (!khoa) { console.error('Thiếu KHOA'); process.exit(1); }
   const pub = crypto.createPublicKey({ key: Buffer.from(khoa, 'base64'), format: 'der', type: 'spki' });
   const u = (await doc('/pva379/userRoles')) || {};
-  const rows = Object.values(u).filter(Boolean).map(x => ({ name: String(x.name || ''), role: String(x.role || ''), dept: String(x.dept || ''), approved: x.approved === true }));
+  const rows = Object.values(u).filter(Boolean).map(x => ({ name: String(x.name || ''), role: String(x.role || ''), dept: String(x.dept || ''), approved: x.approved === true, role2: String(x.role2 || '') }));   // 23/12: thêm vai thêm (role2) — D hỏi vì sao Phúc không vào được Đề xuất
   const dem = {}; rows.forEach(r => { const k = r.role + (r.approved ? '' : '(chua duyet)'); dem[k] = (dem[k] || 0) + 1; });
   console.log('So tai khoan theo vai: ' + JSON.stringify(dem));
   const aes = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', aes, iv);

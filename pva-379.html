@@ -2225,7 +2225,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261223-v180';
+const APP_VERSION = '20261226-v182';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -5364,7 +5364,7 @@ function renderApproveRow(p){
     if(_splitCan(p)) parts.push(`<button class="approve-box ab-act-btn" style="color:#c2410c;border-color:#fdba74;background:#fff7ed;font-weight:800" onclick="partSplit('${sid(p.id)}')" title="Giữ tổng dự kiến, xin trước một phần (chia nhiều lần)">✂️ Chia nhỏ</button>`);   // v179
     if(_balMine(p)) parts.push(`<button class="approve-box ab-act-btn" style="color:#6d28d9;border-color:#c4b5fd;background:#f5f3ff;font-weight:800" onclick="openSettle('${sid(p.id)}')" title="Cân / đo xong số tăng giảm: đề xuất phần còn lại cộng / trừ số chênh, GĐ duyệt một lần">⚖️ Cân đối</button>`);   // v172
     const _rm2=renderBtnRemind(p); if(_rm2) parts.push(_rm2);
-    if(_recvCanMark(p) || _recvCanUnmark(p) || _dupCan(p)) parts.push(`<button class="approve-box ab-menu-btn" onclick="openCardMenu('${sid(p.id)}')" title="Thêm thao tác">⋯</button>`);   // v150: ẩn "Đã lấy hàng" trong ⋯; v180: + Lập phiếu tương tự
+    if(_recvCanMark(p) || _recvCanUnmark(p) || _dupCan(p) || _partCan(p)) parts.push(`<button class="approve-box ab-menu-btn" onclick="openCardMenu('${sid(p.id)}')" title="Thêm thao tác">⋯</button>`);   // v150: ẩn "Đã lấy hàng" trong ⋯; v180: + Lập phiếu tương tự
     return parts.join('');   // đã đủ nút → không cần menu ⋯
   }
   if(currentRole!=='hien'){ const _rm=renderBtnRemind(p); if(_rm) parts.push(_rm); } // tự gác quyền bên trong; v59: Hiền → nút Giục nằm trong ⋯
@@ -5390,7 +5390,7 @@ function openCardMenu(id){
   if(_canOpenEdit(p)) items.push(mk('✏️', _isMyProposal(p) ? 'Sửa đề xuất' : ((currentRole==='hien'||currentRole==='dung') && p.kind!=='salary' && p.kind!=='kh') ? 'Ghi ý kiến / sửa thuế, hạng mục chi phí' : 'Ghi ý kiến / sửa thuế', `openEditProposal('${sid(id)}')`));   // v41; v86: H / Dũng thấy rõ sửa được hạng mục
   if(currentRole==='dung' && p.kind!=='kh') items.push(mk('🔍', p.review ? 'Rà soát lại (KT đã rà)' : 'Rà soát thuế / hợp đồng / hóa đơn', `openReviewModal('${sid(id)}')`));   // v41
   if(_payDueCan(p)) items.push(mk('⏰', p.payDue ? 'Đổi / bỏ hẹn chuyển nốt' : 'Hẹn chuyển nốt phần còn lại', `openPayDueModal('${sid(id)}')`));   // v99
-  if(_partCan(p) && (currentRole==='dung' || currentRole==='hien')) items.push(mk('➕','Xin thêm (thêm một lần duyệt)',`partAdd('${sid(id)}')`));   // v150
+  if(_partCan(p)) items.push(mk('➕','Xin thêm (thêm một lần duyệt)',`partAdd('${sid(id)}')`));   // v150; v182 (D 26/12 "tk của người đề xuất đang thiếu phần xin thêm… tk tôi bấm vào dấu 3 chấm có mục xin thêm"): mọi người được xin thêm (người lập, kể cả thủ quỹ) đều có mục này trong ⋯
   if(_splitCan(p) && (currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy')) items.push(mk('✂️','Chia nhỏ (giữ tổng dự kiến, xin trước một phần)',`partSplit('${sid(id)}')`));   // v179
   if(_balMine(p) && (currentRole==='dung' || currentRole==='hien' || currentRole==='thuquy')) items.push(mk('⚖️','Cân đối (còn lại cộng / trừ số chênh)',`openSettle('${sid(id)}')`));   // v172
   if(_recvCanMark(p)) items.push(mk('📦','Đã lấy hàng — treo công nợ ('+fmtVND(_recvBase(p)-getTotalTransferred(p))+')',`recvMark('${sid(id)}')`));   // v150
@@ -16605,15 +16605,22 @@ function _loadAccounts(raw){
   list.forEach(a=>{ const g=a.group||'Khác'; if(ACCT_GROUPS.indexOf(g)<0) ACCT_GROUPS.push(g); });
   list.forEach(a=>{
     const g=a.group||'Khác', gi=ACCT_GROUPS.indexOf(g), cash=/^ti[eề]n m[aặ]t$/i.test(g);
-    CASH_ACCT[a.k] = { open:(a.open===undefined||a.open===null||a.open==='')?undefined:(+a.open||0), name:a.name, group:g, label:_grpShort(g)+' · '+a.name, short:_grpShort(g)+'·'+a.name, color:_GROUP_COLORS[gi % _GROUP_COLORS.length], icon: cash?'💵':'🏦', off:!!a.off, order:a.order||0 };
+    CASH_ACCT[a.k] = { open:(a.open===undefined||a.open===null||a.open==='')?undefined:(+a.open||0), name:a.name, group:g, label:_grpShort(g)+' · '+a.name, short:_grpShort(g)+'·'+a.name, color:_GROUP_COLORS[gi % _GROUP_COLORS.length], icon: cash?'💵':'🏦', off:!!a.off, order:a.order||0, nb:!!a.nb };   // v181: nb = TK treo công nợ, không cộng số dư
   });
   _ACCT_OPTS = ACCT_GROUPS.map(g=>{
     const ks = Object.keys(CASH_ACCT).filter(k=>CASH_ACCT[k].group===g && !CASH_ACCT[k].off);
-    return ks.length ? `<optgroup label="${esc(g)}">${ks.map(k=>`<option value="${esc(k)}">${CASH_ACCT[k].icon} ${esc(CASH_ACCT[k].label)}</option>`).join('')}</optgroup>` : '';
+    return ks.length ? `<optgroup label="${esc(g)}">${ks.map(k=>`<option value="${esc(k)}">${CASH_ACCT[k].icon} ${esc(CASH_ACCT[k].label)}${CASH_ACCT[k].nb?' (treo công nợ — không cộng số dư)':''}</option>`).join('')}</optgroup>` : '';
   }).join('') || '<option value="">— Chưa có tài khoản (Dũng khai ở Cài đặt) —</option>';
   try{ _refreshAcctSelects(true); }catch(e){}
 }
 function _acctList(){ return Object.keys(CASH_ACCT); }
+// ══ v181 (D 26/12 "thêm cho mình trong các tk quỹ tiền mặt của Trang 1 tài khoản tên là công nợ. Mục đích là treo các khoản bên đối tác đã hạch toán
+//    nhưng cần đi đòi. Tk này không cộng vào số dư. Bg đòi được ở tk nào thủ quỹ sẽ chuyển giữa các tk như các tk khác"):
+//  TÀI KHOẢN TREO CÔNG NỢ = tài khoản thường trong meta/accounts có cờ nb:true. Ghi vào nó như TK khác (thu đã hạch toán, đầu kỳ, chuyển, kể cả
+//  chi bù trừ) nhưng SỐ DƯ của nó KHÔNG cộng vào Tiền trong tài khoản / Còn được tiêu / Tiền mặt đang còn / tổng Sổ quỹ / biểu đồ số dư;
+//  Tổng quan có dòng riêng "📌 Công nợ treo phải đòi". Đòi được → thủ quỹ "Ghi chuyển tiền" từ TK Công nợ sang TK nhận (dòng "Đòi được công nợ").
+//  Máy CT tự tạo 1 lần "Tiền mặt · Công nợ" (mã congno, cờ meta/congNoSeeded); CT / GĐ bật / tắt cờ ở Cài đặt (nút 📌). Không đổi luật.
+function _acctNb(k){ return !!(k && CASH_ACCT[k] && CASH_ACCT[k].nb); }
 // ══ ĐẦU KỲ SỔ QUỸ (rà soát 22/11; D chốt 19/11 "sổ Cân đối bắt đầu từ số dư đầu kỳ tại một ngày anh chọn") ══
 // pva379/meta/cashStart = 'YYYY-MM-DD' (Dũng / thủ quỹ đặt ở Cài đặt → Tài khoản). Chưa đặt → không có mốc, tính mọi khoản (sổ mới 25/11/2026).
 // Mọi khoản thu/chi/chuyển TRƯỚC mốc này KHÔNG vào sổ quỹ (1.740 phiếu cũ của Duyệt Chi không làm quỹ âm hàng chục tỷ).
@@ -16624,7 +16631,7 @@ function _inLedgerTs(ts){ const st=_cashStartTs(); return !st || (+ts||0) >= st;
 function _inLedgerRec(r){ const y=_cashStartYmd(); if(!y) return true; const d = r && r.date ? String(r.date) : ymdLocal((r && r.ts)||0); return d >= y; }
 // Ai được nhập ngày đầu kỳ + số dư đầu kỳ (D 24/11 "mở cho tôi"; 26/11 bỏ kế toán): Dũng, thủ quỹ (luật meta/cashStart + meta/accounts/$k/open cho 3 vai này)
 function _canSetOpening(){ return _cashWriter(); }   // v14: bỏ kế toán (D 26/11 "kế toán chưa cho xem")
-function _cashOpenTotal(){ return Object.keys(CASH_ACCT).reduce((a,k)=>a+(+(CASH_ACCT[k].open)||0),0); }
+function _cashOpenTotal(realOnly){ return Object.keys(CASH_ACCT).reduce((a,k)=>a+((realOnly && _acctNb(k)) ? 0 : (+(CASH_ACCT[k].open)||0)),0); }   // v181: realOnly = bỏ TK treo công nợ
 function _cashHasOpening(){ return Object.keys(CASH_ACCT).some(k=>CASH_ACCT[k].open!==undefined && CASH_ACCT[k].open!==null && CASH_ACCT[k].open!==''); }
 async function saveCashStart(){
   if(!_canSetOpening()) return;
@@ -16666,9 +16673,10 @@ function renderAccountsSettings(){
     const ks=_acctsOfGroup(g);
     return `<div style="margin-top:8px"><div style="font-size:12px;font-weight:800;color:${CASH_ACCT[ks[0]].color}">${esc(g)} <span style="font-weight:600;color:var(--text-sub)">(${ks.length})</span></div>
       ${ks.map(k=>{ const a=CASH_ACCT[k]; return `<div style="display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--gray-border);font-size:13px${a.off?';opacity:.5':''}">
-        <span style="flex:1;min-width:0">${a.icon} ${esc(a.name)}${a.off?' <i style="font-size:11px">(đã ẩn)</i>':''}</span>
+        <span style="flex:1;min-width:0">${a.icon} ${esc(a.name)}${a.off?' <i style="font-size:11px">(đã ẩn)</i>':''}${a.nb?' <span style="font-size:10.5px;color:#7c3aed;font-weight:700">📌 treo công nợ, không cộng số dư</span>':''}</span>
         <input inputmode="numeric" placeholder="Đầu kỳ" title="Số dư đầu kỳ" value="${a.open!==undefined?fmtVND(a.open).replace(/\s*đ\s*$/,''):''}" oninput="fmtAmountInput(this)" onchange="saveAcctOpen('${sid(k)}',this)" style="width:96px;font-size:12px;padding:3px 6px;border:1px solid var(--gray-border);border-radius:6px;text-align:right">
-        ${_isD ? `<button onclick="renameAccount('${sid(k)}')" style="font-size:11px;padding:2px 8px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:6px;cursor:pointer">✏️</button>
+        ${_isD ? `<button onclick="toggleAccountNb('${sid(k)}')" title="${a.nb?'Bỏ đánh dấu treo công nợ':'Đánh dấu TK treo công nợ (không cộng số dư)'}" style="font-size:11px;padding:2px 7px;border:1px solid ${a.nb?'#c4b5fd':'#e5e7eb'};background:${a.nb?'#f5f3ff':'#f8fafc'};border-radius:6px;cursor:pointer">📌</button>
+        <button onclick="renameAccount('${sid(k)}')" style="font-size:11px;padding:2px 8px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:6px;cursor:pointer">✏️</button>
         <button onclick="toggleAccountOff('${sid(k)}')" style="font-size:11px;padding:2px 8px;border:1px solid #e5e7eb;background:#f8fafc;border-radius:6px;cursor:pointer">${a.off?'Hiện':'Ẩn'}</button>
         <button onclick="deleteAccount('${sid(k)}')" style="font-size:11px;padding:2px 8px;border:1px solid #fecaca;background:#fef2f2;color:var(--red);border-radius:6px;cursor:pointer">✕</button>` : ''}
       </div>`; }).join('')}</div>`;
@@ -16687,6 +16695,7 @@ async function seedAccounts(silent){
 // Cờ meta/accountsSeeded (transaction) chống 2 máy của Dũng cùng nạp → trùng 50 tài khoản.
 let _seedTried=false;
 function _autoSeedAccounts(){
+  try{ _autoCongNo(); }catch(e){}   // v181
   if(_seedTried || currentRole!=='dung' || !_metaLoaded || !currentUser) return;
   if(typeof _viewAs!=='undefined' && _viewAs) return;
   _seedTried=true;
@@ -16759,6 +16768,32 @@ async function renameAccount(k){
   if(!nm || nm===CASH_ACCT[k].name) return;
   try{ await db.ref('pva379/meta/accounts/'+k+'/name').set(nm); showToast('✅ Đã đổi tên'); }catch(e){ showToast('❌ '+(e.message||e.code||'')); }
 }
+async function toggleAccountNb(k){   // v181: CT / GĐ bật / tắt "TK treo công nợ — không cộng số dư"
+  if(!_isAdm() || !CASH_ACCT[k]) return;
+  const on = !CASH_ACCT[k].nb, lb = CASH_ACCT[k].label;
+  if(!confirm(on ? 'Đánh dấu "'+lb+'" là TÀI KHOẢN TREO CÔNG NỢ?\n\nSố dư tài khoản này sẽ KHÔNG cộng vào Tiền trong tài khoản, Còn được tiêu, Tiền mặt đang còn. Đòi được tiền thì thủ quỹ ghi chuyển từ tài khoản này sang tài khoản nhận tiền.'
+                 : 'Bỏ đánh dấu treo công nợ?\n\nSố dư "'+lb+'" sẽ CỘNG LẠI vào số dư quỹ như tài khoản thường.')) return;
+  try{ await db.ref('pva379/meta/accounts/'+k+'/nb').set(on || null); showToast(on ? '📌 Đã đánh dấu treo công nợ' : '✅ Đã bỏ đánh dấu treo công nợ'); }catch(e){ showToast('❌ '+(e.message||e.code||'')); }
+}
+// v181: máy CT tự tạo 1 lần "Tiền mặt · Công nợ" (đã có TK cùng tên trong nhóm Tiền mặt thì chỉ bật cờ). Cờ meta/congNoSeeded (transaction) chống
+//  tạo trùng khi CT mở trên 2 máy; CT xoá / bỏ cờ sau đó thì không tự tạo lại.
+let _congNoTried=false;
+function _autoCongNo(){
+  if(_congNoTried || currentRole!=='dung' || !_metaLoaded || !currentUser) return;
+  if(typeof _viewAs!=='undefined' && _viewAs) return;
+  const m=_metaData||{};
+  if(!Object.keys(m.accounts||{}).length || m.congNoSeeded) return;
+  _congNoTried=true;
+  if(_acctList().some(_acctNb)) return;
+  const cashG = ACCT_GROUPS.find(g=>/^ti[eề]n m[aặ]t$/i.test(String(g).trim())) || 'Tiền mặt';
+  const same = _acctsOfGroup(cashG).find(k=>_tagFold(CASH_ACCT[k].name)===_tagFold('Công nợ'));
+  db.ref('pva379/meta/congNoSeeded').transaction(v => v ? undefined : Date.now())
+    .then(r=>{ if(!r || !r.committed) return;
+      if(same) return db.ref('pva379/meta/accounts/'+same+'/nb').set(true);
+      const os=_acctsOfGroup(cashG).map(k=>CASH_ACCT[k].order||0), order = os.length ? Math.max(...os)+1 : Object.values(CASH_ACCT).reduce((a,x)=>Math.max(a,x.order||0),0)+10;
+      return db.ref('pva379/meta/accounts/congno').set({name:'Công nợ', group:cashG, order, nb:true}).then(()=>showToast('📌 Đã thêm tài khoản '+cashG+' · Công nợ (treo, không cộng số dư)'));
+    }).catch(()=>{ _congNoTried=false; });
+}
 async function toggleAccountOff(k){
   if(!_isAdm() || !CASH_ACCT[k]) return;
   try{ await db.ref('pva379/meta/accounts/'+k+'/off').set(CASH_ACCT[k].off ? null : true); }catch(e){ showToast('❌ '+(e.message||e.code||'')); }
@@ -16772,7 +16807,7 @@ async function deleteAccount(k){
 function _acctsOfGroup(g){ return Object.keys(CASH_ACCT).filter(k=>CASH_ACCT[k].group===g); }
 // Tài khoản mặc định khi chưa chọn: tài khoản đầu tiên của nhóm Tiền mặt, không có thì tài khoản đầu tiên
 function _acctDefault(){
-  const on = Object.keys(CASH_ACCT).filter(k=>!CASH_ACCT[k].off);
+  const on = Object.keys(CASH_ACCT).filter(k=>!CASH_ACCT[k].off && !CASH_ACCT[k].nb);   // v181: không bao giờ mặc định vào TK treo công nợ
   return on.find(k=>CASH_ACCT[k].icon==='💵') || on[0] || '_none';
 }
 function acctKey(a){ return (a && CASH_ACCT[a]) ? a : _acctDefault(); }
@@ -16991,7 +17026,7 @@ function cashTotals(){
   riengs.forEach(r=>{ chiRiengBy[chiRiengBy[r.who]!==undefined?r.who:'dung'] += num(r.amount); add(r.acct, -num(r.amount), 'chiRieng'); });
   loans.forEach(r=>{ if(r.direct) _allocArr(r).forEach(a=>{ if(a.kind==='acct') add(a.acct, num(a.amount), 'vay'); }); else add(r.acct, num(r.amount), 'vay'); });   // v32
   repays.forEach(r=>add(r.acct, -(num(r.principal)+num(r.interest)), 'traNo'));
-  xfers.forEach(r=>{ add(r.from, -num(r.amount), 'xfer'); add(r.to, num(r.amount), 'xfer'); });
+  xfers.forEach(r=>{ const rk = (_acctNb(acctKey(r.from)) || _acctNb(acctKey(r.to))) ? 'congNo' : 'xfer'; add(r.from, -num(r.amount), rk); add(r.to, num(r.amount), rk); });   // v181: chuyển với TK treo công nợ = đòi được / treo thêm
   const cocNhan = cocNhans.reduce((a,r)=>a+num(r.amount),0); cocNhans.forEach(r=>add(r.acct, num(r.amount), 'cocNhan'));
   let cocTra = 0;   // v74: phiếu "Trả cọc bên thuê" đã chuyển
   const ktThu = ktThus.reduce((a,r)=>a+num(r.amount),0); ktThus.forEach(r=>add(r.acct, num(r.amount), 'tamUng'));   // v80
@@ -17027,11 +17062,12 @@ function cashTotals(){
 
   daChi -= ktThu;   // v80: tiền CB CT nộp lại trừ khỏi đã chi
   Object.values(advAcc).forEach(v=>{ if(v>0) dangTamUng += v; else noTamUng += -v; });   // v43: dương = còn giữ tiền ứng; âm = công ty nợ (chưa trừ tài khoản)
-  const tienTrongTk = cocNhan - cocTra + dauKy + thu - daChi - kqTruTk - traLai - dangTamUng + noTamUng + vay - traGoc - laiVay - chiRieng - bankGoc - bankLaiPhi;   // v11: trừ chi riêng; v21: trừ trả NH khoản cũ   // v62: phần chi VƯỢT ứng đã nằm trong daChi nhưng tiền CHƯA ra khỏi tài khoản → cộng lại cho khớp ngân hàng (= TK cty + TK quỹ)
+  const congNo = Object.keys(byAcct).filter(_acctNb).reduce((a,k)=>a+byAcct[k],0);   // v181: số dư các TK treo công nợ — không phải tiền đang có
+  const tienTrongTk = cocNhan - cocTra + dauKy + thu - daChi - kqTruTk - traLai - dangTamUng + noTamUng + vay - traGoc - laiVay - chiRieng - bankGoc - bankLaiPhi - congNo;   // v11: trừ chi riêng; v21: trừ trả NH khoản cũ   // v62: phần chi VƯỢT ứng đã nằm trong daChi nhưng tiền CHƯA ra khỏi tài khoản → cộng lại cho khớp ngân hàng (= TK cty + TK quỹ)
   const conDuocTieu = tienTrongTk - daDuyetChuaChuyen - noTamUng;   // còn nợ người tạm ứng = tiền đã hứa chi
   return {thu, thuBySrc, traLai, traLaiBySrc, daChi, dangGuiNgoai, kyQuyDaChi, kyQuyDaVe, dauKy,
           vay, traGoc, laiVay, noVay, noVayGoc, laiConNo, dangTamUng, noTamUng, hoanUngChi, byAcct, byRow,
-          tienTrongTk, daDuyetChuaChuyen, conDuocTieu, camKetCu, camKetCuN, noVayCu, noVayCuGoc, laiConNoCu, chiRieng, chiRiengBy, bankGoc, bankLaiPhi, bankKhac, chiTuVay, vayThang, cocNhan, cocTra, cocPhaiTra: Math.max(0, cocNhan - cocTra), ktThu};
+          tienTrongTk, daDuyetChuaChuyen, conDuocTieu, camKetCu, camKetCuN, noVayCu, noVayCuGoc, laiConNoCu, chiRieng, chiRiengBy, bankGoc, bankLaiPhi, bankKhac, chiTuVay, vayThang, cocNhan, cocTra, cocPhaiTra: Math.max(0, cocNhan - cocTra), ktThu, congNo};
 }
 
 // ── ĐIỀU HƯỚNG TAB CON ──
@@ -17161,10 +17197,10 @@ function renderCashSummary(){
 
   // v116: BẢN GHÉP (D chốt 14/11) = PA2 (3 nhóm Vào · Ra · Treo, 2 ô tổng đóng khung) + Ý 3 (cột = 4 nguồn tiền).
   // Người không phải D / Hiền / Thủ quỹ (_oneAcct) chỉ thấy cột Tổng.
-  const neg = t.conDuocTieu < 0, one = _oneAcct(), keys = Object.keys(CASH_ACCT), cols = one ? [] : ACCT_GROUPS.slice();
-  const gsum = (r, g) => _acctsOfGroup(g).reduce((a,k)=>a+((r||{})[k]||0), 0);   // cộng các tài khoản của 1 nhóm
+  const neg = t.conDuocTieu < 0, one = _oneAcct(), keys = Object.keys(CASH_ACCT).filter(k=>!_acctNb(k)), cols = one ? [] : ACCT_GROUPS.filter(g=>_acctsOfGroup(g).some(k=>!_acctNb(k)));   // v181: bảng không gồm TK treo công nợ
+  const gsum = (r, g) => _acctsOfGroup(g).filter(k=>!_acctNb(k)).reduce((a,k)=>a+((r||{})[k]||0), 0);   // cộng các tài khoản của 1 nhóm
   // v31 (D 26/11): "tiền mặt đang còn bao nhiêu nhìn thấy ngay trên mục Còn được tiêu — quỹ phải nhìn thường xuyên"
-  const cashKs = keys.filter(k=>CASH_ACCT[k].icon==='💵' && (!CASH_ACCT[k].off || Math.abs(t.byAcct[k]||0)>=1));
+  const cashKs = keys.filter(k=>CASH_ACCT[k].icon==='💵' && !_acctNb(k) && (!CASH_ACCT[k].off || Math.abs(t.byAcct[k]||0)>=1));
   const cashTot = cashKs.reduce((a,k)=>a+(t.byAcct[k]||0), 0);
   const cashBox = (one || !cashKs.length) ? '' : `<div style="background:linear-gradient(135deg,#065f46,#059669);color:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:var(--shadow)">
     <div style="font-size:12px;opacity:.9;font-weight:600">💵 TIỀN MẶT ĐANG CÒN</div>
@@ -17185,7 +17221,7 @@ function renderCashSummary(){
     return `<tr><td style="text-align:left;font-weight:700;padding:6px 3px;border-bottom:1px solid #f1f5f9">${label}</td>${cols.map(g=>cell(gsum(r,g))).join('')}${cell(total, 'font-weight:800;background:#f8fafc;color:'+color)}</tr>`;
   };
   const sec = (label, color) => `<tr class="xl-sec"><td colspan="${cols.length+2}" style="padding:9px 3px 3px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:${color}"><span style="border-bottom:1px solid ${color};padding-bottom:1px">${label}</span></td></tr>`;
-  const bankCell = g => { const ks=_acctsOfGroup(g), have=ks.filter(k=>bankOf(k)); if(!have.length) return '<td style="text-align:right;padding:5px 3px;color:var(--text-sub);font-size:10px">chưa nhập</td>';
+  const bankCell = g => { const ks=_acctsOfGroup(g).filter(k=>!_acctNb(k)), have=ks.filter(k=>bankOf(k)); if(!have.length) return '<td style="text-align:right;padding:5px 3px;color:var(--text-sub);font-size:10px">chưa nhập</td>';
     const real=have.reduce((a,k)=>a+(parseFloat(bankOf(k).amount)||0),0), calc=have.reduce((a,k)=>a+(t.byAcct[k]||0),0), d=real-calc, part=have.length<ks.length?`<div style="font-size:9px;color:var(--text-sub)">${have.length}/${ks.length} TK</div>`:'';
     return Math.abs(d)<1 ? `<td style="text-align:right;padding:5px 3px;color:#047857;font-size:10.5px;font-weight:700">✅ khớp${part}</td>` : `<td style="text-align:right;padding:5px 3px;color:#b91c1c;font-size:10.5px;font-weight:700" title="Ngân hàng ${fmtVND(real)} · sổ ${fmtVND(calc)}">lệch ${fmtVND(d)}${part}</td>`; };
   const head = `<thead><tr><th style="text-align:left;padding:0 3px 7px;border-bottom:2px solid #e5e7eb">Khoản mục</th>${cols.map(g=>`<th onclick="setCashTab('book',document.querySelector('#page-cash .report-subtab[data-tab=\\'book\\']'));setBookAcct('g:${esc(g)}')" title="Mở Sổ quỹ ${esc(g)}" style="text-align:right;padding:0 3px 7px;border-bottom:2px solid #e5e7eb;cursor:pointer;color:${CASH_ACCT[_acctsOfGroup(g)[0]]?CASH_ACCT[_acctsOfGroup(g)[0]].color:'var(--text)'};white-space:nowrap">${esc(_grpShort(g))}</th>`).join('')}<th style="text-align:right;padding:0 3px 7px;border-bottom:2px solid #e5e7eb">Tổng</th></tr></thead>`;
@@ -17195,6 +17231,7 @@ function renderCashSummary(){
     ${trRow('Thu về', 'thu', '#047857', true)}
     ${trRow('Vay đã nhận', 'vay', '#047857')}
     ${trRow('Cọc nhận bên thuê máy (− đã trả)', 'cocNhan', '#047857')}
+    ${trRow('Đòi được công nợ (chuyển từ TK Công nợ)', 'congNo', '#047857')}
     ${sec('▼ Tiền ra', '#dc2626')}
     ${trRow('Chi theo phiếu + lương', 'chi', '#dc2626', true)}
     ${trRow('Trả nợ vay', 'traNo', '#dc2626')}
@@ -17216,6 +17253,7 @@ function renderCashSummary(){
     ${t.chiTuVay ? row('NH giải ngân thẳng theo phiếu (không qua TK)', t.chiTuVay, {color:'#4338ca', sub:'đã tính vào "Đã chi" của công trình và vào "Còn nợ vay"; không cộng / không trừ tài khoản nào — tab Vay'}) : ''}
     ${t.chiRieng ? row('Chi riêng (thủ quỹ kê, không qua duyệt)', -t.chiRieng, {color:'#dc2626', sub:'Dũng '+fmtVND(t.chiRiengBy.dung)+' · Hiền '+fmtVND(t.chiRiengBy.hien)+(t.chiRiengBy.trang?' · Trang '+fmtVND(t.chiRiengBy.trang):'')+' — đã trừ trong "Tiền trong tài khoản"; tab Chi riêng'}) : ''}
     ${(()=>{ try{ const D=_blDebtBySite(), tt=Object.values(D).reduce((x,y)=>x+y,0)+Object.values(_tbRentDebtBySite()).reduce((x,y)=>x+y,0)+Object.values(_tbBuyDebtBySite()).reduce((x,y)=>x+y,0)+Object.values(_recvDebtBySite()).reduce((x,y)=>x+y,0); return tt>0.5 ? row('Nợ treo: bảo lãnh TT + thuê máy + mua máy + hàng đã lấy còn nợ (tham khảo)', -tt, {color:'#4338ca', sub:'KHÔNG trừ vào Còn được tiêu — phiếu trả NCC khi duyệt đã vào "Đã hứa chi"; từng công trình xem bảng Theo công trình'}) : ''; }catch(e){ return ''; } })()}
+    ${_acctList().some(_acctNb) ? row('📌 Công nợ treo phải đòi', t.congNo, {color:'#7c3aed', sub:'số dư TK '+_acctList().filter(_acctNb).map(k=>esc(CASH_ACCT[k].label)).join(', ')+' — đối tác còn phải trả (đã hạch toán); KHÔNG cộng vào Tiền trong tài khoản, Còn được tiêu. Đòi được thì thủ quỹ ghi chuyển từ TK này sang TK nhận tiền'}) : ''}
     ${t.cocPhaiTra>0.5 ? row('Cọc nhận phải trả lại (bên thuê máy)', t.cocPhaiTra, {color:'#9a3412', sub:'đã nằm trong "Tiền trong tài khoản" nhưng KHÔNG phải tiền của mình; trả lại bằng phiếu "Trả cọc bên thuê" — không trừ vào Còn được tiêu'}) : ''}
     ${t.noVay ? row('Còn nợ vay (gốc + lãi còn nợ)', t.noVay, {color:'#7c2d12', sub:_noVaySplitTxt()+' · gốc '+fmtVND(t.noVayGoc)+' + lãi còn nợ '+fmtVND(t.laiConNo)+' (lãi kỳ đã ghi trừ lãi đã trả) — không trừ vào Còn được tiêu; tab Vay'}) : ''}
     ${t.noVayCu ? row('Trong đó nợ tồn đọng cũ (trước sổ mới)', t.noVayCu, {color:'#9a3412', sub:'gốc '+fmtVND(t.noVayCuGoc)+' + lãi còn nợ '+fmtVND(t.laiConNoCu)+'; đã tính trong "Còn nợ vay" '+fmtVND(t.noVay)+'; tab Vay → Nợ tồn đọng cũ'}) : ''}
@@ -18072,6 +18110,7 @@ function renderCashChart(){
   cashflow.filter(_inLedgerRec).forEach(r=>{
     const m = r.date ? String(r.date).slice(0,7) : mOf(r.ts);
     if(!m) return;
+    { const nb=a=>_acctNb(acctKey(a)); if(r.type==='xfer'){ const f=nb(r.from), to=nb(r.to); if(f && !to) touch(m).in += parseFloat(r.amount)||0; else if(to && !f) touch(m).out += parseFloat(r.amount)||0; return; } if(r.type!=='dep' && r.type!=='loan' && nb(r.acct)) return; }   // v181: TK treo công nợ không đổi số dư; đòi được = tiền vào
     if(r.type==='in') touch(m).in += parseFloat(r.amount)||0;
     else if(r.type==='ret') touch(m).out += parseFloat(r.amount)||0;   // v40: trả lại vốn góp = tiền ra
     else if(r.type==='loan'){ if(!r.old) touch(m).in += parseFloat(r.amount)||0; }   // v41; v11: nợ cũ không phải tiền vào
@@ -18086,14 +18125,14 @@ function renderCashChart(){
   (proposals||[]).forEach(p=>{
     if(p.status==='rejected') return;   // rà soát 22/11: phiếu P.KH cũng là tiền thật ra khỏi tài khoản → tính vào sổ quỹ
     if(p.costType==='kyquy') return;   // đã tính qua khoản 'dep' ở trên
-    (p.transfers||[]).filter(t=>t && _inLedgerTs(t.ts)).forEach(t=>{ const m = mOf(t.ts); if(m) touch(m).out += parseFloat(t.amount)||0; });
+    (p.transfers||[]).filter(t=>t && _inLedgerTs(t.ts) && !_acctNb(t.acct)).forEach(t=>{ const m = mOf(t.ts); if(m) touch(m).out += parseFloat(t.amount)||0; });   // v181: chi bù trừ từ TK công nợ không đổi số dư
     if(p.costType==='tamung' && p.settlement) (p.settlement.items||[]).forEach(x=>{ if(x.kind!=='ret' || !x.ok) return; const mm = x.date ? String(x.date).slice(0,7) : mOf(x.ts||p.settlement.ts); if(mm) touch(mm).in += parseFloat(x.amount)||0; });   // v62: nộp lại (Thủ quỹ đã xác nhận) = tiền vào
   });
 
   const months = Object.keys(byMonth).sort();
   if(!months.length){ el.innerHTML='<div style="color:var(--text-sub);font-size:13px;text-align:center;padding:10px">Chưa có số liệu</div>'; return; }
 
-  let bal = _cashOpenTotal();   // rà soát 22/11: xuất phát từ số dư đầu kỳ
+  let bal = _cashOpenTotal(true);   // rà soát 22/11: xuất phát từ số dư đầu kỳ; v181: bỏ TK treo công nợ
   const pts = months.map(m=>{ bal += byMonth[m].in - byMonth[m].out; return {m, bal, ...byMonth[m]}; });
   const maxAbs = Math.max(1, ...pts.map(p=>Math.abs(p.bal)));
 
@@ -18636,7 +18675,7 @@ function renderCashBook(){
   const one = _oneAcct();   // v109: 1 tài khoản — bỏ lọc, ẩn chuyển nội bộ (2 vế tự triệt tiêu)
   const all = (one ? cashBookRows().filter(r=>!r.xfer) : cashBookRows()).filter(r=>!_acctHid(r.acct));   // v119: kế toán NH không thấy TK tiền mặt
   const rows = (!one && _bookAcct) ? all.filter(r=> _bookAcct.indexOf('g:')===0 ? (CASH_ACCT[r.acct]||{}).group===_bookAcct.slice(2) : r.acct===_bookAcct) : all;
-  let bal = 0; rows.forEach(r=>{ bal += (r.kind==='in' ? r.amount : -r.amount); r.bal = bal; });
+  let bal = 0; rows.forEach(r=>{ if(_acctNb(r.acct) && _bookAcct!==r.acct){ r.nbSkip=true; r.bal=bal; return; } bal += (r.kind==='in' ? r.amount : -r.amount); r.bal = bal; });   // v181: dòng TK treo công nợ không cộng vào số dư chung
   const t = cashTotals();
 
   if(elBal){
@@ -18645,7 +18684,7 @@ function renderCashBook(){
     const acctBox = (a) => {
       const calc = one ? t.tienTrongTk : (t.byAcct[a]||0), isOpen = _bookOpen===a, col = CASH_ACCT[a].color;
       return `<div onclick="toggleBookAcct('${ejs(a)}')" role="button" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;padding:10px 10px;border:1.5px solid ${col}55;border-radius:10px;cursor:pointer;background:${isOpen?'#fff7ed':'#fff'}">
-          <span style="font-size:13px;font-weight:800;color:${col};min-width:0;word-break:break-word"><span style="display:inline-block;width:14px;color:var(--text-sub)">${isOpen?'▾':'▸'}</span>${one?'Tài khoản':esc(CASH_ACCT[a].label)}${CASH_ACCT[a].off?' <span style="font-size:10px;color:var(--text-sub)">(đã ẩn)</span>':''}</span>
+          <span style="font-size:13px;font-weight:800;color:${col};min-width:0;word-break:break-word"><span style="display:inline-block;width:14px;color:var(--text-sub)">${isOpen?'▾':'▸'}</span>${one?'Tài khoản':esc(CASH_ACCT[a].label)}${CASH_ACCT[a].off?' <span style="font-size:10px;color:var(--text-sub)">(đã ẩn)</span>':''}${_acctNb(a)?' <span style="font-size:10px;color:#7c3aed;font-weight:700">📌 treo — không cộng số dư</span>':''}</span>
           <span style="font-size:15px;font-weight:900;color:${calc<0?'#b91c1c':'var(--blue-dark)'};white-space:nowrap;word-break:normal">${fmtVND(calc)}</span>
         </div>${isOpen ? _bookAcctDetail(a) : ''}`;
     };
@@ -18655,7 +18694,7 @@ function renderCashBook(){
         <span style="font-size:13px;font-weight:700;color:var(--text-sub)">${(_isBankKT()||_isBookView())?'Sổ quỹ tính ra (các TK ngân hàng)':'Sổ quỹ tính ra (mọi tài khoản)'}</span>
         <span style="font-size:17px;font-weight:900;color:var(--blue-dark);white-space:nowrap;word-break:normal">${fmtVND((_isBankKT()||_isBookView()) ? Object.keys(CASH_ACCT).filter(k=>!_acctHid(k)).reduce((a,k)=>a+(t.byAcct[k]||0),0) : t.tienTrongTk)}</span>
       </div>
-      ${Object.keys(CASH_ACCT).length ? ACCT_GROUPS.map(g=>{ const ks=_bookAcctSort(_acctsOfGroup(g).filter(k=>!_acctHid(k) && (!CASH_ACCT[k].off || Math.abs(t.byAcct[k]||0)>=1)), t); if(!ks.length) return ''; const sub=ks.reduce((a,k)=>a+(t.byAcct[k]||0),0); const open=_bookAcct==='g:'+g || (_bookAcct && (CASH_ACCT[_bookAcct]||{}).group===g) || (_bookOpen && (CASH_ACCT[_bookOpen]||{}).group===g); return `<details ${open?'open':''} style="margin-top:9px;border:1px solid var(--gray-border);border-radius:10px;padding:6px 9px"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:800"><span style="color:${CASH_ACCT[ks[0]].color}">${esc(g)} <span style="font-weight:600;color:var(--text-sub);font-size:11px">(${ks.length} TK)</span></span><span style="white-space:nowrap">${fmtVND(sub)}</span></summary>${ks.map(acctBox).join('')}</details>`; }).join('') : '<div style="margin-top:8px;font-size:12.5px;color:#b45309">Chưa có danh sách tài khoản — anh Dũng vào <b>Cài đặt → Tài khoản & nguồn tiền</b> để khai.</div>'}
+      ${Object.keys(CASH_ACCT).length ? ACCT_GROUPS.map(g=>{ const ks=_bookAcctSort(_acctsOfGroup(g).filter(k=>!_acctHid(k) && (!CASH_ACCT[k].off || Math.abs(t.byAcct[k]||0)>=1)), t); if(!ks.length) return ''; const sub=ks.filter(k=>!_acctNb(k)).reduce((a,k)=>a+(t.byAcct[k]||0),0); const open=_bookAcct==='g:'+g || (_bookAcct && (CASH_ACCT[_bookAcct]||{}).group===g) || (_bookOpen && (CASH_ACCT[_bookOpen]||{}).group===g); return `<details ${open?'open':''} style="margin-top:9px;border:1px solid var(--gray-border);border-radius:10px;padding:6px 9px"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:800"><span style="color:${CASH_ACCT[ks[0]].color}">${esc(g)} <span style="font-weight:600;color:var(--text-sub);font-size:11px">(${ks.length} TK)</span></span><span style="white-space:nowrap">${fmtVND(sub)}</span></summary>${ks.map(acctBox).join('')}</details>`; }).join('') : '<div style="margin-top:8px;font-size:12.5px;color:#b45309">Chưa có danh sách tài khoản — anh Dũng vào <b>Cài đặt → Tài khoản & nguồn tiền</b> để khai.</div>'}
     </div></div>`;
   }
 
@@ -18671,7 +18710,7 @@ function renderCashBook(){
     <td style="padding:7px 6px;font-size:11px;color:var(--text-sub);white-space:nowrap">${esc(r.date||'')}</td>
     <td style="padding:7px 6px;font-size:12px;word-break:break-word">${_cbPidOk(r)?_cbPidBtn(r):''}${esc(r.desc)}${r.tag?`<div style="font-size:10px;color:var(--text-sub)">${esc(r.tag)}${r.xid&&canChangeAcct()?` <button onclick="changeCashAcct('${sid(r.xid)}','${r.kind==='out'?'from':'to'}')" style="font-size:10px;padding:0 6px;border-radius:6px;border:1px solid #d1d5db;background:#fff;cursor:pointer">✎ đổi</button>`:''}${r.xid&&_cashWriter()?` <button onclick="openCashEdit('${sid(r.xid)}')" style="font-size:10px;padding:0 6px;border-radius:6px;border:1px solid #d1d5db;background:#fff;cursor:pointer">✏️ sửa</button>`:''}${r.xid&&_cashWriter()?` <button onclick="${_isApprover()?'deleteCashRec':'requestCashDelete'}('${sid(r.xid)}')" style="font-size:10px;padding:0 6px;border-radius:6px;border:1px solid #fecaca;background:#fff;color:#b91c1c;cursor:pointer">🗑 ${_isApprover()?'xoá':'đề nghị xoá'}</button>`:''}${r.xid&&cashflow.find(x=>x.id===r.xid)&&(cashDelReq(cashflow.find(x=>x.id===r.xid))||cashEditReq(cashflow.find(x=>x.id===r.xid)))?`<div style="font-size:10px;color:#b45309;font-weight:700">⏳ đang có đề nghị sửa / xoá — xem Tổng quan</div>`:''}</div>`:''}${(one||_bookAcct)?'':`<div style="font-size:10px;font-weight:700;color:${CASH_ACCT[r.acct].color}">${esc(CASH_ACCT[r.acct].short)}</div>`}</td>
     <td style="padding:7px 6px;text-align:right;font-size:12px;font-weight:800;color:${r.kind==='in'?'#047857':'#b91c1c'};white-space:nowrap;word-break:normal">${r.kind==='in'?'+':'−'}${fmtVND(r.amount)}</td>
-    <td style="padding:7px 6px;text-align:right;font-size:12px;font-weight:700;color:${r.bal<0?'#b91c1c':'var(--text)'};white-space:nowrap;word-break:normal">${fmtVND(r.bal)}</td>
+    <td style="padding:7px 6px;text-align:right;font-size:12px;font-weight:700;color:${r.bal<0?'#b91c1c':'var(--text)'};white-space:nowrap;word-break:normal">${r.nbSkip?'<span style="color:#a78bfa" title="TK treo công nợ — không cộng số dư">—</span>':fmtVND(r.bal)}</td>
   </tr>`).join('');
   elList.innerHTML = `<div class="card"><div class="card-header">📒 Sổ quỹ (mới nhất trước)</div>${filterBar}
     <div class="card-body" style="padding:0 6px 10px"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">
