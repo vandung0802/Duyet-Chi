@@ -55,6 +55,23 @@ Gia Bình gọi thủ quỹ là `toan`, vật tư là `trang`. Ở đây đã đ
 - Xoá khoản Cân đối: Dũng xoá thẳng; hoặc Hiền đồng ý một đề nghị của **người khác** (`deleteReq/ok/hien1`). Hiền tự đề nghị thì phải chờ Dũng.
 - Cân đối chỉ D / Hiền / thủ quỹ / kế toán xem (`_cashCanSee`), luật máy chủ cũng chặn đọc `cashflow` và `bankBalance`. Nhân viên chỉ vào tab Tạm ứng (sổ của mình).
 
+## v181 (26/12/2026) — tài khoản treo công nợ
+
+D: "thêm cho mình trong các tk quỹ tiền mặt của Trang 1 tài khoản tên là công nợ. Mục đích là treo các khoản bên đối tác đã hạch toán nhưng cần đi đòi. Tk này không cộng vào số dư. Bg đòi được ở tk nào thủ quỹ sẽ chuyển giữa các tk như các tk khác".
+
+- Cờ `nb:true` trên `pva379/meta/accounts/<mã>` (`_acctNb(k)`); `_loadAccounts` nạp cờ, ô chọn tài khoản ghi thêm "(treo công nợ — không cộng số dư)". Luật `meta/accounts` cho CT / GĐ ghi cả nhánh, không giới hạn ô con → không đổi luật.
+- `cashTotals`: `congNo` = tổng `byAcct` của TK `nb`; `tienTrongTk` trừ `congNo` (Còn được tiêu theo đó). Lần chuyển có một đầu là TK `nb` ghi vào dòng `byRow.congNo` thay vì `xfer`. Trả về `congNo`.
+- Tổng quan: bảng bỏ TK `nb` (khoá `keys`, `gsum`, `bankCell`, cột chỉ nhóm có TK thường); thêm dòng "Đòi được công nợ (chuyển từ TK Công nợ)"; ô Tiền mặt đang còn bỏ TK `nb`; dòng "📌 Công nợ treo phải đòi" (có TK `nb` mới hiện).
+- Sổ quỹ: tổng nhóm bỏ TK `nb`; ô TK `nb` có nhãn "📌 treo — không cộng số dư"; danh sách chung không cộng dòng TK `nb` vào số dư luỹ kế (hiện "—"); chọn đúng TK đó thì có số dư riêng.
+- Biểu đồ số dư: xuất phát `_cashOpenTotal(true)`; khoản ghi vào TK `nb` bỏ qua; chuyển TK `nb` → TK thường = tiền vào, ngược lại = tiền ra; lần chuyển phiếu từ TK `nb` (chi bù trừ) bỏ qua.
+- Thu vào TK `nb` vẫn tính là THU (tab Thu, theo công trình, Báo cáo) — đúng ý "đã hạch toán". Chi phiếu từ TK `nb` (bù trừ công nợ) vẫn là ĐÃ CHI, không đổi Tiền trong tài khoản.
+- `_acctDefault()` bỏ TK `nb` (tiền nộp lại tạm ứng, lần chuyển chưa ghi TK không bao giờ rơi vào Công nợ).
+- `_autoCongNo()` (gọi đầu `_autoSeedAccounts`): máy CT, đã có danh sách tài khoản, chưa có cờ `meta/congNoSeeded`, chưa có TK `nb` → transaction cờ rồi tạo `meta/accounts/congno` = {name:'Công nợ', group: nhóm Tiền mặt, order: cuối nhóm, nb:true}; nhóm Tiền mặt đã có TK tên "Công nợ" thì chỉ bật cờ. CT xoá / bỏ cờ sau đó thì không tự tạo lại.
+- Cài đặt → Tài khoản: nút 📌 (CT / GĐ, `toggleAccountNb`) bật / tắt cờ, có hỏi lại; tên TK có nhãn "📌 treo công nợ, không cộng số dư".
+- Không áp dụng cho kế toán NH / người chỉ xem sổ quỹ: TK Công nợ ở nhóm Tiền mặt (biểu tượng 💵) nên đã bị ẩn với họ.
+- Kiểm: máy chủ Firebase giả (luật thật, dữ liệu giả) + app thật trên Chromium 25/25 — CT mở app tự tạo TK; đầu kỳ 100tr + thu thật 50tr + thu treo 30tr + đòi được 10tr → Tiền trong TK 160tr, Công nợ 20tr, Còn được tiêu 160tr, tổng thu 80tr; Tổng quan / Sổ quỹ / biểu đồ / Cài đặt đúng; thủ quỹ ghi chuyển 5tr từ Công nợ qua hộp chuyển tiền thật được máy chủ nhận → 165tr / 15tr. Xoá TK Công nợ rồi mở lại không tự tạo lại.
+- 24/12: tác vụ `xem-vai-pva379.yml` thêm vai thêm (`role2`) vào kết quả mã hoá (D hỏi vì sao Phúc không vào được Đề xuất: Phúc là P.KH thuần — đúng v92).
+
 ## v180 (23/12/2026) — lập phiếu tương tự
 
 D hỏi: "nếu có 1 phiếu giống với phiếu cũ mà các bạn muốn đề xuất lại và chỉnh sửa nội dung ít trong phiếu đó thì làm thế nào?". Rà mã: app không có nút chép phiếu — phiếu cũ chưa duyệt thì người lập sửa thẳng (v100), cùng việc cần thêm tiền thì ➕ Xin thêm / ⚖️ Cân đối, còn việc mới giống phiếu cũ thì phải gõ lại hết. Gửi D 3 ảnh mẫu (dữ liệu giả); D chọn để nút trong ⋯.
