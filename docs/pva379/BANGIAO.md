@@ -64,6 +64,11 @@ D: "Trên tk của người đề xuất đang thiếu phần xin thêm đề xu
 - Luật `parts/$i` đã cho `createdByUid === auth.uid` thêm lần xin → không đổi luật.
 - Kiểm: kế toán, thủ quỹ, thành viên thấy mục trên phiếu mình lập, không thấy trên phiếu người khác; thủ quỹ và kế toán bấm Xin thêm trong ⋯ → máy chủ nhận lần xin thêm (6/6).
 
+## v186 (27/12/2026) — tiêu đề khung Cài đặt to, có màu
+- D: "các tiêu đề chính này cho chữ to lên và có màu để phân biệt mục đây là mục chính" (ảnh trang Cài đặt v185).
+- CSS cho `#page-settings > .card.set-fold`: vạch cam 5px bên trái; tiêu đề 16px, đậm 800, màu `--blue-dark`, nền `#fff7ed`, mũi tên màu cam. Chữ phụ trong tiêu đề (xám, nhỏ) giữ nguyên. Khung Đăng xuất (không tên) không đổi.
+- Thử lại bộ v185 18/18. Không đổi mã / dữ liệu / luật.
+
 ## v185 (27/12/2026) — Cài đặt gập từng khung, danh sách gọn
 - D: "tất cả các danh sách này thu nhỏ lại đi, để dài khó tìm các cái khác" (ảnh danh sách người đề xuất trong Cài đặt, mỗi dòng cao, phải cuộn dài).
 - Mọi khung có tên trong `#page-settings` gập sẵn; bấm tên khung để mở / đóng. Bấm nút / ô nhập trong tên khung không làm gập.
