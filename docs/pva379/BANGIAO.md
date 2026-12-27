@@ -64,6 +64,15 @@ D: "Trên tk của người đề xuất đang thiếu phần xin thêm đề xu
 - Luật `parts/$i` đã cho `createdByUid === auth.uid` thêm lần xin → không đổi luật.
 - Kiểm: kế toán, thủ quỹ, thành viên thấy mục trên phiếu mình lập, không thấy trên phiếu người khác; thủ quỹ và kế toán bấm Xin thêm trong ⋯ → máy chủ nhận lần xin thêm (6/6).
 
+## v185 (27/12/2026) — Cài đặt gập từng khung, danh sách gọn
+- D: "tất cả các danh sách này thu nhỏ lại đi, để dài khó tìm các cái khác" (ảnh danh sách người đề xuất trong Cài đặt, mỗi dòng cao, phải cuộn dài).
+- Mọi khung có tên trong `#page-settings` gập sẵn; bấm tên khung để mở / đóng. Bấm nút / ô nhập trong tên khung không làm gập.
+- Máy nhớ khung nào đang mở: `localStorage pv_setopen_<id khung>` (khung chưa có id dùng `c<thứ tự>`; v185 đã thêm id `quick-card`, `auth-card`, `notif-card`, `site-list-card`, `install-card`).
+- Tên khung có số dòng: người đề xuất, công trình, tài khoản sổ quỹ (`_setFoldCount`).
+- Dòng người đề xuất / công trình gọn (đệm 4px, chấm tên 24px, chức vụ cùng dòng).
+- Vào Thùng rác từ menu Khác tự mở khung Thùng rác (`_setFoldOpen('trash-card')`). Mã mới nhảy vào khung Cài đặt nào thì gọi `_setFoldOpen` khung đó.
+- Thử máy giả lập 18/18: CT / thủ quỹ / kế toán (điện thoại + máy tính) — gập sẵn, mở / đóng, xoá / thêm người trong khung mở vẫn chạy, tải lại nhớ khung mở, không lỗi trang. Không đổi dữ liệu / luật.
+
 ## v184 (26/12/2026) — phiếu từ Thiết bị có Chia nhỏ / Xin thêm như phiếu thường
 D: "Phiếu được xuất từ thiết bị sang lại ko có nút chia nhỏ lệnh duyệt từng phần và nút xin duyệt thêm như các phiếu đề xuất thông thường. Thiết kế sao cho các phiếu y như nhau. Cái này mình nói 1 lần rồi" (lần trước = v179).
 - Dò trên dữ liệu thật (gói mã hoá `xuat-so-quy`, nay kèm `tbRecv` = số máy đã nhận hàng theo mã phiếu, chỉ đếm): mấy phiếu mua máy, TB GĐ mới duyệt một phần (hoặc còn chờ duyệt) mà đã bấm 📦 Đã nhận hàng → `_partCan` = false (khoá sau nhận hàng) → không có ➕ Xin thêm, không có ✂️.
