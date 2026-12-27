@@ -64,6 +64,24 @@ D: "Trên tk của người đề xuất đang thiếu phần xin thêm đề xu
 - Luật `parts/$i` đã cho `createdByUid === auth.uid` thêm lần xin → không đổi luật.
 - Kiểm: kế toán, thủ quỹ, thành viên thấy mục trên phiếu mình lập, không thấy trên phiếu người khác; thủ quỹ và kế toán bấm Xin thêm trong ⋯ → máy chủ nhận lần xin thêm (6/6).
 
+## v184 (26/12/2026) — phiếu từ Thiết bị có Chia nhỏ / Xin thêm như phiếu thường
+D: "Phiếu được xuất từ thiết bị sang lại ko có nút chia nhỏ lệnh duyệt từng phần và nút xin duyệt thêm như các phiếu đề xuất thông thường. Thiết kế sao cho các phiếu y như nhau. Cái này mình nói 1 lần rồi" (lần trước = v179).
+- Dò trên dữ liệu thật (gói mã hoá `xuat-so-quy`, nay kèm `tbRecv` = số máy đã nhận hàng theo mã phiếu, chỉ đếm): mấy phiếu mua máy, TB GĐ mới duyệt một phần (hoặc còn chờ duyệt) mà đã bấm 📦 Đã nhận hàng → `_partCan` = false (khoá sau nhận hàng) → không có ➕ Xin thêm, không có ✂️.
+- Sửa: bỏ khoá đó trong `_partCan`; `_tbBuyT` dùng `_pTotal` khi có `parts`. Từ chối / xoá phiếu đã nhận hàng vẫn chặn như v145.
+- ✂️ Chia nhỏ phần còn lại (`_splitRest`): phiếu xin cả, GĐ đã duyệt một phần, chưa chia, phần còn lại chưa đóng, không còn `askMore` đang chờ → `parts = [đã duyệt, (lần 2 nếu nhập)]`; `_splitNew` giữ đúng điều kiện v179.
+- Hộp ➕ Tiền thuê kỳ / Tiền thuê kỳ cả lô: ô "✂️ Xin trước một phần" (`_tbPartBox('tba'|'tbla')`).
+- Thử máy giả lập (dữ liệu thật + máy giả đã nhận hàng; vai TQ có vai thêm Kế toán, GĐ, KT): 20/20 — ➕ / ✂️ hiện đúng trên phiếu mua đã nhận hàng, chia nhỏ ghi đúng `parts` qua luật thật, GĐ mở duyệt điền sẵn đúng phần đang xin, tiền thuê kỳ (một máy, cả lô) lần 1 lên máy chủ đúng, kế toán không lập phiếu không thấy nút, không lỗi trang.
+
+## v183 (26/12/2026) — đổi chữ "Công nợ" thành "TK treo"
+
+D: "đổi thanh tk treo đi" (sau khi đã tạo TK "Tiền mặt · TK treo" trên dữ liệu thật bằng tác vụ `them-tk-treo`).
+
+- Tổng quan: "📌 Công nợ treo phải đòi" → "📌 Tiền trong TK treo"; dòng "Đòi được công nợ (chuyển từ TK Công nợ)" → "Chuyển với TK treo (đòi được / treo thêm)".
+- Ô chọn tài khoản: "(treo công nợ — không cộng số dư)" → "(📌 treo — không cộng số dư)". Cài đặt → Tài khoản: nhãn "📌 treo — không cộng số dư", nút 📌, hộp xác nhận và thông báo dùng chữ "TK treo". Sổ quỹ: chú thích ô số dư "TK treo — không cộng số dư".
+- `_autoCongNo` tạo tên "TK treo" và nhận cả TK sẵn có tên "TK treo" hoặc "Công nợ" (dữ liệu thật đã có cờ `meta/congNoSeeded` nên không tự tạo nữa).
+- Chỉ đổi chữ. Không đổi phép tính, dữ liệu hay luật.
+- Kiểm tra: 2 khối script 0 lỗi, `node --check sw-pva379.js`, grep Gia Bình = 0. Máy giả với dữ liệu thật + TK treo, ghi thu 5tr vào TK treo rồi chuyển 2tr về TPBank (Trang): TK treo 3tr, Tiền mặt đang còn tăng đúng 2tr, nhóm Tiền mặt 4 TK, có nhãn mới, không còn chữ cũ, ô chọn và Cài đặt đúng, không tự tạo "Công nợ", không lỗi trang. Đạt 10/10.
+
 ## v181 (26/12/2026) — tài khoản treo công nợ
 
 D: "thêm cho mình trong các tk quỹ tiền mặt của Trang 1 tài khoản tên là công nợ. Mục đích là treo các khoản bên đối tác đã hạch toán nhưng cần đi đòi. Tk này không cộng vào số dư. Bg đòi được ở tk nào thủ quỹ sẽ chuyển giữa các tk như các tk khác".
@@ -80,6 +98,8 @@ D: "thêm cho mình trong các tk quỹ tiền mặt của Trang 1 tài khoản 
 - Không áp dụng cho kế toán NH / người chỉ xem sổ quỹ: TK Công nợ ở nhóm Tiền mặt (biểu tượng 💵) nên đã bị ẩn với họ.
 - Kiểm: máy chủ Firebase giả (luật thật, dữ liệu giả) + app thật trên Chromium 25/25 — CT mở app tự tạo TK; đầu kỳ 100tr + thu thật 50tr + thu treo 30tr + đòi được 10tr → Tiền trong TK 160tr, Công nợ 20tr, Còn được tiêu 160tr, tổng thu 80tr; Tổng quan / Sổ quỹ / biểu đồ / Cài đặt đúng; thủ quỹ ghi chuyển 5tr từ Công nợ qua hộp chuyển tiền thật được máy chủ nhận → 165tr / 15tr. Xoá TK Công nợ rồi mở lại không tự tạo lại.
 - 24/12: tác vụ `xem-vai-pva379.yml` thêm vai thêm (`role2`) vào kết quả mã hoá (D hỏi vì sao Phúc không vào được Đề xuất: Phúc là P.KH thuần — đúng v92).
+
+**26/12 sau khi phát hành:** D đổi tên tài khoản treo thành **"TK treo"** ("thêm 1 tài khoản vào loạt tk tiền mặt của trang, hiện đang có 3 tk giờ tăng lên 4. đặt tên là tk treo, tiền trong tk này ko tính vào số dư"). Đến 15:58 máy CT chưa tự tạo "Công nợ", nên đã tạo thẳng bằng tác vụ `ra-trung-so-quy.yml`, lệnh `them-tk-treo`: `meta/accounts/tktreo` = `{name:"TK treo", group:"Tiền mặt", order:251, nb:true}`, đồng thời đặt `meta/congNoSeeded` để `_autoCongNo` không tạo thêm. Đã thử trên máy giả với dữ liệu thật: nhóm Tiền mặt có 4 tài khoản, Tiền mặt đang còn không đổi, thủ quỹ chọn được TK treo, tài khoản mặc định vẫn là TPBank (Trang). Nhật ký lần chạy đã xoá. Các nhãn trong app vẫn ghi "Công nợ treo phải đòi" và "Đòi được công nợ (chuyển từ TK Công nợ)": chưa đổi.
 
 ## v180 (23/12/2026) — lập phiếu tương tự
 
