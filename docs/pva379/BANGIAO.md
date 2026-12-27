@@ -64,6 +64,17 @@ D: "Trên tk của người đề xuất đang thiếu phần xin thêm đề xu
 - Luật `parts/$i` đã cho `createdByUid === auth.uid` thêm lần xin → không đổi luật.
 - Kiểm: kế toán, thủ quỹ, thành viên thấy mục trên phiếu mình lập, không thấy trên phiếu người khác; thủ quỹ và kế toán bấm Xin thêm trong ⋯ → máy chủ nhận lần xin thêm (6/6).
 
+## v187 (28/12/2026) — Giục chỉ nhắc đúng phần đang chờ
+- D: "nút giục thì chỉ giục phần đã duyệt thôi, ko phải giục cả đề xuất" (ảnh: phiếu xin từng lần, lần 1 CT đã duyệt, GĐ chờ duyệt; bấm Giục lại hiện hộp "Xin thêm lần 2" cả phần còn lại chưa xin).
+- Nguyên nhân: `remindApprove` — phiếu có `parts`, `_remainOpen` đúng mà `_askOpen` sai (vì `getOfficialApprovedAmount` lấy số CT khi GĐ chưa duyệt = đủ phần đang xin) → gọi `partAdd`.
+- Sửa: hàm mới `_remindWhat(p)` → `{k, amt, to}`:
+  - `tr`: GĐ duyệt − đã chuyển − chờ NH giải ngân > 0 → nhắc thủ quỹ đúng số đó;
+  - `set`: có `settleReq` chưa `settled` → nhắc GĐ (chỉ GĐ `approveSettle`);
+  - `ap`: CT duyệt > GĐ duyệt → nhắc GĐ số `min(CT, phần đang xin) − GĐ`; không thì phần đang xin (`_pCap` với phiếu xin từng lần, dự kiến / số chốt với phiếu thường) − số đã duyệt → nhắc CT + GĐ;
+  - `null`: không còn gì chờ → `canRemind` false (ẩn nút Giục và nhãn "Đã giục"); gọi Giục thì báo "còn … chưa xin: cần thì bấm ➕ Xin thêm".
+- `remindApprove` bỏ nhánh mở `partAdd` và nhánh `_isAskMore` (đã tắt từ v150); thông báo đẩy ghi đúng số; báo cáo "đã nhắc chuyển lần" theo `_remindWhat`.
+- Thử máy giả lập 34/34 (CT + thủ quỹ người lập; 7 loại phiếu: xin từng lần CT duyệt chờ GĐ, đã duyệt + chuyển hết phần xin, chờ chuyển một phần, chưa ai duyệt, CT duyệt hơn GĐ, duyệt một phần chờ duyệt thêm, chờ duyệt cân đối). Không đổi dữ liệu / luật.
+
 ## v186 (27/12/2026) — tiêu đề khung Cài đặt to, có màu
 - D: "các tiêu đề chính này cho chữ to lên và có màu để phân biệt mục đây là mục chính" (ảnh trang Cài đặt v185).
 - CSS cho `#page-settings > .card.set-fold`: vạch cam 5px bên trái; tiêu đề 16px, đậm 800, màu `--blue-dark`, nền `#fff7ed`, mũi tên màu cam. Chữ phụ trong tiêu đề (xám, nhỏ) giữ nguyên. Khung Đăng xuất (không tên) không đổi.
