@@ -11,5 +11,10 @@
 - Kiểm phần tính: `node test-vattu.js`. Thử màn hình + luật trên máy (không đụng dữ liệu thật): OneDrive `tai-lieu/vattu-thu` (`node rt.js` thử luật, `node srv.js` mở http://localhost:8791/vattu.html?as=dung hoặc ?as=tam).
 
 ## Chưa làm
-- **LUẬT CHƯA ĐƯA LÊN** nên app chưa đọc / ghi được dữ liệu thật. Bản nháp: `tai-lieu/vattu-thu/mkrules.js` (~2,7 KB). File luật gọn đang 254,5 KB, cỡ lớn nhất từng đưa lên được 254,9 KB → phải viết gọn khối `duyetchi` trước: `root.child('duyetchi/userRoles').child(auth.uid).child('x')` → `root.child('duyetchi/userRoles/'+auth.uid+'/x')` (203 chỗ, bớt ~4 KB, không đổi nghĩa). Chỉ sửa khi D cho phép đích danh.
 - Chưa có: thông báo đẩy, xuất Excel, nối với phiếu chi PVA-379.
+
+## 28/12/2026 — đưa luật lên (D: "Cho sửa luật")
+- `database.rules.json` thêm nhánh `vattu` (giống `tai-lieu/vattu-thu/mkrules.js`), tác vụ đưa luật xanh (commit 9d32bea). Người đã duyệt ở PVA-379 (gồm CB CT) đọc / ghi; duyệt, từ chối, "Đã xem" chỉ CT / GĐ; không ai xoá được dòng.
+- Viết gọn 203 chỗ `root.child('duyetchi/userRoles').child(auth.uid).child('x')` → `root.child('duyetchi/userRoles/'+auth.uid+'/x')`, đã so 1.023 luật cũ: không đổi quyền. Luật mới viết theo kiểu này. Cỡ gọn 254,7 KB, SÁT trần 254,9 KB: thêm luật phải gọn file trước.
+- Đổi luật thì sửa cả `mkrules.js` rồi chạy `node rt.js` (48 phép thử).
+- Chưa thử bằng tài khoản thật trên điện thoại.
