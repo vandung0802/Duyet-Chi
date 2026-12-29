@@ -2240,7 +2240,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261228-v187';
+const APP_VERSION = '20261229-v188';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -5153,6 +5153,20 @@ function _payeeAdvHtml(p){
     : `<span title="Tên gõ tay — tiền ứng vào Sổ tạm ứng cá nhân, KHÔNG vào sổ thu chi">⌨️ ${esc(who)}</span>`;
   return (!p.payee || _advKey(p.payee)===_advKey(who)) ? chip : pay+chip;
 }
+// v188 (D 29/12 "thêm cho người đề xuất cho tổ (cá nhân) nào nữa, chứ như thế này không biết ai đang đề xuất hết"):
+// phiếu Lương / Nhân công-khoán: ô `person` là NGƯỜI / TỔ NHẬN tiền, không phải người đề xuất. Người đề xuất = tài khoản lập phiếu:
+// tên theo mã đăng nhập `createdByUid` (máy CT / GĐ đọc được danh sách tài khoản; phiếu của chính mình) → không có thì tên ghi lúc lập `createdBy`
+// (phiếu lập từ v188 mới có; phiếu cũ trên máy vai khác hiện "—").
+function _salMaker(p){
+  if(!p) return '';
+  const uid=String(p.createdByUid||'');
+  if(uid){
+    if(typeof _uidNames!=='undefined' && _uidNames[uid]) return _uidNames[uid];
+    if(currentUser && uid===currentUser.uid){ const me=getCurrentUserName(); if(me) return me; }
+    if(_isAdm() && !(typeof _viewAs!=='undefined' && _viewAs) && !_acctNamesLoaded){ _acctNamesLoaded=true; setTimeout(_loadAcctNames,0); }
+  }
+  return String(p.createdBy||'').trim();
+}
 function _makerChip(p){
   const m=_makerOf(p); if(!m || !(m.diff || m.dup)) return '';
   if(m.gone) return (p.status==='transferred' || p.status==='rejected') ? '' : `<span title="Tài khoản đã lập phiếu này không còn trong danh sách tài khoản" style="color:#64748b">✍️ TK lập: (đã xoá)</span>`;
@@ -5318,7 +5332,8 @@ function _buildCard(p){
         <div class="proposal-left-col">
           <div class="proposal-desc">${esc(p.desc)}${taxChip(p)}${contractChip(p)}</div><!-- v81: hạng mục chuyển xuống dòng công trường -->
           <div class="proposal-meta">
-            <span>👤 ${esc(p.person||'—')}</span>${_makerChip(p)}
+            ${p.kind==='salary' ? `<span title="Người đề xuất (tài khoản lập phiếu)">👤 Người ĐX: <b>${esc(_salMaker(p)||'—')}</b></span>
+            <span title="${_salIsNc(p)?'Tổ / người nhận tiền nhân công, khoán':'Nhân viên nhận lương'}" style="color:#0f766e;font-weight:700">${_salIsNc(p)?'👷 Cho tổ / người':'💵 Cho'}: ${esc(p.person||'—')}</span>` : `<span>👤 ${esc(p.person||'—')}</span>${_makerChip(p)}`}
             ${p.forWho?`<span title="Đề xuất hộ cho ai" style="color:#0f766e;font-weight:700">🙋 Hộ cho: ${esc(p.forWho)}</span>`:''}
             ${_salPos?`<span>💼 ${esc(_salPos)}</span>`:''}
             ${p.site?`<span>📍 ${esc(p.site)}</span>`:''}
@@ -16166,7 +16181,7 @@ function createLuongFromExcel(){
       amount:row.money, amountUnit:'dong',
       note:(row.note?row.note+' · ':'')+'📥 Nhập Excel lúc '+new Date().toLocaleString('vi-VN'),
       priority:'normal', status:'pending', ts:Date.now(),
-      createdByUid:(currentUser&&currentUser.uid)||'', imgB64:null, imgImages:[], proofImages:[],
+      createdByUid:(currentUser&&currentUser.uid)||'', createdBy:(getCurrentUserName()||'').slice(0,200), createdByRole:currentRole||'', imgB64:null, imgImages:[], proofImages:[],
       approvedD:null, approvedH:null, approvedDAmount:null, approvedHAmount:null,
       approvedDHistory:[], approvedHHistory:[], transfers:[]
     };
@@ -16207,7 +16222,7 @@ function saveNcFromModal(){
   const p={ id: Date.now().toString(), kind:'salary', salKind:'nc', month, ...(emp?{empId:emp.id, position:emp.position||''}:{}),
     desc: (d || ('Nhân công ' + monthLabel(month))).slice(0,500), person:name.slice(0,200), site,
     amount, amountUnit:'dong', note, priority:'normal', status:'pending', ts: Date.now(),
-    createdByUid:(currentUser&&currentUser.uid)||'', imgB64: uploadedImages[0]||null, imgImages: uploadedImages.slice(), proofImages: [],
+    createdByUid:(currentUser&&currentUser.uid)||'', createdBy:(getCurrentUserName()||'').slice(0,200), createdByRole:currentRole||'', imgB64: uploadedImages[0]||null, imgImages: uploadedImages.slice(), proofImages: [],
     approvedD:null, approvedH:null, approvedDAmount:null, approvedHAmount:null, approvedDHistory:[], approvedHHistory:[], transfers:[] };
   proposals.unshift(p); save(); try{ syncToSheet(p); }catch(e){}
   _advClearImages(); closeAdvModal(); salaryMonth=month;
@@ -16233,7 +16248,7 @@ function saveAdvFromModal(){
     person: emp.name, site: emp.group,
     amount, amountUnit:'dong', note,
     priority:'normal', status:'pending', ts: Date.now(),
-    createdByUid: (currentUser&&currentUser.uid)||'', imgB64: uploadedImages[0]||null, imgImages: uploadedImages.slice(), proofImages: [],
+    createdByUid: (currentUser&&currentUser.uid)||'', createdBy:(getCurrentUserName()||'').slice(0,200), createdByRole:currentRole||'', imgB64: uploadedImages[0]||null, imgImages: uploadedImages.slice(), proofImages: [],
     approvedD:null, approvedH:null, approvedDAmount:null, approvedHAmount:null,
     approvedDHistory:[], approvedHHistory:[], transfers:[]
   };
@@ -16329,6 +16344,7 @@ function _renderSalaryTable(list, shown){
     return `<tr class="sal-row-link" ondblclick="jumpToSalaryAdvance('${sid(p.id)}')" style="cursor:pointer">
       <td style="text-align:center;font-size:10px;color:var(--text-sub);vertical-align:middle">${i+1}</td>
       <td style="font-weight:700;font-size:11px;vertical-align:middle">${esc(p.person||'')}</td>
+      <td style="font-size:10px;color:#0f766e;font-weight:700;vertical-align:middle">${esc(_salMaker(p)||'—')}</td>
       <td style="font-size:10px;color:var(--text-sub);vertical-align:middle">${esc(_salPosOf(p)||'—')}</td>
       <td style="font-size:10px;color:var(--text-sub);vertical-align:middle">${esc(p.site||'')}</td>
       <td style="text-align:right;font-size:10px;font-weight:700;vertical-align:middle">${fmtTr(p.amount)}</td>
@@ -16338,7 +16354,7 @@ function _renderSalaryTable(list, shown){
       <td style="font-size:10px;font-weight:700;color:${st.color};vertical-align:middle;white-space:nowrap">${st.label}</td>
     </tr>`;
   }).join('');
-  const colWidths=[20,66,58,80,52,46,46,50,64];
+  const colWidths=[20,66,62,58,80,52,46,46,50,64];   /* v188: + cột Người ĐX */
   const totalWidth=colWidths.reduce((a,w)=>a+w,0);
   list.innerHTML=`
     <div class="card"><div class="card-body" style="padding:0">
@@ -16350,7 +16366,7 @@ function _renderSalaryTable(list, shown){
       <div class="excel-table-wrap">
         <table class="excel-table excel-table-scroll" style="width:100%;min-width:${totalWidth}px">
           <colgroup>${colWidths.map(w=>`<col style="width:${w}px">`).join('')}</colgroup>
-          <thead><tr><th style="text-align:center">#</th><th>Nhân viên</th><th>Chức vụ</th><th>Nhóm</th><th style="text-align:right">Đề xuất</th><th style="text-align:right">CT</th><th style="text-align:right">GĐ</th><th style="text-align:right">Đã CK</th><th>Trạng thái</th></tr></thead>
+          <thead><tr><th style="text-align:center">#</th><th>${_salKind==='nc'?'Tổ / người nhận':'Nhân viên'}</th><th>Người ĐX</th><th>Chức vụ</th><th>Nhóm</th><th style="text-align:right">Đề xuất</th><th style="text-align:right">CT</th><th style="text-align:right">GĐ</th><th style="text-align:right">Đã CK</th><th>Trạng thái</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>

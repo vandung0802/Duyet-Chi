@@ -64,6 +64,18 @@ D: "Trên tk của người đề xuất đang thiếu phần xin thêm đề xu
 - Luật `parts/$i` đã cho `createdByUid === auth.uid` thêm lần xin → không đổi luật.
 - Kiểm: kế toán, thủ quỹ, thành viên thấy mục trên phiếu mình lập, không thấy trên phiếu người khác; thủ quỹ và kế toán bấm Xin thêm trong ⋯ → máy chủ nhận lần xin thêm (6/6).
 
+## v188 (29/12/2026) — phiếu Lương và NC hiện người đề xuất
+- D: "thêm cho người đề xuất cho tổ (cá nhân) nào nữa, chứ như thế này không biết ai đang đề xuất hết" (ảnh: thẻ phiếu Nhân công chỉ có 👤 = tên tổ nhận tiền).
+- Nguyên nhân: phiếu `kind salary` dùng `person` cho người / tổ NHẬN tiền; tên người lập không lưu (chỉ `createdByUid`), thẻ không hiện.
+- Sửa:
+  - `_salMaker(p)`: tên tài khoản theo `createdByUid` (`_uidNames` — chỉ máy CT / GĐ nạp được; phiếu của chính mình lấy tên mình) → không có thì `createdBy`.
+  - Thẻ phiếu Lương / NC: "👤 Người ĐX: …" + "👷 Cho tổ / người: …" (NC) hoặc "💵 Cho: …" (Lương). Phiếu chi thường giữ nguyên 👤 + ✍️ TK lập.
+  - Bảng tab Lương và NC: thêm cột "Người ĐX"; cột đầu "Tổ / người nhận" ở mục NC.
+  - `saveNcFromModal`, `saveAdvFromModal`, nhập Excel lương: ghi thêm `createdBy` (tên tài khoản) + `createdByRole`. Luật `proposals/$id` không khoá `createdBy`, `createdByRole` đã có luật chuỗi ≤ 20 — không đổi luật.
+  - Hệ quả có chủ ý: `_zaloProposerOf` / `_chatProposerOf` vốn lấy `createdBy` cho phiếu lương → phiếu Lương / NC lập từ v188 người lập nhận nhắc gửi Zalo, được tính "liên quan" hỏi đáp, nhận báo từ chối (v177) như phiếu chi. Phiếu cũ không đổi.
+  - Không ghi ngược `createdBy` cho phiếu cũ (thủ quỹ / kế toán xem phiếu cũ người khác lập thấy "Người ĐX: —"; CT / GĐ thấy đủ).
+- Thử máy giả lập 13/13 (kế toán lập phiếu NC qua form → máy chủ nhận `createdBy` / `createdByRole`; thẻ + bảng trên máy kế toán, CT, thủ quỹ; phiếu Lương; phiếu chi thường không đổi).
+
 ## v187 (28/12/2026) — Giục chỉ nhắc đúng phần đang chờ
 - D: "nút giục thì chỉ giục phần đã duyệt thôi, ko phải giục cả đề xuất" (ảnh: phiếu xin từng lần, lần 1 CT đã duyệt, GĐ chờ duyệt; bấm Giục lại hiện hộp "Xin thêm lần 2" cả phần còn lại chưa xin).
 - Nguyên nhân: `remindApprove` — phiếu có `parts`, `_remainOpen` đúng mà `_askOpen` sai (vì `getOfficialApprovedAmount` lấy số CT khi GĐ chưa duyệt = đủ phần đang xin) → gọi `partAdd`.
