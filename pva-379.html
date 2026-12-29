@@ -2240,7 +2240,7 @@ const firebaseConfig = {
 const PUSH_TRIAL = false;
 // Ai được vào app trong giai đoạn thử (D 22/11: mở thêm cho Hiền). Thông báo thử cũng chỉ tới các vai này.
 const TRIAL_ROLES = ['dung','hien','ketoan','thuquy'];   // 24/11: thêm kế toán; 26/11 D "mở cho Trang": thêm thủ quỹ
-const APP_VERSION = '20261227-v186';
+const APP_VERSION = '20261229-v188';
 // v152 (D 11/12 "bản trên máy tính chạy không ổn định, bấm toàn lỗi"): GHI LỖI — mọi lỗi chạy mã (bấm mà không ăn) lưu 30 dòng
 // gần nhất trên máy (localStorage pv_errlog), xem ở Cài đặt → "🩺 Lỗi gần đây"; CT thấy luôn 1 dòng báo để chụp màn hình.
 var _errLog=[]; try{ _errLog=JSON.parse(localStorage.getItem('pv_errlog')||'[]')||[]; }catch(e){ _errLog=[]; }
@@ -5153,6 +5153,20 @@ function _payeeAdvHtml(p){
     : `<span title="Tên gõ tay — tiền ứng vào Sổ tạm ứng cá nhân, KHÔNG vào sổ thu chi">⌨️ ${esc(who)}</span>`;
   return (!p.payee || _advKey(p.payee)===_advKey(who)) ? chip : pay+chip;
 }
+// v188 (D 29/12 "thêm cho người đề xuất cho tổ (cá nhân) nào nữa, chứ như thế này không biết ai đang đề xuất hết"):
+// phiếu Lương / Nhân công-khoán: ô `person` là NGƯỜI / TỔ NHẬN tiền, không phải người đề xuất. Người đề xuất = tài khoản lập phiếu:
+// tên theo mã đăng nhập `createdByUid` (máy CT / GĐ đọc được danh sách tài khoản; phiếu của chính mình) → không có thì tên ghi lúc lập `createdBy`
+// (phiếu lập từ v188 mới có; phiếu cũ trên máy vai khác hiện "—").
+function _salMaker(p){
+  if(!p) return '';
+  const uid=String(p.createdByUid||'');
+  if(uid){
+    if(typeof _uidNames!=='undefined' && _uidNames[uid]) return _uidNames[uid];
+    if(currentUser && uid===currentUser.uid){ const me=getCurrentUserName(); if(me) return me; }
+    if(_isAdm() && !(typeof _viewAs!=='undefined' && _viewAs) && !_acctNamesLoaded){ _acctNamesLoaded=true; setTimeout(_loadAcctNames,0); }
+  }
+  return String(p.createdBy||'').trim();
+}
 function _makerChip(p){
   const m=_makerOf(p); if(!m || !(m.diff || m.dup)) return '';
   if(m.gone) return (p.status==='transferred' || p.status==='rejected') ? '' : `<span title="Tài khoản đã lập phiếu này không còn trong danh sách tài khoản" style="color:#64748b">✍️ TK lập: (đã xoá)</span>`;
@@ -5318,7 +5332,8 @@ function _buildCard(p){
         <div class="proposal-left-col">
           <div class="proposal-desc">${esc(p.desc)}${taxChip(p)}${contractChip(p)}</div><!-- v81: hạng mục chuyển xuống dòng công trường -->
           <div class="proposal-meta">
-            <span>👤 ${esc(p.person||'—')}</span>${_makerChip(p)}
+            ${p.kind==='salary' ? `<span title="Người đề xuất (tài khoản lập phiếu)">👤 Người ĐX: <b>${esc(_salMaker(p)||'—')}</b></span>
+            <span title="${_salIsNc(p)?'Tổ / người nhận tiền nhân công, khoán':'Nhân viên nhận lương'}" style="color:#0f766e;font-weight:700">${_salIsNc(p)?'👷 Cho tổ / người':'💵 Cho'}: ${esc(p.person||'—')}</span>` : `<span>👤 ${esc(p.person||'—')}</span>${_makerChip(p)}`}
             ${p.forWho?`<span title="Đề xuất hộ cho ai" style="color:#0f766e;font-weight:700">🙋 Hộ cho: ${esc(p.forWho)}</span>`:''}
             ${_salPos?`<span>💼 ${esc(_salPos)}</span>`:''}
             ${p.site?`<span>📍 ${esc(p.site)}</span>`:''}
@@ -5976,6 +5991,7 @@ function canRemind(p){
   if(p.status==='transferred' && !_remainOpen(p)) return false;   // v96; v29: phần còn lại đã bị đóng thì thôi
   // v136: chỉ CHỦ phiếu (hoặc D/H/T) mới giục được — chống bấm giục đề xuất của người khác (user báo).
   if(!_canEditDelete(p)) return false;
+  if(!_remindWhat(p)) return false;   // v187: không còn phần nào chờ duyệt / chờ chuyển → không có nút Giục
   // Chưa duyệt xong → giục duyệt (như cũ). ĐÃ duyệt xong cả D,H nhưng CHƯA chuyển → vẫn cho bấm 🔁
   // để GIỤC CHUYỂN (nhắc Trang) + đẩy phiếu lên đầu — trước đây nút biến mất khi D,GĐ duyệt xong,
   // không có cách nào nhắc T khi T quên chuyển (user yêu cầu 05/07/2026).
@@ -5984,6 +6000,23 @@ function canRemind(p){
 // Phiếu đang ở giai đoạn GIỤC CHUYỂN (thay vì giục duyệt)? = cả CT và GĐ đều đã duyệt, chưa chuyển xong
 function isAwaitingTransferRemind(p){
   return approvedAmtOf(p,'D') > 0 && approvedAmtOf(p,'H') > 0;
+}
+// v187 (D 28/12 "nút giục thì chỉ giục phần đã duyệt thôi, ko phải giục cả đề xuất"): Giục chỉ nhắc ĐÚNG phần đang chờ, KHÔNG mở hộp ➕ Xin thêm.
+//   tr  = GĐ đã duyệt mà thủ quỹ chưa chuyển hết → nhắc thủ quỹ đúng số còn phải chuyển (trừ phần chờ NH giải ngân);
+//   set = có đề nghị cân đối / chốt số chờ duyệt → nhắc GĐ (chỉ GĐ duyệt `approveSettle`);
+//   ap  = CT đã duyệt mà GĐ chưa → nhắc GĐ đúng số CT đã duyệt; chưa ai duyệt phần đang xin → nhắc CT, GĐ đúng phần đang xin
+//         (phiếu xin từng lần = tổng các lần đã xin `_pCap`, KHÔNG phải cả dự kiến). Không còn gì chờ → null (ẩn nút Giục).
+function _remindWhat(p){
+  if(!p || p.status==='rejected') return null;
+  const h=approvedAmtOf(p,'H'), d=approvedAmtOf(p,'D');
+  const tl = h>0.5 ? h-getTotalTransferred(p)-_gnLeft(p) : 0;
+  if(tl>0.5) return {k:'tr', amt:tl, to:['thuquy']};
+  if(p.settleReq && !p.settled && +p.settleReq.amt>0) return {k:'set', amt:+p.settleReq.amt, to:['hien']};
+  if(!_remainOpen(p)) return null;
+  const tgt = _partsOn(p) ? _pCap(p) : ((p.settled && +p.settled.amt>0) ? +p.settled.amt : _pTotal(p));
+  if(d > h+0.5) return {k:'ap', amt:Math.min(d,tgt)-h, to:['hien']};
+  const left = tgt - Math.max(d,h);
+  return left>0.5 ? {k:'ap', amt:left, to:['dung','hien']} : null;
 }
 
 // ── BẢNG NHẮC TRANG LÚC MỞ APP ── (user yêu cầu 05/07: D,GĐ duyệt rồi mà T quên chuyển thì nhắc)
@@ -6024,7 +6057,7 @@ function remindReportLabel(p){
     const m = p.note.match(/([^():]+?):\s*(?:Đề xuất lại|Nhắc chuyển) lần \d+\)?\s*$/);
     if(m) who = m[1].trim();
   }
-  const action = isAwaitingTransferRemind(p) ? 'đã nhắc chuyển lần ' : 'đã đề xuất lần ';
+  const action = (_remindWhat(p)||{}).k==='tr' ? 'đã nhắc chuyển lần ' : 'đã đề xuất lần ';
   return (who ? who + ': ' : '') + action + p.remindCount;
 }
 // Ý kiến người duyệt cho báo cáo: "💬 D: ... / 💬 H: ..."
@@ -6043,24 +6076,16 @@ function renderBtnRemind(p){
 function remindApprove(id){
   const p = proposals.find(x=>x.id===id);
   if(!p) return;
-  if(!canRemind(p)){ showToast('Phiếu đã chuyển xong — không cần giục'); return; }
-  // v96 (D 14/10): phiếu ĐÃ CHUYỂN ĐỦ số duyệt nhưng còn phần đề xuất chưa duyệt → "xin duyệt thêm": bắt buộc ghi lý do,
-  // lưu vào phiếu (askMore) để CT và GĐ thấy "xin duyệt thêm X" + lý do, rồi D → H → Thủ quỹ lặp lại cho phần đó.
-  if(_partsOn(p) && _remainOpen(p) && !_askOpen(p) && !isAwaitingTransferRemind(p)){ if(_partCan(p)) partAdd(id); else showToast('Chưa có phần nào đang xin duyệt'); return; }   // v150: phiếu xin từng lần chưa ➕ → mở hộp xin thêm
-  const _isAskMore = false;   // v150 (D 11/12): Giục chỉ nhắc — xin duyệt thêm dùng nút ➕ Xin thêm
-  let _askReason = '';
-  if(_isAskMore){
-    const r = prompt('Xin duyệt thêm ' + fmtVND(remainUnapproved(p)) + ' còn lại của phiếu này.\nLý do (bắt buộc):', (p.askMore && p.askMore.reason) || '');
-    if(r === null) return;
-    _askReason = String(r).trim().replace(/\s+/g,' ').slice(0, 500);
-    if(!_askReason){ showToast('⚠️ Phải ghi lý do xin duyệt thêm'); return; }
+  const w = _remindWhat(p);
+  if(!w || !canRemind(p)){   // v187: Giục KHÔNG mở hộp ➕ Xin thêm nữa (trước v187 phiếu xin từng lần CT đã duyệt đủ phần đang xin mà GĐ chưa duyệt → bấm Giục lại ra hộp xin thêm cả phần còn lại)
+    if(p.status!=='rejected' && _partsOn(p) && _remainOpen(p)) showToast('✅ Phần đã xin đã duyệt và chuyển xong — còn '+fmtVND(remainUnapproved(p))+' chưa xin: cần thì bấm ➕ Xin thêm');
+    else showToast('Không còn phần nào chờ duyệt / chờ chuyển — không cần giục');
+    return;
   }
-  const isTransferRemind = !_isAskMore && isAwaitingTransferRemind(p); // D,GĐ đã duyệt xong → đây là GIỤC CHUYỂN (nhắc Trang)
   p.remindCount = (p.remindCount||1) + 1;
   p.lastRemindAt = Date.now();
   const who = getCurrentUserName() || p.person || '';
   p.remindBy = who; // lưu tên người bấm giục gần nhất để báo cáo hiển thị
-  if(_isAskMore) p.askMore = { amount: remainUnapproved(p), reason: _askReason, by: who, ts: p.lastRemindAt };   // v96
   // v77: KHÔNG ghi đuôi giục vào ô ghi chú nữa — ghi chú bị ĐÓNG BĂNG ở máy chủ sau khi duyệt
   // (chống sửa số tài khoản). Thông tin giục đã hiện đầy đủ qua badge "🔔 Đã giục N lần" trên thẻ
   // + nhãn trong báo cáo (remindReportLabel đọc từ remindBy/remindCount, không cần ghi chú).
@@ -6068,18 +6093,19 @@ function remindApprove(id){
   renderAll();
   const pushKey = 'pv_remind_push_' + id;
   const lastPush = parseInt(localStorage.getItem(pushKey)||'0');
-  if(_isAskMore || Date.now() - lastPush >= 600000){   // v96: xin duyệt thêm là việc mới → luôn gửi thông báo
+  if(Date.now() - lastPush >= 600000){
     localStorage.setItem(pushKey, String(Date.now()));
-    if(isTransferRemind){
-      const official = getOfficialApprovedAmount(p);
-      sendPushNotif('💸 Nhắc chuyển tiền', `${p.desc} — ${fmtVND(official)} đã duyệt, chưa chuyển`, ['thuquy']);
-      showToast('💸 Đã nhắc Thủ quỹ chuyển tiền (lần '+p.remindCount+')');
-    } else if(_isAskMore){
-      sendPushNotif('🔁 Xin duyệt thêm ' + fmtVND(p.askMore.amount), `${p.desc} — ${who}: ${_askReason}`, ['dung','hien']);
-      showToast('🔁 Đã xin CT và GĐ duyệt thêm ' + fmtVND(p.askMore.amount));
+    const _pp = _partsOn(p) ? ' (phần đang xin · dự kiến cả phiếu '+fmtVND(_pTotal(p))+')' : '';
+    if(w.k==='tr'){
+      sendPushNotif('💸 Nhắc chuyển tiền '+fmtVND(w.amt), `${p.desc} — ${fmtVND(w.amt)} đã duyệt, chưa chuyển`, ['thuquy']);
+      showToast('💸 Đã nhắc Thủ quỹ chuyển '+fmtVND(w.amt)+' (lần '+p.remindCount+')');
+    } else if(w.k==='set'){
+      sendPushNotif('⚖️ Giục duyệt cân đối', `${p.desc} — đề nghị chốt tổng ${fmtVND(w.amt)}, chưa duyệt`, w.to);
+      showToast('⚖️ Đã giục GĐ duyệt đề nghị cân đối (lần '+p.remindCount+')');
     } else {
-      sendPushNotif('🔁 Xin duyệt lại', `${p.desc} — đề xuất ${fmtFull(p.ts)}, chưa duyệt xong`, ['dung','hien']);
-      showToast('🔁 Đã giục CT và GĐ duyệt lại (lần '+p.remindCount+')');
+      const _gd = w.to.length===1;
+      sendPushNotif('🔁 Giục duyệt '+fmtVND(w.amt), `${p.desc} — ${_gd?'CT đã duyệt, chờ GĐ duyệt ':'xin duyệt '}${fmtVND(w.amt)}${_pp}`, w.to);
+      showToast('🔁 Đã giục '+(_gd?'GĐ':'CT và GĐ')+' duyệt '+fmtVND(w.amt)+' (lần '+p.remindCount+')');
     }
   } else {
     const wait = Math.max(1, Math.ceil((600000-(Date.now()-lastPush))/60000));
@@ -16155,7 +16181,7 @@ function createLuongFromExcel(){
       amount:row.money, amountUnit:'dong',
       note:(row.note?row.note+' · ':'')+'📥 Nhập Excel lúc '+new Date().toLocaleString('vi-VN'),
       priority:'normal', status:'pending', ts:Date.now(),
-      createdByUid:(currentUser&&currentUser.uid)||'', imgB64:null, imgImages:[], proofImages:[],
+      createdByUid:(currentUser&&currentUser.uid)||'', createdBy:(getCurrentUserName()||'').slice(0,200), createdByRole:currentRole||'', imgB64:null, imgImages:[], proofImages:[],
       approvedD:null, approvedH:null, approvedDAmount:null, approvedHAmount:null,
       approvedDHistory:[], approvedHHistory:[], transfers:[]
     };
@@ -16196,7 +16222,7 @@ function saveNcFromModal(){
   const p={ id: Date.now().toString(), kind:'salary', salKind:'nc', month, ...(emp?{empId:emp.id, position:emp.position||''}:{}),
     desc: (d || ('Nhân công ' + monthLabel(month))).slice(0,500), person:name.slice(0,200), site,
     amount, amountUnit:'dong', note, priority:'normal', status:'pending', ts: Date.now(),
-    createdByUid:(currentUser&&currentUser.uid)||'', imgB64: uploadedImages[0]||null, imgImages: uploadedImages.slice(), proofImages: [],
+    createdByUid:(currentUser&&currentUser.uid)||'', createdBy:(getCurrentUserName()||'').slice(0,200), createdByRole:currentRole||'', imgB64: uploadedImages[0]||null, imgImages: uploadedImages.slice(), proofImages: [],
     approvedD:null, approvedH:null, approvedDAmount:null, approvedHAmount:null, approvedDHistory:[], approvedHHistory:[], transfers:[] };
   proposals.unshift(p); save(); try{ syncToSheet(p); }catch(e){}
   _advClearImages(); closeAdvModal(); salaryMonth=month;
@@ -16222,7 +16248,7 @@ function saveAdvFromModal(){
     person: emp.name, site: emp.group,
     amount, amountUnit:'dong', note,
     priority:'normal', status:'pending', ts: Date.now(),
-    createdByUid: (currentUser&&currentUser.uid)||'', imgB64: uploadedImages[0]||null, imgImages: uploadedImages.slice(), proofImages: [],
+    createdByUid: (currentUser&&currentUser.uid)||'', createdBy:(getCurrentUserName()||'').slice(0,200), createdByRole:currentRole||'', imgB64: uploadedImages[0]||null, imgImages: uploadedImages.slice(), proofImages: [],
     approvedD:null, approvedH:null, approvedDAmount:null, approvedHAmount:null,
     approvedDHistory:[], approvedHHistory:[], transfers:[]
   };
@@ -16318,6 +16344,7 @@ function _renderSalaryTable(list, shown){
     return `<tr class="sal-row-link" ondblclick="jumpToSalaryAdvance('${sid(p.id)}')" style="cursor:pointer">
       <td style="text-align:center;font-size:10px;color:var(--text-sub);vertical-align:middle">${i+1}</td>
       <td style="font-weight:700;font-size:11px;vertical-align:middle">${esc(p.person||'')}</td>
+      <td style="font-size:10px;color:#0f766e;font-weight:700;vertical-align:middle">${esc(_salMaker(p)||'—')}</td>
       <td style="font-size:10px;color:var(--text-sub);vertical-align:middle">${esc(_salPosOf(p)||'—')}</td>
       <td style="font-size:10px;color:var(--text-sub);vertical-align:middle">${esc(p.site||'')}</td>
       <td style="text-align:right;font-size:10px;font-weight:700;vertical-align:middle">${fmtTr(p.amount)}</td>
@@ -16327,7 +16354,7 @@ function _renderSalaryTable(list, shown){
       <td style="font-size:10px;font-weight:700;color:${st.color};vertical-align:middle;white-space:nowrap">${st.label}</td>
     </tr>`;
   }).join('');
-  const colWidths=[20,66,58,80,52,46,46,50,64];
+  const colWidths=[20,66,62,58,80,52,46,46,50,64];   /* v188: + cột Người ĐX */
   const totalWidth=colWidths.reduce((a,w)=>a+w,0);
   list.innerHTML=`
     <div class="card"><div class="card-body" style="padding:0">
@@ -16339,7 +16366,7 @@ function _renderSalaryTable(list, shown){
       <div class="excel-table-wrap">
         <table class="excel-table excel-table-scroll" style="width:100%;min-width:${totalWidth}px">
           <colgroup>${colWidths.map(w=>`<col style="width:${w}px">`).join('')}</colgroup>
-          <thead><tr><th style="text-align:center">#</th><th>Nhân viên</th><th>Chức vụ</th><th>Nhóm</th><th style="text-align:right">Đề xuất</th><th style="text-align:right">CT</th><th style="text-align:right">GĐ</th><th style="text-align:right">Đã CK</th><th>Trạng thái</th></tr></thead>
+          <thead><tr><th style="text-align:center">#</th><th>${_salKind==='nc'?'Tổ / người nhận':'Nhân viên'}</th><th>Người ĐX</th><th>Chức vụ</th><th>Nhóm</th><th style="text-align:right">Đề xuất</th><th style="text-align:right">CT</th><th style="text-align:right">GĐ</th><th style="text-align:right">Đã CK</th><th>Trạng thái</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>

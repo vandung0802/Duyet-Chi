@@ -64,6 +64,29 @@ D: "Trên tk của người đề xuất đang thiếu phần xin thêm đề xu
 - Luật `parts/$i` đã cho `createdByUid === auth.uid` thêm lần xin → không đổi luật.
 - Kiểm: kế toán, thủ quỹ, thành viên thấy mục trên phiếu mình lập, không thấy trên phiếu người khác; thủ quỹ và kế toán bấm Xin thêm trong ⋯ → máy chủ nhận lần xin thêm (6/6).
 
+## v188 (29/12/2026) — phiếu Lương và NC hiện người đề xuất
+- D: "thêm cho người đề xuất cho tổ (cá nhân) nào nữa, chứ như thế này không biết ai đang đề xuất hết" (ảnh: thẻ phiếu Nhân công chỉ có 👤 = tên tổ nhận tiền).
+- Nguyên nhân: phiếu `kind salary` dùng `person` cho người / tổ NHẬN tiền; tên người lập không lưu (chỉ `createdByUid`), thẻ không hiện.
+- Sửa:
+  - `_salMaker(p)`: tên tài khoản theo `createdByUid` (`_uidNames` — chỉ máy CT / GĐ nạp được; phiếu của chính mình lấy tên mình) → không có thì `createdBy`.
+  - Thẻ phiếu Lương / NC: "👤 Người ĐX: …" + "👷 Cho tổ / người: …" (NC) hoặc "💵 Cho: …" (Lương). Phiếu chi thường giữ nguyên 👤 + ✍️ TK lập.
+  - Bảng tab Lương và NC: thêm cột "Người ĐX"; cột đầu "Tổ / người nhận" ở mục NC.
+  - `saveNcFromModal`, `saveAdvFromModal`, nhập Excel lương: ghi thêm `createdBy` (tên tài khoản) + `createdByRole`. Luật `proposals/$id` không khoá `createdBy`, `createdByRole` đã có luật chuỗi ≤ 20 — không đổi luật.
+  - Hệ quả có chủ ý: `_zaloProposerOf` / `_chatProposerOf` vốn lấy `createdBy` cho phiếu lương → phiếu Lương / NC lập từ v188 người lập nhận nhắc gửi Zalo, được tính "liên quan" hỏi đáp, nhận báo từ chối (v177) như phiếu chi. Phiếu cũ không đổi.
+  - Không ghi ngược `createdBy` cho phiếu cũ (thủ quỹ / kế toán xem phiếu cũ người khác lập thấy "Người ĐX: —"; CT / GĐ thấy đủ).
+- Thử máy giả lập 13/13 (kế toán lập phiếu NC qua form → máy chủ nhận `createdBy` / `createdByRole`; thẻ + bảng trên máy kế toán, CT, thủ quỹ; phiếu Lương; phiếu chi thường không đổi).
+
+## v187 (28/12/2026) — Giục chỉ nhắc đúng phần đang chờ
+- D: "nút giục thì chỉ giục phần đã duyệt thôi, ko phải giục cả đề xuất" (ảnh: phiếu xin từng lần, lần 1 CT đã duyệt, GĐ chờ duyệt; bấm Giục lại hiện hộp "Xin thêm lần 2" cả phần còn lại chưa xin).
+- Nguyên nhân: `remindApprove` — phiếu có `parts`, `_remainOpen` đúng mà `_askOpen` sai (vì `getOfficialApprovedAmount` lấy số CT khi GĐ chưa duyệt = đủ phần đang xin) → gọi `partAdd`.
+- Sửa: hàm mới `_remindWhat(p)` → `{k, amt, to}`:
+  - `tr`: GĐ duyệt − đã chuyển − chờ NH giải ngân > 0 → nhắc thủ quỹ đúng số đó;
+  - `set`: có `settleReq` chưa `settled` → nhắc GĐ (chỉ GĐ `approveSettle`);
+  - `ap`: CT duyệt > GĐ duyệt → nhắc GĐ số `min(CT, phần đang xin) − GĐ`; không thì phần đang xin (`_pCap` với phiếu xin từng lần, dự kiến / số chốt với phiếu thường) − số đã duyệt → nhắc CT + GĐ;
+  - `null`: không còn gì chờ → `canRemind` false (ẩn nút Giục và nhãn "Đã giục"); gọi Giục thì báo "còn … chưa xin: cần thì bấm ➕ Xin thêm".
+- `remindApprove` bỏ nhánh mở `partAdd` và nhánh `_isAskMore` (đã tắt từ v150); thông báo đẩy ghi đúng số; báo cáo "đã nhắc chuyển lần" theo `_remindWhat`.
+- Thử máy giả lập 34/34 (CT + thủ quỹ người lập; 7 loại phiếu: xin từng lần CT duyệt chờ GĐ, đã duyệt + chuyển hết phần xin, chờ chuyển một phần, chưa ai duyệt, CT duyệt hơn GĐ, duyệt một phần chờ duyệt thêm, chờ duyệt cân đối). Không đổi dữ liệu / luật.
+
 ## v186 (27/12/2026) — tiêu đề khung Cài đặt to, có màu
 - D: "các tiêu đề chính này cho chữ to lên và có màu để phân biệt mục đây là mục chính" (ảnh trang Cài đặt v185).
 - CSS cho `#page-settings > .card.set-fold`: vạch cam 5px bên trái; tiêu đề 16px, đậm 800, màu `--blue-dark`, nền `#fff7ed`, mũi tên màu cam. Chữ phụ trong tiêu đề (xám, nhỏ) giữ nguyên. Khung Đăng xuất (không tên) không đổi.
