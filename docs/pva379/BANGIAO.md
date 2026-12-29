@@ -64,6 +64,18 @@ D: "Trên tk của người đề xuất đang thiếu phần xin thêm đề xu
 - Luật `parts/$i` đã cho `createdByUid === auth.uid` thêm lần xin → không đổi luật.
 - Kiểm: kế toán, thủ quỹ, thành viên thấy mục trên phiếu mình lập, không thấy trên phiếu người khác; thủ quỹ và kế toán bấm Xin thêm trong ⋯ → máy chủ nhận lần xin thêm (6/6).
 
+## v190 (29/12/2026) — thống kê, báo cáo cho P. Kế hoạch
+- D: "Bên kế hoạch chưa có thống kê, báo cáo và nút dục" (nút Giục: xem v189).
+- Trước v190: thống kê tháng P.KH giấu trong ⋯; trang Báo cáo loại hẳn phiếu P.KH (`kind!=='kh'`), người P.KH thuần không vào được trang Báo cáo (v92).
+- Sửa:
+  - Tab P.KH: hàng nút "📊 Thống kê tháng" + "📑 Báo cáo" ngay dưới nút ➕ (bỏ nút thống kê trong ⋯).
+  - Thống kê tháng: thêm bảng "👤 Theo người đề xuất" (số phiếu, đề xuất, đã duyệt — không tính phiếu từ chối, đã chuyển); ấn đúp / chạm 2 lần dòng → danh sách P.KH lọc người đó (`khStatsPerGo`).
+  - Trang Báo cáo chế độ P.KH (`openKhReport` → `_rptKhSet(true)`): tiêu đề "📐 Báo cáo P. Kế hoạch", nút "📐 Về danh sách P.KH", tab Tóm tắt / Danh sách / Đã chuyển / Chưa chuyển / Từ chối / Người nhận dùng lại mã báo cáo phiếu chi, nguồn chỉ phiếu P.KH; ô lọc người / CT / đơn vị nhận lấy từ phiếu P.KH; Tải Excel = bảng tổng hợp phiếu P.KH. Ẩn bằng CSS lớp `rpt-kh`: tab Công trình, Kế toán, Telegram, bảng tính Google, ô chọn tháng (Excel tháng có sổ quỹ).
+  - Nút Báo cáo thanh dưới và lối vào tab Kế toán gọi `_rptKhSet(false)` → báo cáo phiếu chi như cũ. Đổi chế độ thì xoá 3 ô lọc.
+  - Người P.KH thuần: `_rptKhOn()` luôn đúng; `showPage('report')` chỉ cho vào khi `_rptKh` (mở từ nút P.KH), còn lại vẫn chuyển về tab P.KH như v92.
+  - `jumpToProposal` gặp phiếu P.KH → tab P.KH + `jumpToKhProposal` (nay bỏ cả ô tìm và ô lọc trạng thái để chắc thấy thẻ).
+- Không đổi dữ liệu / luật. Thử máy giả lập 15/15 (người P.KH: 2 nút, bảng theo người, báo cáo chỉ phiếu P.KH, đủ 6 tab, ấn đúp về thẻ, vẫn bị chặn báo cáo phiếu chi; CT: báo cáo P.KH, Excel P.KH, nút quay lại, bấm Báo cáo thanh dưới về báo cáo phiếu chi đủ tab, mở lại P.KH đúng chế độ); bộ Giục v187 34/34.
+
 ## v189 (29/12/2026) — sửa lỗi mất nút Giục (do v187)
 - D: "Bên kế hoạch chưa có thống kê, báo cáo và nút dục".
 - Nguyên nhân nút Giục: v187 `_remindWhat` trả `null` ngay khi `!_remainOpen(p)`. `remainUnapproved` = tổng − số duyệt chính thức (`getOfficialApprovedAmount`: GĐ, GĐ chưa duyệt thì lấy số CT) → phiếu CT duyệt ĐỦ mà GĐ chưa duyệt có phần còn chờ = 0 → không có nút Giục, đúng lúc cần giục GĐ nhất. Lỗi ở mọi phiếu (thử v187 chỉ có phiếu xin từng lần nên không lộ).
