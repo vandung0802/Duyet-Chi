@@ -64,6 +64,12 @@ D: "Trên tk của người đề xuất đang thiếu phần xin thêm đề xu
 - Luật `parts/$i` đã cho `createdByUid === auth.uid` thêm lần xin → không đổi luật.
 - Kiểm: kế toán, thủ quỹ, thành viên thấy mục trên phiếu mình lập, không thấy trên phiếu người khác; thủ quỹ và kế toán bấm Xin thêm trong ⋯ → máy chủ nhận lần xin thêm (6/6).
 
+## v189 (29/12/2026) — sửa lỗi mất nút Giục (do v187)
+- D: "Bên kế hoạch chưa có thống kê, báo cáo và nút dục".
+- Nguyên nhân nút Giục: v187 `_remindWhat` trả `null` ngay khi `!_remainOpen(p)`. `remainUnapproved` = tổng − số duyệt chính thức (`getOfficialApprovedAmount`: GĐ, GĐ chưa duyệt thì lấy số CT) → phiếu CT duyệt ĐỦ mà GĐ chưa duyệt có phần còn chờ = 0 → không có nút Giục, đúng lúc cần giục GĐ nhất. Lỗi ở mọi phiếu (thử v187 chỉ có phiếu xin từng lần nên không lộ).
+- Sửa: xét `d > h` (CT duyệt hơn GĐ) và phần còn lại chưa bị đóng (`remainClosed`) TRƯỚC `_remainOpen` → nhắc GĐ đúng số CT đã duyệt mà GĐ chưa.
+- Thử: bộ v187 34/34; thêm phiếu thường CT duyệt đủ / GĐ chưa (có nút, nhắc GĐ đúng số), phiếu GĐ đã đóng phần còn lại (không nút), 3 phiếu P.KH (chờ duyệt / CT duyệt / GĐ duyệt chưa chuyển) trên máy người P.KH, CT, kế toán.
+
 ## v188 (29/12/2026) — phiếu Lương và NC hiện người đề xuất
 - D: "thêm cho người đề xuất cho tổ (cá nhân) nào nữa, chứ như thế này không biết ai đang đề xuất hết" (ảnh: thẻ phiếu Nhân công chỉ có 👤 = tên tổ nhận tiền).
 - Nguyên nhân: phiếu `kind salary` dùng `person` cho người / tổ NHẬN tiền; tên người lập không lưu (chỉ `createdByUid`), thẻ không hiện.
