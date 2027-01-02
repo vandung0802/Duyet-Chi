@@ -64,6 +64,15 @@ D: "Trên tk của người đề xuất đang thiếu phần xin thêm đề xu
 - Luật `parts/$i` đã cho `createdByUid === auth.uid` thêm lần xin → không đổi luật.
 - Kiểm: kế toán, thủ quỹ, thành viên thấy mục trên phiếu mình lập, không thấy trên phiếu người khác; thủ quỹ và kế toán bấm Xin thêm trong ⋯ → máy chủ nhận lần xin thêm (6/6).
 
+## Soát tự động hằng ngày (02/01/2027 — D "chạy tự động kiểm tra sai hằng ngày", "đổi lịch cho tôi 18h hằng ngày")
+
+- `scripts/soat-hang-ngay-pva379.js`: CHỈ ĐỌC bản sao lưu `backup-pva379-<ngày>.json` trên OneDrive, không nối máy chủ, không ghi gì. So với bản liền trước để đánh dấu 🆕.
+- Số dư, số duyệt, khoản vay, bảng công trình lấy từ CHÍNH MÃ `pva-379.html` chạy ngoài trình duyệt (`napApp`) — đổi tên hàm `cashTotals`, `cashBookRows`, `cashBySite`, `_ddItems`, `_orphanRepays`, `loanRepaid`, `_pCap`, `_gnLeft`, `_loadAccounts`, `loanPending` thì sửa cả `tinhBangApp`.
+- Kiểm: `node test-soat-pva379.js` (số liệu bịa) — chạy thêm mỗi lần sửa phần tiền của app: nó cũng báo khi mã app không chạy được.
+- In ra tên người, số tiền thật → chỉ chạy trên máy riêng, KHÔNG đưa lên GitHub Actions.
+- Lịch: tác vụ "Soát PVA-379 hằng ngày 18:00" trong ứng dụng Claude trên 1 máy (cần mở ứng dụng). Chỉ báo, D đồng ý mới sửa.
+- Lỗi app tìm ra khi chạy thử, CHƯA sửa (chờ D): (1) CT bấm duyệt SAU khi thủ quỹ đã chuyển đủ → `confirmApproveAmount` đặt lại `status='approved'`, nhãn phiếu không còn "đã chuyển" (số liệu vẫn đúng vì `_expenseMatch` xét theo số tiền); (2) `rejectBy` cho từ chối phiếu đã chuyển tiền → tiền đó không còn tính vào Đã chi.
+
 ## v190 (29/12/2026) — thống kê, báo cáo cho P. Kế hoạch
 - D: "Bên kế hoạch chưa có thống kê, báo cáo và nút dục" (nút Giục: xem v189).
 - Trước v190: thống kê tháng P.KH giấu trong ⋯; trang Báo cáo loại hẳn phiếu P.KH (`kind!=='kh'`), người P.KH thuần không vào được trang Báo cáo (v92).
